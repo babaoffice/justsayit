@@ -57,6 +57,10 @@ final class MainModel: ObservableObject {
   let keys: HotkeySettings
   /// False in the preview: nothing it does may reach the real data.
   let live: Bool
+  /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
+  @Published var showLanguageSetup: Bool
+  /// Non-nil while the voice check is open: the languages it compares Auto with.
+  @Published var voiceCheckLanguages: [String]?
 
   init(history: HistoryStore, stats: StatsStore, vocab: VocabularyStore, status: StatusModel,
        mode: ModeModel, keys: HotkeySettings, live: Bool) {
@@ -67,6 +71,11 @@ final class MainModel: ObservableObject {
     self.mode = mode
     self.keys = keys
     self.live = live
+    // The preview never reads the real defaults: `--preview-firstrun` shows the card, `--preview-voicecheck=…` the check.
+    showLanguageSetup = live ? !LanguagePreference.isSet() : CommandLine.arguments.contains("--preview-firstrun")
+    if !live, CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-voicecheck=") }) {
+      voiceCheckLanguages = LanguageSettingsView.currentPreferred(live: false).isEmpty ? ["yue", "en"] : LanguageSettingsView.currentPreferred(live: false)
+    }
   }
 
   static func shared() -> MainModel {
@@ -147,6 +156,7 @@ struct MainView: View {
           .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 4)))
       }
       .animation(reduceMotion ? nil : Theme.selection, value: model.page)
+      .overlay { overlays }
     }
     .frame(minWidth: 820, minHeight: 560)
     .background(Theme.page)
@@ -159,6 +169,21 @@ struct MainView: View {
     .environmentObject(model.keys)
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       model.vocab.reloadIfChanged()
+    }
+  }
+
+  /// The one-time language card and the voice check, centred over the page with a soft backdrop.
+  @ViewBuilder private var overlays: some View {
+    if model.voiceCheckLanguages != nil || model.showLanguageSetup {
+      ZStack {
+        Color.black.opacity(0.28)
+        if let langs = model.voiceCheckLanguages {
+          VoiceCheckView(languages: langs, live: model.live).transition(.opacity)
+        } else {
+          LanguageSetupCard().transition(.opacity)
+        }
+      }
+      .transition(.opacity)
     }
   }
 
@@ -380,9 +405,14 @@ enum MainWindowPreview {
       ("今個星期五之前將自己負責嗰部分嘅 checklist 更新晒。", "yue", "spoken", 3 * 24 * 60, 6),
       ("The invoice was sent on Monday; I will chase it again next week.", "en", "written", 9 * 24 * 60, 6),
     ]
-    let history = HistoryStore(url: nil, retention: .forever, items: items.map {
-      HistoryItem(date: ago($0.3), text: $0.0, lang: $0.1, mode: $0.2, speechSeconds: $0.4)
-    })
+    var rows = items.map { HistoryItem(date: ago($0.3), text: $0.0, lang: $0.1, mode: $0.2, speechSeconds: $0.4) }
+    // Recordings: the first rows have one (made-up: ids only, no audio file), plus a "re-run" result of the first row.
+    let withAudio = Set(rows.prefix(4).map(\.id)).union([rows[6].id])
+    rows.append(HistoryItem(date: ago(1), text: "各位同事早晨，今日 meeting 會喺三點喺 Central 開，記得帶埋 Claude Code 嘅 demo。第一部分係 launch plan，之後再逐步開放俾所有 beta users。",
+                            lang: "yue", mode: "written", speechSeconds: 14, rerunOf: rows[0].id))
+    // Never created or written: only gives the preview a place the "Play" button can point at.
+    let nowhere = RecordingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent("jsi-preview-\(getpid())-no-recordings"))
+    let history = HistoryStore(url: nil, retention: .forever, items: rows, recordings: nowhere, recordingIds: withAudio, keepRecordings: true)
 
     var days: [DayStat] = []
     for offset in 0..<175 {

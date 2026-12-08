@@ -205,7 +205,10 @@ public actor SpeechEngine {
   // MARK: transcribing
 
   /// 16 kHz mono Float32 samples in, text out. Runs the whole pipeline: VAD, language, ASR, cleanup.
-  public func transcribe(_ samples: [Float], mode: Mode) async throws -> TranscriptionResult {
+  /// `languages` replaces the saved "Languages you speak" for this one run (Run again, voice check, `--compare`):
+  /// nil = use the saved choice, [] = Auto, one code = that language without detection, several = pick among them
+  /// (the first is Primary).
+  public func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil) async throws -> TranscriptionResult {
     guard let vad, let senseVoice else {
       throw EngineError.notReady(readiness.errors.last ?? "Loading models")
     }
@@ -239,7 +242,7 @@ public actor SpeechEngine {
     var text: String
     var tLang = 0
     // "Languages you speak" (Settings), read for every dictation like the vocabulary: empty = Auto.
-    let preferred = LanguagePreference.stored()
+    let preferred = languages.map { LanguagePreference.normalized($0) } ?? LanguagePreference.stored()
     if let whisper {
       // Language detection costs ~60 ms (short audio context, see WhisperBackend). Running SenseVoice beside it
       // "just in case" was tried: it saves ~70 ms for Chinese but slows Whisper's decode by 70-130 ms for the rest.

@@ -107,6 +107,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       guard let self else { return ("", false) }
       return (self.engine.statusText(mode: self.mode), self.engine.notReadyMessage == nil)
     }
+    AppBridge.transcribe = { [weak self] samples, mode, languages in
+      guard let self else { throw CancellationError() }
+      return try await self.engine.transcribe(samples, mode: mode, languages: languages)
+    }
     engine.start()
     AppUpdater.shared.start()   // Sparkle: the daily check starts here (not in the preview, which must stay offline)
   }
@@ -360,7 +364,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       do {
         let r = try await engine.transcribe(samples, mode: mode)
         guard gen == generation else { return }   // cancelled with Esc meanwhile: drop it
-        deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds)
+        deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds, samples: samples)
       } catch {
         guard gen == generation else { return }
         machine.reset()
@@ -370,7 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func deliver(_ text: String, lang: String?, mode: Mode, speechSeconds: Double) {
+  private func deliver(_ text: String, lang: String?, mode: Mode, speechSeconds: Double, samples: [Float]) {
     machine.reset()
     refreshEscapeMonitor()
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -388,7 +392,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
     // History (kept as the user's retention setting says).
-    history.add(text: clean, lang: lang, mode: mode.rawValue, speechSeconds: speechSeconds > 0 ? speechSeconds : lastRecordingSeconds, date: now)
+    let historyId = history.add(text: clean, lang: lang, mode: mode.rawValue, speechSeconds: speechSeconds > 0 ? speechSeconds : lastRecordingSeconds, date: now)
+    if let historyId { history.attachRecording(samples: samples, to: historyId)   // the audio, kept as long as this row (Settings: Keep recordings)
+    }
     switch outcome {
     case .pasted:
       overlay.showSuccess()

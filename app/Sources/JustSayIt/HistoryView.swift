@@ -81,6 +81,11 @@ struct ResultRow: View {
   var showDate = false
   var onDelete: (() -> Void)?
   var actionsOnHover = false
+  /// Play and "Run again" (History page only), for rows that have a saved recording.
+  var recordingActions = false
+  var preferredLanguages: [String] = []
+  @EnvironmentObject private var history: HistoryStore
+  @ObservedObject private var rerun = RerunModel.shared
   @State private var expanded = false
   @State private var truncated = false
   @State private var hovering = false
@@ -101,10 +106,19 @@ struct ResultRow: View {
             .textRole(.support, color: Theme.blueText, weight: .medium)
             .padding(.horizontal, 7)
             .background(Capsule(style: .continuous).fill(Theme.blueWash))
+          if item.isRerun {
+            Text("re-run")
+              .textRole(.support, color: Theme.ink2, weight: .medium)
+              .padding(.horizontal, 7)
+              .background(Capsule(style: .continuous).fill(Theme.hover))
+          }
           if let l = languageName(item.lang) { Text(l).textRole(.support, color: Theme.ink3) }
           Spacer(minLength: 0)
         }
         ExpandableText(text: item.text, expanded: expanded, truncated: $truncated)
+        if let problem = rerun.problems[item.id], recordingActions {
+          Text(problem).textRole(.support, color: Theme.danger)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -115,6 +129,10 @@ struct ResultRow: View {
             .foregroundStyle(Theme.ink3)
             .rotationEffect(.degrees(expanded ? 180 : 0))
             .frame(width: 16, height: 28)
+        }
+        if recordingActions, history.hasRecording(item), let url = history.recordingURL(for: item) {
+          PlayButton(item: item, url: url)
+          RerunMenu(item: item, preferred: preferredLanguages)
         }
         CopyButton(text: item.text)
         if let onDelete {
@@ -127,7 +145,7 @@ struct ResultRow: View {
           .help("Delete this result")
         }
       }
-      .opacity(actionsOnHover && !hovering ? 0 : 1)
+      .opacity(actionsOnHover && !hovering && rerun.running != item.id ? 0 : 1)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -267,6 +285,10 @@ extension View {
 
 struct HistoryView: View {
   @EnvironmentObject var history: HistoryStore
+  @EnvironmentObject var model: MainModel
+  /// Preview only (`--preview-actions`): row buttons visible without hovering, for snapshots.
+  private var alwaysShowActions: Bool { !model.live && CommandLine.arguments.contains("--preview-actions") }
+  private var preferred: [String] { LanguageSettingsView.currentPreferred(live: model.live) }
   @State private var query = ""
   @State private var confirmingClear = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -331,7 +353,8 @@ struct HistoryView: View {
               VStack(spacing: 0) {
                 ForEach(Array(section.items.enumerated()), id: \.element.id) { i, item in
                   if i > 0 { ThemeDivider().padding(.horizontal, 16) }
-                  ResultRow(item: item, onDelete: { history.delete(id: item.id) }, actionsOnHover: true)
+                  ResultRow(item: item, onDelete: { history.delete(id: item.id) }, actionsOnHover: !alwaysShowActions,
+                            recordingActions: true, preferredLanguages: preferred)
                 }
               }
               .clippedCard()
@@ -346,11 +369,13 @@ struct HistoryView: View {
   }
 
   private var footer: String {
+    let base: String
     switch history.retention {
     case .memoryOnly: return "History is not saved: results stay in memory until you quit JustSayIt."
-    case .forever: return "Kept on this Mac until you delete them."
-    default: return "Results older than \(history.retention.days ?? 0) days are removed automatically."
+    case .forever: base = "Kept on this Mac until you delete them."
+    default: base = "Results older than \(history.retention.days ?? 0) days are removed automatically."
     }
+    return history.keepRecordings ? base + " Recordings are kept and removed with their results." : base
   }
 
   private var emptyState: some View {

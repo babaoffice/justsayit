@@ -103,8 +103,8 @@ final class EngineController {
   }
 
   /// 16 kHz mono samples in, text out.
-  func transcribe(_ samples: [Float], mode: Mode) async throws -> TranscriptionResult {
-    try await speech.transcribe(samples, mode: mode)
+  func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil) async throws -> TranscriptionResult {
+    try await speech.transcribe(samples, mode: mode, languages: languages)
   }
 
   /// One short line without the home folder path.

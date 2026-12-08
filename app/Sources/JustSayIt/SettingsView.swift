@@ -41,13 +41,14 @@ struct SettingsView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
+    ScrollViewReader { proxy in
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         PageHeader(title: "Settings", subtitle: "Keys, result card and your data.")
 
         SettingsCard { HotkeySettingsView(settings: keys) }
 
-        LanguageSettingsView()
+        LanguageSettingsView().id("languages")
 
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
@@ -82,7 +83,7 @@ struct SettingsView: View {
           HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
               Text("Keep history").textRole(.body, weight: .semibold)
-              Text("Results are saved on this Mac only, never synced or uploaded. Audio is never saved.")
+              Text("Results are saved on this Mac only, never synced or uploaded.")
                 .textRole(.support, color: Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
               if history.retention == .memoryOnly {
@@ -95,6 +96,8 @@ struct SettingsView: View {
             RetentionPicker()
           }
         }
+
+        KeepRecordingsCard().id("recordings")
 
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
@@ -137,7 +140,79 @@ struct SettingsView: View {
       .frame(maxWidth: 760)
       .frame(maxWidth: .infinity)
     }
-    .onAppear { login.refresh() }
+    .onAppear {
+      login.refresh()
+      // Preview only (`--preview-window settings --preview-scroll=languages|recordings`): scroll a card into view for a snapshot.
+      if !model.live, let id = LanguageSettingsView.previewArg("--preview-scroll=") {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { proxy.scrollTo(id, anchor: .top) }
+      }
+    }
+    }
+  }
+}
+
+/// "Keep recordings" (on by default): the audio of each dictation is saved next to its history row (AAC, about 14 MB an hour),
+/// kept as long as the history, deleted with it. Turning it off asks whether to delete the ones already saved.
+struct KeepRecordingsCard: View {
+  @EnvironmentObject var history: HistoryStore
+  @EnvironmentObject var model: MainModel
+  @State private var asking = false
+  @State private var usage = (count: 0, bytes: 0)
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var detail: String {
+    var t = "Saved on this Mac with your history, so you can replay a dictation or run it again. Never uploaded."
+    if history.retention == .memoryOnly { t += " History is memory-only, so nothing is saved." }
+    return t
+  }
+
+  var body: some View {
+    SettingsCard {
+      ToggleRow(title: "Keep recordings", detail: detail,
+                isOn: Binding(get: { history.keepRecordings }, set: choose))
+      if usage.count > 0 || asking {
+        Text(usageLine).textRole(.support, color: Theme.ink3)
+      }
+      if asking {
+        HStack(spacing: 10) {
+          Text("Delete saved recordings?").textRole(.support, color: Theme.ink2, weight: .medium)
+          Spacer(minLength: 8)
+          Button("Keep them") { withAnimation(reduceMotion ? nil : Theme.feedback) { asking = false } }
+            .buttonStyle(PillButtonStyle(kind: .neutral))
+          Button("Delete") {
+            history.deleteAllRecordings()
+            usage = (0, 0)
+            withAnimation(reduceMotion ? nil : Theme.feedback) { asking = false }
+          }
+          .buttonStyle(PillButtonStyle(kind: .danger, filled: true))
+        }
+        .transition(.opacity)
+      }
+    }
+    .onAppear {
+      refresh()
+      if !model.live, CommandLine.arguments.contains("--preview-ask-delete") { asking = true; usage = (history.recordingIds.count, 12_400_000) }   // preview only
+    }
+    .onChange(of: history.recordingIds) { _, _ in refresh() }
+  }
+
+  private var usageLine: String {
+    let n = usage.count
+    let size = ByteCountFormatter.string(fromByteCount: Int64(usage.bytes), countStyle: .file)
+    return "\(n) \(n == 1 ? "recording" : "recordings")\(usage.bytes > 0 ? ", \(size)" : "") on this Mac."
+  }
+
+  private func refresh() { usage = history.recordingUsage() }
+
+  private func choose(_ on: Bool) {
+    if on {
+      history.keepRecordings = true
+      asking = false
+    } else {
+      history.keepRecordings = false
+      refresh()
+      if usage.count > 0 { withAnimation(reduceMotion ? nil : Theme.feedback) { asking = true } }
+    }
   }
 }
 

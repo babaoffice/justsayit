@@ -9,6 +9,12 @@ struct HistoryItem: Identifiable, Codable, Equatable {
   var lang: String?
   var mode: String
   var speechSeconds: Double
+  /// Set on a "Run again" result: the id of the dictation whose recording it was made from (its audio is shared).
+  var rerunOf: UUID?
+
+  /// The id the saved audio is stored under: this row's own, or the original's for a re-run.
+  var audioKey: UUID { rerunOf ?? id }
+  var isRerun: Bool { rerunOf != nil }
 }
 
 /// How long results are kept.
@@ -53,23 +59,39 @@ enum HistoryRetention: String, CaseIterable, Identifiable {
 /// - `retention` decides how long: `memoryOnly` keeps results until the app quits and deletes the file; 7 / 30 days
 ///   prune older results on launch and on every add; `forever` is the default.
 /// - Disk writes happen on a background queue; `flush()` waits for them (call it before quitting).
+/// - Recordings (`RecordingStore`, on by default, `keepRecordings`) live and die with their history row: same retention,
+///   deleted with the row, with Clear all, and by `syncRecordings()` for anything no row owns. Nothing is saved for a
+///   dictation that is not saved here (a password field, memory-only history).
 /// - The file is excluded from Time Machine / backups (it is the user's own words; retention must not be defeated by
 ///   old backups). `pruneExpired()` runs when the window opens and every hour, so a 7 / 30 day limit holds while the
 ///   app runs for weeks.
 @MainActor
 final class HistoryStore: ObservableObject {
-  static let shared = HistoryStore(url: HistoryStore.defaultURL)
+  static let shared = HistoryStore(url: HistoryStore.defaultURL, recordings: .defaultStore)
   static var defaultURL: URL { JSIPaths.supportDirectory.appendingPathComponent("history.json") }
   static let retentionKey = "historyRetention"
+  static let keepRecordingsKey = "keepRecordings"
 
   @Published private(set) var items: [HistoryItem] = []
   @Published var retention: HistoryRetention {
     didSet {
       guard retention != oldValue else { return }
       if persistent { UserDefaults.standard.set(retention.rawValue, forKey: Self.retentionKey) }
-      if retention == .memoryOnly { deleteFile() } else { prune(); save() }
+      if retention == .memoryOnly { deleteFile(); deleteAllRecordings() } else { prune(); save(); syncRecordings() }
     }
   }
+  /// Save the audio of every dictation next to its history row (default on). Turning it off only stops new
+  /// recordings; `deleteAllRecordings()` removes the ones already saved.
+  @Published var keepRecordings: Bool {
+    didSet {
+      guard keepRecordings != oldValue else { return }
+      if persistent { UserDefaults.standard.set(keepRecordings, forKey: Self.keepRecordingsKey) }
+    }
+  }
+  /// The history rows' audio keys that have a saved recording right now.
+  @Published private(set) var recordingIds: Set<UUID> = []
+  /// nil = no recordings at all (previews and checks).
+  let recordings: RecordingStore?
 
   /// nil = nothing is ever written (previews and checks).
   private let url: URL?
@@ -77,13 +99,25 @@ final class HistoryStore: ObservableObject {
   private let queue = DispatchQueue(label: "JustSayIt.history", qos: .utility)
   private let now: () -> Date
   private var pruneTimer: Timer?
+  /// History file was unreadable or too big: never delete recordings "nobody owns" then.
+  private var loadFailed = false
 
   /// Files read from disk larger than this are not trusted (a real history is far smaller).
   nonisolated static let maxFileBytes = 20 << 20
 
   /// `url` nil keeps everything in memory only and never touches UserDefaults or the disk.
-  init(url: URL?, retention: HistoryRetention? = nil, items: [HistoryItem] = [], now: @escaping () -> Date = Date.init) {
+  init(url: URL?, retention: HistoryRetention? = nil, items: [HistoryItem] = [], recordings: RecordingStore? = nil,
+       recordingIds: Set<UUID> = [], keepRecordings: Bool? = nil, now: @escaping () -> Date = Date.init) {
     self.url = url
+    self.recordings = recordings
+    self.recordingIds = recordingIds
+    if let keepRecordings {
+      self.keepRecordings = keepRecordings
+    } else if url != nil, let v = UserDefaults.standard.object(forKey: Self.keepRecordingsKey) as? Bool {
+      self.keepRecordings = v
+    } else {
+      self.keepRecordings = true
+    }
     self.persistent = url != nil
     self.now = now
     if let retention {
@@ -96,6 +130,10 @@ final class HistoryStore: ObservableObject {
     self.items = items.sorted { $0.date > $1.date }
     if url != nil {
       load()
+      if let recordings, !loadFailed {
+        self.recordingIds = recordings.ids()
+        syncRecordings()
+      }
       // Hourly, so retention holds in an app that stays open for weeks. Only for a real (on-disk) store.
       let t = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
         MainActor.assumeIsolated { self?.pruneExpired() }
@@ -110,13 +148,59 @@ final class HistoryStore: ObservableObject {
 
   // MARK: the interface the app uses
 
-  func add(text: String, lang: String?, mode: String, speechSeconds: Double, date: Date = Date()) {
+  /// Adds a result and returns its id (nil when the text is empty). `rerunOf` marks a "Run again" result.
+  @discardableResult
+  func add(text: String, lang: String?, mode: String, speechSeconds: Double, date: Date = Date(), rerunOf: UUID? = nil) -> UUID? {
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !clean.isEmpty else { return }
-    items.append(HistoryItem(date: date, text: clean, lang: lang, mode: mode, speechSeconds: speechSeconds))
+    guard !clean.isEmpty else { return nil }
+    let item = HistoryItem(date: date, text: clean, lang: lang, mode: mode, speechSeconds: speechSeconds, rerunOf: rerunOf)
+    items.append(item)
     items.sort { $0.date > $1.date }
-    prune()
+    if prune() { syncRecordings() }
     save()
+    return item.id
+  }
+
+  // MARK: recordings
+
+  /// True when this row has a saved recording to play or run again.
+  func hasRecording(_ item: HistoryItem) -> Bool { recordingIds.contains(item.audioKey) }
+
+  func recordingURL(for item: HistoryItem) -> URL? { hasRecording(item) ? recordings?.url(for: item.audioKey) : nil }
+
+  /// Saves the 16 kHz mono audio of the dictation `id` (already added with `add`). Does nothing when recordings are
+  /// off, history is memory-only, or there is no store (preview). The encoding runs on the write queue.
+  func attachRecording(samples: [Float], to id: UUID) {
+    guard keepRecordings, retention != .memoryOnly, let recordings, items.contains(where: { $0.id == id }) else { return }
+    recordingIds.insert(id)
+    queue.async { [weak self] in
+      do { try recordings.save(samples: samples, id: id) } catch {
+        Task { @MainActor [weak self] in self?.recordingIds.remove(id) }   // no clip: no Play button
+      }
+    }
+  }
+
+  /// Number of saved recordings and their size on disk (for the Settings line).
+  func recordingUsage() -> (count: Int, bytes: Int) {
+    guard let recordings else { return (recordingIds.count, 0) }
+    queue.sync {}   // pending writes first
+    return (recordings.ids().count, recordings.totalBytes())
+  }
+
+  /// Deletes every saved recording (history rows stay, without Play).
+  func deleteAllRecordings() {
+    recordingIds = []
+    guard let recordings else { return }
+    queue.async { recordings.deleteAll() }
+  }
+
+  /// Deletes the recordings no history row owns any more (after a delete, a prune, Clear all), on the write queue so
+  /// it comes after any clip still being written.
+  private func syncRecordings() {
+    guard let recordings, !loadFailed else { return }
+    let keep = Set(items.map(\.audioKey))
+    recordingIds.formIntersection(keep)
+    queue.async { recordings.sweep(keeping: keep) }
   }
 
   func latest(_ n: Int) -> [HistoryItem] { Array(items.prefix(max(0, n))) }
@@ -124,12 +208,14 @@ final class HistoryStore: ObservableObject {
   func delete(id: UUID) {
     items.removeAll { $0.id == id }
     save()
+    syncRecordings()   // a clip goes with its row (a re-run row keeps the original's clip until it goes too)
   }
 
   func clearAll() {
     items.removeAll()
     save()
     deleteLeftovers()
+    deleteAllRecordings()   // not only the ones this list knew about
   }
 
   /// How many results a switch to `r` would delete (older than its limit; for memory-only, the saved copy on disk
@@ -143,6 +229,7 @@ final class HistoryStore: ObservableObject {
   /// Called when the window opens and by the hourly timer.
   func pruneExpired() {
     if prune() { save() }
+    syncRecordings()
   }
 
   /// Waits until every pending write has reached the disk.
@@ -173,12 +260,13 @@ final class HistoryStore: ObservableObject {
     let data: Data
     switch PrivateFiles.readCapped(url, maxBytes: Self.maxFileBytes) {
     case .missing: return
-    case .tooLarge: moveAsideUnreadable(url); return
+    case .tooLarge: loadFailed = true; moveAsideUnreadable(url); return
     case .data(let d): data = d
     }
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     guard let file = try? decoder.decode(FileFormat.self, from: data) else {
+      loadFailed = true
       moveAsideUnreadable(url)
       return
     }

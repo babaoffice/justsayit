@@ -7,6 +7,9 @@ enum AppBridge {
   /// Model readiness for the window's status dot and text ("Ready", "Downloading models… 42%", "Ready – cleanup loading").
   /// `ready` is true once dictation works. Set by the app at launch; the preview leaves this default.
   static var status: () -> (text: String, ready: Bool) = { ("Ready", true) }
+  /// Transcribes saved audio again (History "Run again", the voice check). Set by the app once the engine exists; nil in the
+  /// preview. `languages`: nil = saved choice, [] = Auto.
+  static var transcribe: (([Float], Mode, [String]?) async throws -> TranscriptionResult)?
   static let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.3.0"
 }
 
