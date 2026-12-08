@@ -12,7 +12,7 @@ final class SileroVAD: @unchecked Sendable {
     let model = strdup(modelPath), provider = strdup("cpu")
     defer { free(model); free(provider) }
     config.silero_vad.model = UnsafePointer(model)
-    config.silero_vad.threshold = 0.35  // a bit under the 0.5 default: dictation must not clip the start of a word
+    config.silero_vad.threshold = 0.15  // far under the 0.5 default: soft, distant and synthetic voices score low, and a sentence must not lose its start (silence, noise, tones and clicks still give no segment)
     config.silero_vad.min_silence_duration = 0.4
     config.silero_vad.min_speech_duration = 0.2
     config.silero_vad.window_size = 512
@@ -27,9 +27,71 @@ final class SileroVAD: @unchecked Sendable {
 
   deinit { SherpaOnnxDestroyVoiceActivityDetector(vad) }
 
+  /// A gain that brings the loud frames of a quiet recording up to a normal speech level, for the VAD only (the
+  /// recogniser gets the original samples). Silero gives a low speech probability to soft or distant voices, and
+  /// then drops the start of a sentence. Recordings that are mostly very quiet noise are left alone (gain 1), and
+  /// the gain is capped, so hiss does not turn into "speech".
+  static func gain(for samples: [Float]) -> Float {
+    let frame = 512
+    guard samples.count >= frame else { return 1 }
+    var levels: [Float] = []
+    levels.reserveCapacity(samples.count / frame)
+    var i = 0
+    while i + frame <= samples.count {
+      var sum: Float = 0
+      for j in i..<(i + frame) { sum += samples[j] * samples[j] }
+      levels.append((sum / Float(frame)).squareRoot())
+      i += frame
+    }
+    levels.sort()
+    let loud = levels[Int(Float(levels.count - 1) * 0.9)]
+    if loud < 0.004 { return 1 }
+    return min(8, max(1, 0.2 / loud))
+  }
+
+  /// Grows each segment outwards while there still is sound, so a sentence the VAD only half recognised (it is slow
+  /// to notice soft or synthetic voices and then misses the start) is not cut. A segment stops growing at a quiet
+  /// stretch of `maxQuiet` seconds, where quiet means below a few times the recording's noise floor.
+  /// The VAD stays the gate: with no segment from it, nothing is added.
+  static func extend(_ segments: [Range<Int>], in samples: [Float], maxQuiet: Double = 0.5) -> [Range<Int>] {
+    let frame = 320  // 20 ms
+    let n = samples.count / frame
+    guard !segments.isEmpty, n > 4 else { return segments }
+    var level = [Float](repeating: 0, count: n)
+    for f in 0..<n {
+      var sum: Float = 0
+      for j in (f * frame)..<((f + 1) * frame) { sum += samples[j] * samples[j] }
+      level[f] = (sum / Float(frame)).squareRoot()
+    }
+    let sorted = level.sorted()
+    let floor = sorted[n / 5]
+    let limit = max(floor * 4, 0.004)
+    let maxRun = Int(maxQuiet * 50)
+    func grow(from start: Int, step: Int) -> Int {  // frame index of the last sound frame found walking from `start`
+      var f = start, last = start, quiet = 0
+      while f >= 0, f < n {
+        if level[f] >= limit { last = f; quiet = 0 } else { quiet += 1; if quiet >= maxRun { break } }
+        f += step
+      }
+      return last
+    }
+    var out: [Range<Int>] = []
+    for seg in segments {
+      let a = grow(from: min(n - 1, seg.lowerBound / frame), step: -1) * frame
+      let b = min(samples.count, (grow(from: min(n - 1, max(0, (seg.upperBound - 1) / frame)), step: 1) + 1) * frame)
+      let r = min(seg.lowerBound, a)..<max(seg.upperBound, b)
+      if let last = out.last, r.lowerBound <= last.upperBound {
+        out[out.count - 1] = last.lowerBound..<max(last.upperBound, r.upperBound)
+      } else { out.append(r) }
+    }
+    return out
+  }
+
   /// Speech segments as [start, end) sample ranges.
-  func segments(in samples: [Float]) -> [Range<Int>] {
+  func segments(in input: [Float]) -> [Range<Int>] {
     let v = vad
+    let g = Self.gain(for: input)
+    let samples = g == 1 ? input : input.map { max(-1, min(1, $0 * g)) }
     SherpaOnnxVoiceActivityDetectorReset(v)
     var out: [Range<Int>] = []
     func drain() {
@@ -61,7 +123,7 @@ final class SileroVAD: @unchecked Sendable {
 final class SenseVoice: @unchecked Sendable {
   private let rec: OpaquePointer
 
-  init(modelPath: String, tokensPath: String, threads: Int = 4) throws {
+  init(modelPath: String, tokensPath: String, threads: Int = 8) throws {
     var config = SherpaOnnxOfflineRecognizerConfig()
     let model = strdup(modelPath), tokens = strdup(tokensPath), provider = strdup("cpu")
     let lang = strdup(""), method = strdup("greedy_search")

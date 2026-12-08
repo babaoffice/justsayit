@@ -19,7 +19,15 @@ final class WhisperBackend: @unchecked Sendable {
     ctx = c
   }
 
-  deinit { whisper_free(ctx) }
+  deinit { release() }
+
+  private var released = false
+  /// Frees the context (and its Metal buffers). Safe to call twice; the backend cannot be used afterwards.
+  func release() {
+    guard !released else { return }
+    released = true
+    whisper_free(ctx)
+  }
 
   /// Language probabilities from the first seconds of audio, keyed by code ("en", "yue", ...).
   ///

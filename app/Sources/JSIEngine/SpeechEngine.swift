@@ -78,8 +78,31 @@ public actor SpeechEngine {
   public func start(skipCleanupModel: Bool = false) {
     guard loader == nil else { return }
     let files = self.files
+    let timing = self.timing
     loader = Task.detached(priority: .userInitiated) { [weak self] in
+      let tStart = DispatchTime.now()
+      func stage(_ name: String) {
+        guard timing else { return }
+        let ms = Int((DispatchTime.now().uptimeNanoseconds - tStart.uptimeNanoseconds) / 1_000_000)
+        FileHandle.standardError.write(Data("load: \(name) at \(ms) ms, rss \(Self.residentMegabytes()) MB\n".utf8))
+      }
       func missing(_ u: URL) -> Bool { !FileManager.default.fileExists(atPath: u.path) }
+      // The cleanup model is the slowest to load: it loads beside the speech models instead of after them.
+      let cleanupLoad = Task.detached(priority: .userInitiated) {
+        if Task.isCancelled || skipCleanupModel || ProcessInfo.processInfo.environment["JUSTSAYIT_NO_LLM"] == "1" {
+          return  // cleanup stays off
+        }
+        if missing(files.llm) { await self?.fail("cleanup model file is missing"); return }
+        do {
+          let l = try LlamaBackend(modelPath: files.llm.path)
+          // one tiny generation with the real spoken prompt: compiles the GPU kernels and fills the prompt cache
+          if let p = try? buildCleanupPrompt(mode: .spoken, lang: "yue", vocab: Self.currentVocabulary(), text: "你好，測試一下。") {
+            _ = l.chat(system: p.system, user: p.user, maxTokens: 16)
+          }
+          await self?.set(llm: l)
+          stage("llm")
+        } catch { await self?.fail("\(error.localizedDescription)") }
+      }
       // 1. VAD + SenseVoice
       if missing(files.vad) || missing(files.senseVoice) || missing(files.tokens) {
         await self?.fail("speech model files are missing")
@@ -88,32 +111,56 @@ public actor SpeechEngine {
           let v = try SileroVAD(modelPath: files.vad.path)
           let s = try SenseVoice(modelPath: files.senseVoice.path, tokensPath: files.tokens.path)
           await self?.set(vad: v, senseVoice: s)
+          stage("speech")
         } catch { await self?.fail("\(error.localizedDescription)") }
       }
       // 2. Whisper
-      if missing(files.whisper) {
+      if Task.isCancelled {
+        // shutdown() was called: stop loading
+      } else if missing(files.whisper) {
         await self?.fail("Whisper model file is missing")
       } else {
         do { await self?.set(whisper: try WhisperBackend(modelPath: files.whisper.path)) }
         catch { await self?.fail("\(error.localizedDescription)") }
+        stage("whisper")
       }
-      // 3. Cleanup model, with one tiny warm-up generation before it is handed over
-      if skipCleanupModel || ProcessInfo.processInfo.environment["JUSTSAYIT_NO_LLM"] == "1" {
-        // cleanup stays off
-      } else if missing(files.llm) {
-        await self?.fail("cleanup model file is missing")
-      } else {
-        do {
-          let l = try LlamaBackend(modelPath: files.llm.path)
-          // one tiny generation with the real spoken prompt: compiles the GPU kernels and fills the prompt cache
-          let vocab = (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
-          if let p = try? buildCleanupPrompt(mode: .spoken, lang: "yue", vocab: vocab, text: "你好，測試一下。") {
-            _ = l.chat(system: p.system, user: p.user, maxTokens: 16)
-          }
-          await self?.set(llm: l)
-        } catch { await self?.fail("\(error.localizedDescription)") }
-      }
+      await cleanupLoad.value
       await self?.finishLoading()
+    }
+  }
+
+  /// Frees every model in the right order so the process can leave through a normal `exit()`. llama.cpp's and
+  /// whisper.cpp's Metal devices assert in their static destructors when a model or context is still alive, which is
+  /// why the app used `_exit`. Call this once, when the app quits (it waits for a model that is being loaded to
+  /// finish, a few seconds at most), then call `exit(0)`. The engine cannot be used afterwards.
+  public func shutdown() async {
+    loader?.cancel()
+    await loader?.value
+    loader = nil
+    llm?.release()
+    llm = nil
+    whisper?.release()
+    whisper = nil
+    senseVoice = nil
+    vad = nil
+    readiness = EngineReadiness()
+    readiness.finished = true
+  }
+
+  private nonisolated static func currentVocabulary() -> [String] {
+    (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
+  }
+
+  /// Reads the cleanup prompts for `mode` into the model ahead of the first dictation (a long prompt takes a few
+  /// hundred ms the first time; after that it is cached, one copy for Chinese and one for the other languages).
+  /// Call it when the app is idle: at start-up with the saved mode, and when the user changes the mode.
+  public func prewarm(mode: Mode) {
+    guard mode != .raw, let llm else { return }
+    let m: CleanupMode = mode == .written ? .written : .spoken
+    for (lang, text) in [("yue", "你好，測試一下。"), ("en", "Hello, this is a test.")] {
+      if let p = try? buildCleanupPrompt(mode: m, lang: lang, vocab: Self.currentVocabulary(), text: text) {
+        _ = llm.chat(system: p.system, user: p.user, maxTokens: 1)
+      }
     }
   }
 
@@ -149,7 +196,8 @@ public actor SpeechEngine {
     }
 
     // 1. VAD: keep the speech, with 0.2 s of padding either side of each piece
-    let segs = vad.segments(in: samples)
+    var segs = vad.segments(in: samples)
+    if !segs.isEmpty { segs = SileroVAD.extend(segs, in: samples) }
     let tVad = ms(since: t0)
     if timing { log("vad segments: \(segs.map { String(format: "%.2f-%.2f", Double($0.lowerBound) / 16000, Double($0.upperBound) / 16000) })") }
     if segs.isEmpty { return empty() }
@@ -198,21 +246,9 @@ public actor SpeechEngine {
 
     // 4. cleanup
     var out = raw, cleaned = false, llmMs = 0
-    if mode != .raw, raw.unicodeScalars.count >= 6, let llm {
+    if mode != .raw, raw.unicodeScalars.count >= 6, llm != nil {
       let t1 = DispatchTime.now()
-      do {
-        let vocab = (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
-        let p = try buildCleanupPrompt(mode: mode == .written ? .written : .spoken, lang: lang, vocab: vocab, text: raw)
-        if let gen = llm.chat(system: p.system, user: p.user, maxTokens: max(64, raw.unicodeScalars.count * 3)) {
-          let candidate = sanitize(stripModelOutput(gen))
-          if looksSafe(raw: raw, cleaned: candidate, lang: lang) {
-            out = sanitize(isChinese(lang) ? toTraditional(candidate) : candidate)
-            cleaned = true
-          } else {
-            log("cleanup rejected, using raw" + (debug ? ": \(candidate)" : ""))
-          }
-        }
-      } catch { log("cleanup error: \(debug ? "\(error)" : "prompt")") }
+      if let c = cleanup(raw, lang: lang, mode: mode) { out = c; cleaned = true }
       llmMs = ms(since: t1)
     }
     log("[\(lang)] asr \(asrMs)ms llm \(llmMs)ms | \(raw.unicodeScalars.count) -> \(out.unicodeScalars.count) chars\(cleaned ? " cleaned" : "")")
@@ -220,11 +256,40 @@ public actor SpeechEngine {
     return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds)
   }
 
+  /// Runs only the cleanup model on text that is already transcribed (the same prompt, model and guard as `transcribe`).
+  /// Returns nil when the model is not loaded, the mode is raw, or the guard rejected the result.
+  public func cleanup(_ raw: String, lang: String, mode: Mode) -> String? {
+    guard mode != .raw, let llm else { return nil }
+    do {
+      let vocab = (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
+      let p = try buildCleanupPrompt(mode: mode == .written ? .written : .spoken, lang: lang, vocab: vocab, text: raw)
+      guard let gen = llm.chat(system: p.system, user: p.user, maxTokens: max(64, raw.unicodeScalars.count * 3)) else { return nil }
+      let candidate = sanitize(stripModelOutput(gen))
+      if looksSafe(raw: raw, cleaned: candidate, lang: lang) {
+        return sanitize(isChinese(lang) ? fixQuestionMark(toTraditional(candidate)) : candidate)
+      }
+      log("cleanup rejected, using raw" + (debug ? ": \(candidate)" : ""))
+    } catch { log("cleanup error: \(debug ? "\(error)" : "prompt")") }
+    return nil
+  }
+
   /// Whisper writes "[BLANK_AUDIO]", "(music)" and similar for non-speech; a transcript that is only that is empty.
   nonisolated static func dropNonSpeechTags(_ t: String) -> String {
     let s = t.trimmingCharacters(in: .whitespacesAndNewlines)
     if s.range(of: #"^[\[\(\*♪][^\]\)]*[\]\)\*♪]?$"#, options: .regularExpression) != nil { return "" }
     return s
+  }
+
+  /// Resident memory of this process in MB (for the timing log).
+  nonisolated static func residentMegabytes() -> Int {
+    var info = mach_task_basic_info()
+    var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
+    let r = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+      }
+    }
+    return r == KERN_SUCCESS ? Int(info.resident_size / 1_048_576) : -1
   }
 
   private nonisolated func log(_ s: String) {

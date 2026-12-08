@@ -199,3 +199,23 @@ private extension NSRegularExpression {
     firstMatch(in: s, options: [], range: range)
   }
 }
+
+// MARK: - Question mark
+
+/// The cleanup model often leaves 。 after a Chinese question when the recogniser already wrote one. If the last
+/// sentence is clearly a question, the final 。 becomes ？. Conservative: the sentence has to start with a question
+/// word (點樣, 幾時, 如何, 可唔可以 ...) or end with a question particle or word (嗎, 呢, 咩, 點樣 ...), so
+/// 「我唔知點樣做。」 and 「呢個好貴。」 stay as they are.
+public func fixQuestionMark(_ text: String) -> String {
+  guard text.hasSuffix("。") else { return text }
+  let body = String(text.dropLast())
+  let last = body.split(omittingEmptySubsequences: false, whereSeparator: { "。！？!?\n".contains($0) }).last.map(String.init) ?? body
+  let sentence = last.trimmingCharacters(in: .whitespaces)
+  let starts = ["點樣", "點解", "幾時", "邊個", "邊度", "邊啲", "幾多", "如何", "為什麼", "為甚麼", "什麼時候", "怎麼", "怎樣",
+                "係咪", "是否", "有冇", "可唔可以", "可不可以", "得唔得", "好唔好", "你係咪", "你有冇", "你可唔可以"]
+  let ends = ["嗎", "呢", "咩", "點樣", "如何", "幾多", "邊度", "邊個", "幾時", "吖", "麼"]
+  if starts.contains(where: { sentence.hasPrefix($0) }) || ends.contains(where: { sentence.hasSuffix($0) }) {
+    return body + "？"
+  }
+  return text
+}
