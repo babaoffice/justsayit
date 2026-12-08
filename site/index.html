@@ -334,11 +334,13 @@ section{position:relative}
 /* pricing */
 .pricing{background:var(--cabin-2)}
 .price-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between}
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;align-items:stretch}
+.plans{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;margin-top:56px;align-items:stretch}
+.plan.remote{padding:40px 38px;margin:-18px 0}
 .plan{border-radius:28px;padding:34px;position:relative;display:flex;flex-direction:column;gap:24px;transition:transform .3s var(--ease),box-shadow .3s}
 .plan:hover{transform:translateY(-5px)}
 .plan.local{background:var(--ink);color:#fff;box-shadow:0 34px 60px -34px rgba(16,28,54,.8)}
-.plan.remote{background:var(--paper);border:2px dashed rgba(16,28,54,.3);box-shadow:0 30px 60px -40px rgba(16,28,54,.4)}
+.plan.remote{background:linear-gradient(180deg,#fff 0%,#f5f1ff 100%);border:3px solid var(--lilac-d);box-shadow:0 44px 80px -40px rgba(77,59,153,.65)}
+.plan.remote:hover{box-shadow:0 50px 90px -40px rgba(77,59,153,.75)}
 .plan-h{display:flex;align-items:center;gap:14px}
 .plan-h h3{font-size:2.1rem;font-weight:780}
 .badge{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:99px;white-space:nowrap}
@@ -361,10 +363,10 @@ section{position:relative}
 .plan.remote .ticks li{border-top-color:rgba(16,28,54,.12)}
 .ticks .ic{width:22px;height:22px;margin-top:1px;padding:3px;border-radius:50%}
 .plan.local .ticks .ic{background:var(--green);color:var(--ink)}
-.plan.remote .ticks .ic{background:#ede7ff;color:var(--lilac-d)}
+.plan.remote .ticks .ic{background:var(--green);color:var(--ink)}
 .plan .btn{margin-top:auto}
 .plan .foot{margin-top:auto}
-.arch{margin-top:28px;border-radius:28px;padding:26px 28px 22px;background:linear-gradient(180deg,#0b1736,#17306a);color:#fff;box-shadow:0 34px 60px -36px rgba(16,28,54,.8);overflow:hidden}
+.arch{margin-top:48px;border-radius:28px;padding:26px 28px 22px;background:linear-gradient(180deg,#0b1736,#17306a);color:#fff;box-shadow:0 34px 60px -36px rgba(16,28,54,.8);overflow:hidden}
 .arch-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:center;margin-bottom:6px}
 .arch h3{font-size:1.5rem;font-weight:740}
 .keyl{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:#c3cde4}
@@ -398,6 +400,120 @@ section{position:relative}
 @keyframes flow{0%{transform:translateX(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateX(var(--d));opacity:0}}
 @keyframes flowy{0%{transform:translateY(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}
 .av .nd .t{font-size:14px}.av .nd .s{font-size:12px}
+
+/* pricing extras: billing switch, bundle, upsell */
+.reco{position:absolute;top:-16px;left:32px;display:inline-flex;align-items:center;gap:7px;padding:7px 14px 7px 11px;border-radius:99px;background:var(--lilac-d);color:#fff;font-weight:700;font-size:.85rem;letter-spacing:.01em;box-shadow:0 12px 22px -12px rgba(77,59,153,.9);z-index:2}
+.reco .ic{width:16px;height:16px;fill:currentColor}
+.bill{align-self:flex-start;background:var(--cabin)}
+.bill button{display:inline-flex;align-items:center;gap:8px}
+.bill button[aria-pressed=true]{background:var(--lilac-d);color:#fff}
+.bill .save{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--green);color:var(--ink)}
+.price .per{font-size:1rem;font-weight:500;font-family:var(--body);letter-spacing:0;color:var(--ink-3);margin-left:6px}
+.price-alt .chip{margin-left:0}
+#cAlt{display:block}
+.bundle{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:var(--lilac-d);color:#fff;transition:opacity .25s,filter .25s}
+.bundle .ic{width:26px;height:26px;color:var(--lilac);margin-top:1px}
+.bundle b{display:block;font-weight:700;line-height:1.3}
+.bundle span.t{display:block;font-size:.92rem;color:#e4dcff;margin-top:2px}
+.bundle.off{opacity:.5;filter:saturate(.5)}
+.plan.local .up{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-weight:600;font-size:.95rem;color:var(--blue-l);text-decoration:underline;text-underline-offset:4px}
+.plan.local .up .ic{width:18px;height:18px}
+.plan .plan-sub.dk{color:var(--ink-2)}
+
+/* choose: desktop or cloud */
+.ico.cl{background:var(--lilac-d);color:#fff}
+.choose{background:var(--cabin)}
+.choose-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between;margin-bottom:56px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:stretch}
+.vs-card{position:relative;background:var(--paper);border-radius:28px;padding:32px;display:flex;flex-direction:column;gap:22px;box-shadow:0 30px 60px -38px rgba(16,28,54,.45);transition:transform .3s var(--ease)}
+.vs-card:hover{transform:translateY(-4px)}
+.vs-card.cloud{background:linear-gradient(180deg,#fff,#f5f1ff);box-shadow:inset 0 0 0 3px var(--lilac-d),0 36px 66px -38px rgba(77,59,153,.6)}
+.vs-label{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.02rem;color:var(--ink-2)}
+.vs-label .tg{margin-left:auto;font-size:.8rem;font-weight:700;padding:4px 11px;border-radius:99px;background:var(--cabin);color:var(--ink-2);white-space:nowrap}
+.vs-card.cloud .vs-label .tg{background:#ede7ff;color:var(--lilac-d)}
+.vs-card h3{font-size:clamp(1.9rem,3.4vw,2.7rem);font-weight:780;line-height:1.02}
+.vs-card.cloud h3{color:var(--lilac-d)}
+.flow{display:flex;align-items:center;gap:8px}
+.flow .nd2{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border-radius:12px;background:var(--cabin);font-weight:600;font-size:.9rem;white-space:nowrap}
+.vs-card.cloud .flow .nd2{background:#ede7ff}
+.flow .nd2 .ic{width:18px;height:18px;color:var(--blue-d)}
+.vs-card.cloud .flow .nd2 .ic{color:var(--lilac-d)}
+.flow .ar{flex:1;min-width:12px;height:2px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--ink-3) 0 5px,transparent 5px 9px);position:relative}
+.flow .ar::after{content:"";position:absolute;right:-1px;top:-4px;border-left:7px solid var(--ink-3);border-top:5px solid transparent;border-bottom:5px solid transparent}
+.vs-card.cloud .flow .ar{background:repeating-linear-gradient(90deg,var(--lilac-d) 0 5px,transparent 5px 9px)}
+.vs-card.cloud .flow .ar::after{border-left-color:var(--lilac-d)}
+.vs-list{list-style:none;display:flex;flex-direction:column}
+.vs-list li{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid rgba(16,28,54,.12);color:var(--ink-2)}
+.vs-list .ic{width:22px;height:22px;margin-top:1px;color:var(--blue-d)}
+.vs-card.cloud .vs-list .ic{color:var(--lilac-d)}
+.vs-list b{color:var(--ink);font-weight:600}
+.vs-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;padding-top:8px}
+.vs-price{font-family:var(--display);font-stretch:82%;font-weight:800;font-size:2.1rem;line-height:1;letter-spacing:-.02em}
+.vs-price small{font-family:var(--body);font-size:.95rem;font-weight:500;letter-spacing:0;color:var(--ink-3);margin-left:6px}
+.pick{margin-top:64px}
+.pick h3{font-size:clamp(1.7rem,3vw,2.3rem);font-weight:780;margin-bottom:22px}
+.pick-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 16px;align-items:center;padding:16px 20px;border-radius:22px;background:var(--paper);text-decoration:none;box-shadow:0 20px 40px -30px rgba(16,28,54,.5);transition:transform .25s var(--pop),box-shadow .25s}
+.pick-row+.pick-row{margin-top:12px}
+.pick-row:hover{transform:translateX(6px)}
+.pick-row.cloud{box-shadow:inset 0 0 0 2px var(--lilac-d),0 20px 40px -30px rgba(77,59,153,.6)}
+.pick-q{font-family:var(--display);font-stretch:85%;font-weight:700;font-size:1.4rem;letter-spacing:-.01em;line-height:1.2}
+.pick-a{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border-radius:99px;font-weight:700;background:var(--ink);color:#fff;white-space:nowrap}
+.pick-row.cloud .pick-a{background:var(--lilac-d)}
+.pick-row .go{width:22px;height:22px;color:var(--ink-3);transition:transform .25s var(--pop)}
+.pick-row:hover .go{transform:translateX(4px);color:var(--ink)}
+.link-card{margin-top:64px;display:grid;grid-template-columns:.9fr 1.1fr;gap:40px;align-items:center;background:linear-gradient(180deg,#0b1736,#17306a);color:#fff;border-radius:28px;padding:44px;box-shadow:0 34px 60px -36px rgba(16,28,54,.8);overflow:hidden}
+.link-card h3{font-size:clamp(1.8rem,3.2vw,2.6rem);font-weight:780;line-height:1.02;margin:16px 0 14px}
+.link-card p{color:#c3cde4;max-width:42ch}
+.link-card .chip{background:rgba(201,184,242,.18);color:var(--lilac)}
+.lk-points{list-style:none;margin-top:20px;display:flex;flex-direction:column;gap:10px}
+.lk-points li{display:flex;gap:10px;align-items:center;font-weight:600;font-size:.97rem}
+.lk-points .ic{color:var(--lilac)}
+.lv{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:0}
+.lv-col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lv-cap{font-size:.82rem;font-weight:600;color:#aab6d3}
+.ph{width:104px;height:196px;border-radius:24px;background:#0b1736;border:3px solid rgba(255,255,255,.32);position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;box-shadow:0 24px 44px -22px rgba(0,0,0,.7)}
+.ph::before{content:"";position:absolute;top:9px;width:30px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}
+.ph-mic{position:relative;display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--lilac);color:var(--lilac-d)}
+.ph-mic .ic{width:28px;height:28px}
+.ph-mic::before,.ph-mic::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--lilac);opacity:0;animation:ring 2.4s var(--ease) infinite}
+.ph-mic::before{animation-delay:-1.2s}
+.lv-wave{display:flex;align-items:center;gap:3px;height:22px;animation:wcyc 7s linear infinite}
+.lv-wave i{display:block;width:3px;height:100%;border-radius:2px;background:var(--lilac);transform:scaleY(var(--h,.5));animation:bar2 .7s ease-in-out infinite}
+.lv-wave i:nth-child(1){--h:.45}.lv-wave i:nth-child(2){--h:.8;animation-delay:-.2s}.lv-wave i:nth-child(3){--h:1;animation-delay:-.4s}.lv-wave i:nth-child(4){--h:.7;animation-delay:-.1s}.lv-wave i:nth-child(5){--h:.9;animation-delay:-.5s}.lv-wave i:nth-child(6){--h:.55;animation-delay:-.3s}.lv-wave i:nth-child(7){--h:.4}
+@keyframes wcyc{0%{opacity:0}4%,30%{opacity:1}38%,100%{opacity:0}}
+.lv-mid{position:relative;height:196px;margin:0 8px;min-width:90px}
+.lv-mid::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(201,184,242,.5)}
+.lv-cloud{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#2c2a70;border:1px solid rgba(201,184,242,.7);color:var(--lilac)}
+.lv-cloud .ic{width:20px;height:20px}
+.fly{position:absolute;left:0;top:50%;margin-top:-16px;display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:99px;background:var(--lilac);color:var(--lilac-d);font-weight:700;font-size:.82rem;box-shadow:0 0 22px rgba(201,184,242,.7);opacity:0;z-index:2;animation:fly 7s ease-in-out infinite}
+.fly .ic{width:16px;height:16px}
+@keyframes fly{0%,36%{left:0;opacity:0}40%{left:0;opacity:1}60%{left:calc(100% - 74px);opacity:1}64%,100%{left:calc(100% - 74px);opacity:0}}
+.lp{width:clamp(190px,24vw,268px)}
+.lp-screen{background:var(--paper);color:var(--ink);border-radius:14px 14px 0 0;border:5px solid #26396a;border-bottom:0;padding:10px 14px 14px;height:185px;display:flex;flex-direction:column;gap:9px}
+.lp-bar{display:flex;gap:4px;margin-bottom:2px}
+.lp-bar i{width:6px;height:6px;border-radius:50%;background:#c3cad8}
+.lp-line{height:6px;border-radius:3px;background:#dde2ea}
+.lp-line.s{width:55%}.lp-line.m{width:80%}
+.lp-type{display:flex;align-items:center;font-size:.8rem;font-weight:600;line-height:1.2;min-height:1.3em;white-space:nowrap}
+.lp-type .tx{display:inline-block;overflow:hidden;vertical-align:bottom;animation:typein 7s linear infinite}
+.lp-type .cr{display:inline-block;width:2px;height:1.15em;margin-left:1px;background:var(--blue);animation:caret 1s steps(1) infinite}
+@keyframes typein{0%,60%{max-width:0;animation-timing-function:steps(18,end)}82%,100%{max-width:11em}}
+.lp-base{height:11px;border-radius:0 0 14px 14px;background:linear-gradient(#cdd3df,#aeb6c6);margin:0 -14px;box-shadow:0 12px 20px -10px rgba(0,0,0,.5)}
+.link-viz:not(.on) *,.link-viz:not(.on) *::before,.link-viz:not(.on) *::after{animation-play-state:paused!important}
+.sub-h{font-size:clamp(1.7rem,3vw,2.3rem);font-weight:780;margin:64px 0 22px}
+.devs{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.dev{background:var(--paper);border-radius:24px;padding:22px 20px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 48px -34px rgba(16,28,54,.5)}
+.dev-h{display:flex;align-items:center;gap:12px;font-family:var(--display);font-stretch:85%;font-weight:760;font-size:1.4rem;letter-spacing:-.01em;margin-bottom:4px}
+.dev-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:11px;border-top:1px solid rgba(16,28,54,.12);font-weight:600;font-size:.93rem;color:var(--ink-2)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border-radius:99px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.pill .ic{width:13px;height:13px;stroke-width:2.4}
+.pill.now{background:var(--green);color:var(--ink)}
+.pill.soon{background:rgba(15,91,255,.12);color:var(--blue-d)}
+.pill.cl{background:#ede7ff;color:var(--lilac-d)}
+.pill.no{background:var(--cabin);color:var(--ink-3)}
+.dev-best{margin-top:auto;padding-top:4px;font-size:.88rem;color:var(--ink-3)}
+.cta .cloud-link{display:inline-block;max-width:34ch;margin-top:22px;color:#fff;font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;text-shadow:0 1px 14px rgba(16,28,54,.45)}
+.cta .cloud-link .ic{width:20px;height:20px;vertical-align:-.3em;margin-right:7px}
 
 /* compare */
 .compare{padding-top:40px}
@@ -515,7 +631,15 @@ footer .brand svg{width:22px;height:22px}
   .cta{padding:90px 0 80px}
   .mixcard{max-width:none}
   .plan{padding:28px 24px}
+  .plan.remote{padding:34px 24px 28px;margin:0;order:-1}
+  .plans{margin-top:44px}
   .faq details p{padding-left:0}
+  .vs,.link-card{grid-template-columns:1fr;gap:28px}
+  .vs-card.cloud{order:-1}
+  .vs{gap:34px}
+  .link-card{padding:32px 24px}
+  .devs{grid-template-columns:1fr 1fr}
+  .pick{margin-top:52px}.link-card{margin-top:52px}.sub-h{margin-top:52px}
 }
 @media (max-width:760px){
   .arch .ah{display:none}.arch .av{display:block;max-width:380px;margin:0 auto}
@@ -523,6 +647,35 @@ footer .brand svg{width:22px;height:22px}
   .stats{gap:12px}
   .stat{flex-direction:column;gap:10px}
   .stat div>span{font-size:.92rem}
+}
+@media (max-width:560px){
+  .vs-card{padding:26px 20px}
+  .flow .nd2{padding:7px 9px;font-size:.84rem;gap:5px}
+  .flow .nd2 .ic{width:16px;height:16px}
+  .flow{gap:5px}
+  .pick-row{grid-template-columns:auto 1fr;padding:16px}
+  .pick-q{font-size:1.2rem}
+  .pick-a{grid-column:2;justify-self:start}
+  .pick-row .go{display:none}
+  .link-card{padding:28px 18px}
+  .ph{width:68px;height:140px;border-radius:18px;gap:12px}
+  .ph::before{width:22px;height:4px;top:7px}
+  .ph-mic{width:42px;height:42px}.ph-mic .ic{width:21px;height:21px}
+  .lv-wave{height:16px;gap:2px}.lv-wave i{width:2.5px}
+  .lv-mid{height:140px;min-width:50px;margin:0 4px}
+  .fly{font-size:.7rem;padding:5px 9px 5px 7px;margin-top:-13px}
+  .fly .ic{width:13px;height:13px}
+  @keyframes fly{0%,36%{left:0;opacity:0}40%{left:0;opacity:1}60%{left:calc(100% - 56px);opacity:1}64%,100%{left:calc(100% - 56px);opacity:0}}
+  .lv-cloud{width:32px;height:32px}.lv-cloud .ic{width:16px;height:16px}
+  .lp{width:150px}
+  .lp-screen{height:129px;padding:8px 9px 10px;gap:7px;border-width:4px}
+  .lp-type{font-size:.6rem}
+  .plan .btn.wide{font-size:.95rem;padding:15px 14px}
+  .plan .btn.wide .ic{display:none}
+  .dev{padding:18px 14px 16px}
+  .dev-h{font-size:1.15rem;gap:9px}
+  .dev-row{font-size:.85rem}
+  .reco{left:22px}
 }
 @media (max-width:420px){
   .wrap{padding:0 18px}
@@ -598,6 +751,9 @@ footer .brand svg{width:22px;height:22px}
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></symbol>
   <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 5.5a6.5 6.5 0 0 0 0 13z" fill="currentColor"/></symbol>
   <symbol id="i-dash" viewBox="0 0 24 24"><path d="M7.5 12h9"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13.5 6.5L19 12l-5.5 5.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.5l6-.8z"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="4" rx="1.2"/><path d="M5 13v7h14v-7M12 9v11M12 9c-1-4-5.5-4-4.5-1 .5 1.2 2.5 1 4.5 1zM12 9c1-4 5.5-4 4.5-1-.5 1.2-2.5 1-4.5 1z"/></symbol>
 </svg>
 
@@ -607,6 +763,7 @@ footer .brand svg{width:22px;height:22px}
     <nav class="nav" aria-label="Main">
       <a href="#how">How it works</a>
       <a href="#languages">Languages</a>
+      <a href="#choose">Desktop or Cloud</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
       <a class="btn sm" href="#buy">Get it</a>
@@ -635,7 +792,7 @@ footer .brand svg{width:22px;height:22px}
         </div>
         <a class="link" href="#how">How it works</a>
       </div>
-      <p class="fine">One-time purchase, no subscription. Checkout coming soon. Cloud is coming later. Early version, v0.4.</p>
+      <p class="fine">One-time purchase, no subscription. Checkout coming soon. Want it on your phone and your PC too? <a href="#choose">Cloud is coming soon</a>. Early version, v0.4.</p>
     </div>
 
     <div class="race-col">
@@ -918,12 +1075,100 @@ footer .brand svg{width:22px;height:22px}
   </div>
 </section>
 
+<!-- CHOOSE: DESKTOP OR CLOUD -->
+<section class="sec choose" id="choose">
+  <div class="wrap">
+    <div class="choose-head">
+      <h2>Desktop or Cloud?</h2>
+      <p class="lead">Same voice typing. Same clean text. The only difference is who does the work.</p>
+    </div>
+
+    <div class="vs">
+      <article class="vs-card desk hv">
+        <div class="vs-label"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span>Desktop <span class="tg">Local · on your computer</span></div>
+        <h3>Your Mac does the work.</h3>
+        <div class="flow" aria-hidden="true"><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg> Your voice</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg> Your Mac</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg> Text</span></div>
+        <ul class="vs-list">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg><span><b>Works offline.</b> Even in airplane mode.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span><b>Private.</b> Your voice never leaves your computer.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><span><b>Needs a modern Mac.</b> Apple silicon, a 3.3 GB download and about 4.5 GB of memory.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-useroff"/></svg><span><b>No account.</b> Install it and talk.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-desktop"/></svg><span><b>Mac now.</b> Windows coming.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span><b>Pay once.</b> US$12, yours for good.</span></li>
+        </ul>
+        <div class="vs-foot"><span class="vs-price">US$12<small>once</small></span><a class="btn sm" href="#buy">Get Desktop</a></div>
+      </article>
+
+      <article class="vs-card cloud hv">
+        <span class="reco"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>Recommended</span>
+        <div class="vs-label"><span class="ico cl"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span>Cloud <span class="tg">Coming soon</span></div>
+        <h3>Our servers do the work, on every device.</h3>
+        <div class="flow" aria-hidden="true"><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg> Any device</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg> Our servers</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg> Text</span></div>
+        <ul class="vs-list">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span><b>Works on anything.</b> Old Macs, Windows laptops, Android phones.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span><b>Phone to computer link.</b> Speak on your phone, text lands on your computer.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg><span><b>Everything in sync.</b> Vocabulary, settings and history follow you.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span><b>Nothing to install.</b> No memory or battery used on your device.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span><b>Bigger models.</b> The best quality is always the latest.</span></li>
+        </ul>
+        <div class="vs-foot"><span class="vs-price">US$5<small>/month</small></span><a class="btn sm lilac" href="#waitlist">Join the waitlist</a></div>
+      </article>
+    </div>
+
+    <div class="pick">
+      <h3>Which one is for you?</h3>
+      <a class="pick-row hv" href="#buy"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><span class="pick-q">I use one Mac and fly a lot.</span><span class="pick-a">Desktop</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="pick-row cloud hv" href="#waitlist"><span class="ico sm cl"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="pick-q">I use a phone, and a work PC, Windows or an older Mac.</span><span class="pick-a">Cloud</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <!-- PROPOSAL: Kenny to confirm. Annual Cloud includes the Desktop licence. -->
+      <a class="pick-row cloud hv" href="#waitlist"><span class="ico sm cl"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="pick-q">I want both, and the best price.</span><span class="pick-a">Yearly Cloud</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    </div>
+
+    <div class="link-card">
+      <div>
+        <span class="chip">Cloud · coming soon</span>
+        <h3>Speak on your phone. Type on your computer.</h3>
+        <p>Hold the button on your phone and talk. The text lands at your computer's cursor, even on another network.</p>
+        <ul class="lk-points">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Speak on one device</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text appears at the cursor on the other</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg>Copy on one, paste on the other</li>
+        </ul>
+      </div>
+      <div class="lv link-viz" id="linkViz" role="img" aria-label="Animation: you speak into your phone, the text travels through the cloud, and it appears at the cursor on your computer.">
+        <div class="lv-col"><div class="ph"><span class="ph-mic"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></span><span class="lv-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><span class="lv-cap">Your phone</span></div>
+        <div class="lv-mid"><span class="lv-cloud"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="fly"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>text</span></div>
+        <div class="lv-col"><div class="lp"><div class="lp-screen"><div class="lp-bar"><i></i><i></i><i></i></div><div class="lp-line m"></div><div class="lp-line s"></div><div class="lp-type"><span class="tx">Send it by Friday.</span><span class="cr"></span></div></div><div class="lp-base"></div></div><span class="lv-cap">Your computer</span></div>
+      </div>
+    </div>
+
+    <h3 class="sub-h">What works where</h3>
+    <div class="devs">
+      <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span>Mac</div>
+        <div class="dev-row">Desktop<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
+        <div class="dev-row">Cloud<span class="pill cl">Soon</span></div>
+        <p class="dev-best">Pick either one.</p></div>
+      <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-desktop"/></svg></span>Windows</div>
+        <div class="dev-row">Desktop<span class="pill soon">Coming</span></div>
+        <div class="dev-row">Cloud<span class="pill cl">Soon</span></div>
+        <p class="dev-best">Cloud suits laptops without a GPU.</p></div>
+      <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span>Android</div>
+        <div class="dev-row">Desktop<span class="pill no">No</span></div>
+        <div class="dev-row">Cloud<span class="pill cl">Soon</span></div>
+        <p class="dev-best">Cloud only.</p></div>
+      <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span>iPhone</div>
+        <div class="dev-row">Desktop<span class="pill no">No</span></div>
+        <div class="dev-row">Cloud<span class="pill cl">Later</span></div>
+        <p class="dev-best">Cloud only, after Android.</p></div>
+    </div>
+  </div>
+</section>
+
 <!-- PRICING: DESKTOP VS CLOUD -->
 <section class="sec pricing" id="pricing">
   <div class="wrap">
     <div class="price-head">
-      <h2>Buy it once. Cloud is next.</h2>
-      <p class="lead">Desktop runs on your computer for a one-time US$12. Cloud adds sync and a phone app for US$5 a month, coming soon.</p>
+      <h2>Desktop once. Cloud everywhere.</h2>
+      <p class="lead">Desktop is US$12, one time. Cloud is US$5 a month and works on every device you own. Cloud is coming soon.</p>
     </div>
     <div class="plans">
       <article class="plan local hv" id="buy">
@@ -931,15 +1176,18 @@ footer .brand svg{width:22px;height:22px}
         <div class="pbox">
           <div class="price">US$12<small>one-time purchase</small></div>
           <p class="plan-sub">Buy once, yours forever. Free updates for v1.</p>
+          <!-- PROPOSAL: Kenny to confirm. Annual Cloud includes the Desktop licence. -->
+          <a class="up" href="#waitlist"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Or get it free with yearly Cloud</a>
         </div>
         <ul class="ticks">
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Runs fully on your computer, audio never leaves it</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works offline, even in airplane mode</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>99 languages</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>AI cleanup on device</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>AI cleanup on your Mac</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Custom vocabulary</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No account</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Mac now (Apple silicon, macOS 14+). Windows and Linux coming.</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Needs Apple silicon, a 3.3 GB download and about 4.5 GB of memory</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Mac now. Windows coming.</li>
         </ul>
         <div class="foot">
           <a class="btn blue wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Buy for Mac — US$12</a>
@@ -948,19 +1196,31 @@ footer .brand svg{width:22px;height:22px}
         </div>
       </article>
       <article class="plan remote hv" id="waitlist">
-        <div class="plan-h"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><h3>Cloud</h3><span class="badge">Coming soon</span></div>
+        <span class="reco"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>Recommended</span>
+        <div class="plan-h"><span class="ico cl"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><h3>Cloud</h3><span class="badge">Coming soon</span></div>
         <div class="pbox">
-          <div class="price">US$5<small>/month</small></div>
-          <p class="price-alt">or <b>US$48/year</b><span class="chip">Save 20%</span></p>
+          <div class="seg bill" role="group" aria-label="Billing period">
+            <button type="button" aria-pressed="true" data-bill="y">Yearly <span class="save">Save 20%</span></button>
+            <button type="button" aria-pressed="false" data-bill="m">Monthly</button>
+          </div>
+          <div class="price"><span id="cNum">US$4</span><small id="cUnit">/month, billed yearly</small></div>
+          <p class="price-alt" id="cAlt"><b>US$48 a year</b> instead of US$60</p>
           <!-- annual price TBC by Kenny -->
         </div>
+        <!-- PROPOSAL: Kenny to confirm. Annual Cloud includes the Desktop licence (US$12 value) free. -->
+        <div class="bundle" id="cBundle"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg><div><b>Desktop licence included free</b><span class="t" id="cBundleT">A US$12 value. Yearly Cloud comes with Desktop for Mac.</span></div></div>
         <ul class="ticks">
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Cloud speech on any device, including older computers</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Vocabulary and settings sync across devices</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Android app with a phone-to-computer link: speak on your phone, text appears at your computer's cursor</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>History sync, end-to-end encrypted</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works on any device: old Macs, Windows laptops without a GPU, Android phones</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Phone to computer link: speak on your phone, text lands at your computer's cursor</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Vocabulary, settings and history sync (history is end-to-end encrypted)</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Nothing to download. No memory or battery used</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Larger models in the cloud, so quality is always the latest</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Falls back to Desktop when you are offline, if you own both</li>
         </ul>
-        <div class="foot"><a class="btn lilac wide" href="#waitlist"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Join the waitlist</a></div>
+        <div class="foot">
+          <a class="btn lilac wide" href="#waitlist"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Coming soon · Join the waitlist</a>
+          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>Not open yet. Audio is processed, not stored.</span>
+        </div>
       </article>
     </div>
 
@@ -979,16 +1239,17 @@ footer .brand svg{width:22px;height:22px}
 <section class="sec rf" id="faq">
   <div class="wrap">
     <div>
-      <h2>What you need.</h2>
+      <h2>What Desktop needs.</h2>
       <dl class="req">
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Mac</dt><dd>Apple silicon</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg>macOS</dt><dd>14 or later</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Windows, Linux</dt><dd>Coming</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Disk space</dt><dd>About 4 GB for the models</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Download</dt><dd>DMG</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Download</dt><dd>3.3 GB (DMG)</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>Memory</dt><dd>About 4.5 GB while it runs</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>US$12, one time</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Status</dt><dd>Early version, v0.4</dd></div>
       </dl>
+      <p class="fine" style="margin-top:18px">Cloud needs no setup: just a device and an internet connection.</p>
     </div>
     <div>
       <div class="faq">
@@ -1001,12 +1262,24 @@ footer .brand svg{width:22px;height:22px}
           <p>JustSayIt Desktop is US$12, one time: buy once, it is yours forever, and v1 updates are free. It runs on your computer, with no account and no subscription. Cloud is coming soon at US$5 a month, or US$48 a year, and adds cloud speech on any device, sync and an Android app. Checkout is not open yet. v0.1 is an early version, so expect rough edges and quick changes.</p>
         </details>
         <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="qt">Local or Cloud, which should I pick?</span></summary>
+          <p>Pick Desktop if you use one modern Mac, and you want everything private and offline. Pick Cloud if you use more than one device, a phone, a Windows PC or an older Mac. Cloud works anywhere, links your phone to your computer, and keeps your settings in sync. We think most people will want Cloud. It is coming soon, so Desktop is the one you can get today. <!-- PROPOSAL: Kenny to confirm -->Yearly Cloud includes the Desktop licence, so you get both.</p>
+        </details>
+        <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="qt">Which languages?</span></summary>
           <p>99. SenseVoice-Small covers Cantonese and Mandarin. Whisper large-v3-turbo covers every other language, and the language is detected automatically. You can mix Cantonese and English in one sentence, like 「我聽日要 present 個 proposal 俾客」. Accuracy is best for Chinese, Cantonese, English, Japanese, Korean and the big European languages, and varies for smaller ones.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="qt">Does my voice go anywhere?</span></summary>
           <p>Not with Desktop. Audio never leaves your computer, and there is no account to sign in to. With Cloud, when it launches, audio is sent encrypted and not stored.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="qt">Is my voice stored in the cloud?</span></summary>
+          <p>No. With Cloud, your audio is sent encrypted, turned into text, and dropped. We keep only the number of minutes you used. History sync is end-to-end encrypted, so we cannot read it. With Desktop, nothing is sent at all.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg></span><span class="qt">Can I switch later?</span></summary>
+          <p>Yes. Start with Desktop and add Cloud when you get a second device. Or start with Cloud and add Desktop for offline work. If you own both, Cloud falls back to Desktop when you are offline.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><span class="qt">Does it really work offline?</span></summary>
@@ -1037,7 +1310,8 @@ footer .brand svg{width:22px;height:22px}
     <span class="life"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Lifetime purchase for Mac · pay once, yours forever</span>
     <a class="btn blue big" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get it for Mac — US$12 lifetime</a>
     <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
-    <p class="sub"><b>Lifetime license. No subscription, ever.</b> v1 updates are free. Checkout coming soon. About 4 GB of disk.</p>
+    <p class="sub"><b>Lifetime license. No subscription, ever.</b> v1 updates are free. Checkout coming soon. 3.3 GB download.</p>
+    <a class="cloud-link" href="#waitlist"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg> Want it on your phone and PC too? Join the Cloud waitlist</a>
   </div>
 </section>
 
@@ -1236,7 +1510,7 @@ footer .brand svg{width:22px;height:22px}
   }
 
   /* ---------- scroll reveal ---------- */
-  var RV='.sec h2,.sec .lead,.modes-head,.tabs,.stage,.off-top>div,.fact,.step,.pipe .col,.mixcard,.stat,.marq,.lang-foot,.honest,.vocab .wrap>div,.price-head>*,.cmp-head .ico,.tbl-wrap,.cmp-notes,.plan,.arch,.req,.faq details,.cta .wrap>*';
+  var RV='.vs-card,.pick,.link-card,.sub-h,.devs .dev,.sec h2,.sec .lead,.modes-head,.tabs,.stage,.off-top>div,.fact,.step,.pipe .col,.mixcard,.stat,.marq,.lang-foot,.honest,.vocab .wrap>div,.price-head>*,.cmp-head .ico,.tbl-wrap,.cmp-notes,.plan,.arch,.req,.faq details,.cta .wrap>*';
   if(!reduce&&hasIO){
     var items=document.querySelectorAll(RV);
     items.forEach(function(el){
@@ -1269,6 +1543,26 @@ footer .brand svg{width:22px;height:22px}
       });
     },{threshold:.6});
     counters.forEach(function(el){el.textContent=fmt(0,parseInt(el.dataset.dec||'0',10));cio.observe(el)});
+  }
+
+  /* ---------- Cloud billing switch ---------- */
+  var cNum=$('cNum'),cUnit=$('cUnit'),cAlt=$('cAlt'),cBundle=$('cBundle'),cBundleT=$('cBundleT');
+  function setBill(m){
+    var y=m==='y';
+    cNum.textContent=y?'US$4':'US$5';
+    cUnit.textContent=y?'/month, billed yearly':'/month, billed monthly';
+    cAlt.innerHTML=y?'<b>US$48 a year</b> instead of US$60':'Switch to yearly and pay <b>US$48</b>, save 20%';
+    cBundle.classList.toggle('off',!y);
+    cBundleT.textContent=y?'A US$12 value. Yearly Cloud comes with Desktop for Mac.':'Yearly only. Switch to yearly to get it.';
+    document.querySelectorAll('[data-bill]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.bill===m)});
+  }
+  document.querySelectorAll('[data-bill]').forEach(function(b){b.addEventListener('click',function(){setBill(b.dataset.bill)})});
+
+  /* ---------- phone to computer animation: run only while on screen ---------- */
+  var lv=$('linkViz');
+  if(lv){
+    if(hasIO&&!reduce){new IntersectionObserver(function(es){es.forEach(function(e){lv.classList.toggle('on',e.isIntersecting)})},{threshold:.25}).observe(lv)}
+    else lv.classList.add('on');
   }
 
   /* ---------- run live animations only while on screen ---------- */
