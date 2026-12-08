@@ -197,17 +197,71 @@ enum HistoryGrouping {
   }
 }
 
+/// The "Keep results" menu. A switch to a shorter period that would delete results first asks, inline, like "Clear all".
+/// A switch to a longer period (or one that deletes nothing) applies at once.
 struct RetentionPicker: View {
   @EnvironmentObject var history: HistoryStore
   var width: CGFloat = 210
+  @State private var pending: HistoryRetention?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var selection: Binding<HistoryRetention> {
+    Binding(get: { history.retention }, set: { choose($0) })
+  }
+
+  private func choose(_ r: HistoryRetention) {
+    guard r != history.retention else { pending = nil; return }
+    if r.rank < history.retention.rank, deleteCount(r) > 0 {
+      withAnimation(reduceMotion ? nil : Theme.feedback) { pending = r }
+    } else {
+      pending = nil
+      history.retention = r
+    }
+  }
+
+  /// Results a switch to `r` would delete: older ones for 7 / 30 days; for memory only, the saved copy of all of them.
+  private func deleteCount(_ r: HistoryRetention) -> Int {
+    r == .memoryOnly ? history.items.count : history.resultsOlderThan(r)
+  }
+
+  private func message(_ r: HistoryRetention) -> String {
+    let n = deleteCount(r)
+    let s = n == 1 ? "result" : "results"
+    if r == .memoryOnly { return "This deletes the saved copy of \(n) \(s)" }
+    return "This deletes \(n) \(s) older than \(r.days ?? 0) days"
+  }
 
   var body: some View {
-    Picker("Keep results", selection: $history.retention) {
-      ForEach(HistoryRetention.allCases) { r in Text(r.label).tag(r) }
+    VStack(alignment: .trailing, spacing: 8) {
+      Picker("Keep results", selection: selection) {
+        ForEach(HistoryRetention.allCases) { r in Text(r.label).tag(r) }
+      }
+      .labelsHidden()
+      .pickerStyle(.menu)
+      .frame(width: width)
+      if let r = pending {
+        VStack(alignment: .trailing, spacing: 6) {
+          Text(message(r)).textRole(.support, color: Theme.ink2, weight: .medium)
+          HStack(spacing: 8) {
+            Button("Cancel") { withAnimation(reduceMotion ? nil : Theme.feedback) { pending = nil } }
+              .buttonStyle(PillButtonStyle(kind: .neutral))
+            Button("Delete") {
+              history.retention = r
+              withAnimation(reduceMotion ? nil : Theme.feedback) { pending = nil }
+            }
+            .buttonStyle(PillButtonStyle(kind: .danger, filled: true))
+          }
+        }
+        .transition(.opacity)
+      }
     }
-    .labelsHidden()
-    .pickerStyle(.menu)
-    .frame(width: width)
+  }
+}
+
+extension View {
+  /// A card whose content (a row's hover fill) is cut to the card's rounded corners.
+  func clippedCard() -> some View {
+    self.clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).card(padding: 0)
   }
 }
 
@@ -280,7 +334,7 @@ struct HistoryView: View {
                   ResultRow(item: item, onDelete: { history.delete(id: item.id) }, actionsOnHover: true)
                 }
               }
-              .card(padding: 0)
+              .clippedCard()
             }
           }
           Text(footer).textRole(.support, color: Theme.ink3).padding(.top, 2)

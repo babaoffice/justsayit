@@ -62,6 +62,10 @@ final class ResultCard {
   private var epoch = 0
 
   var isVisible: Bool { panel.isVisible && panel.alphaValue > 0 }
+  /// A "Not pasted" card is on screen (it stays until closed; Esc closes it).
+  var isStickyVisible: Bool { isVisible && model.kind.isSticky }
+  /// Called after the card appeared or went away, so the app can start / stop listening for Esc.
+  var onVisibilityChange: () -> Void = {}
   var frame: NSRect { panel.frame }
   var snapshotView: NSView? { panel.contentView }
 
@@ -75,6 +79,9 @@ final class ResultCard {
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hidesOnDeactivate = false
+    // Keep the dictated text out of screen shares and recordings (Zoom, Meet, Teams). Best effort only: on macOS 15+
+    // ScreenCaptureKit-based capture can ignore `.none`, so this is a courtesy, not a guarantee. (The pill shows no text.)
+    panel.sharingType = .none
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
     let (container, _) = Glass.container(ResultCardView(model: model), cornerRadius: 16)
     panel.contentView = container
@@ -106,6 +113,7 @@ final class ResultCard {
     poll = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.tick() }
     }
+    onVisibilityChange()
   }
 
   /// Collapsed: about 3 lines and a fade. Expanded: the whole text, scrolling past `maxBody`.
@@ -148,6 +156,7 @@ final class ResultCard {
     epoch += 1
     panel.orderOut(nil)
     panel.alphaValue = 1
+    onVisibilityChange()
   }
 
   /// Fades the card out (0.25 s) and removes it, unless a newer card was shown meanwhile.

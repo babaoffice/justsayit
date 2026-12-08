@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate AppIcon.icns, MenuBarTemplate.png and MenuBarTemplate@2x.png from one concept.
 #   tools/make-icon.sh concept-a.svg        (default: the concept named in README.md)
-# Needs: macOS sips + iconutil, and rsvg-convert OR Google Chrome (headless) to rasterise the SVG.
+# Needs: Xcode command line tools (swiftc), sips, iconutil, python3 with Pillow.
 # The menu bar glyph is the sibling file <concept>-glyph.svg (black, 18x18 viewBox).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,18 +13,15 @@ GLYPH="${SVG%.svg}-glyph.svg"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 
-# render <svg> <out.png> <px>: transparent background
+# render <svg> <out.png> <px>: transparent background, drawn by AppKit (NSImage reads SVG natively).
+# (Headless Chrome screenshots came out blank, which shipped an empty icon in v0.4.0.)
+swiftc -O "$HERE/tools/render-svg.swift" -o "$TMP/render" 2>/dev/null
 render() {
-  if command -v rsvg-convert >/dev/null 2>&1; then
-    rsvg-convert -w "$3" -h "$3" "$1" -o "$2"
-  elif [ -x "$CHROME" ]; then
-    printf '<html><body style="margin:0;background:transparent"><img src="file://%s" width="%s" height="%s" style="display:block"></body></html>' "$1" "$3" "$3" > "$TMP/p.html"
-    "$CHROME" --headless=new --disable-gpu --hide-scrollbars --default-background-color=00000000 \
-      --window-size="$3,$3" --screenshot="$2" "file://$TMP/p.html" >/dev/null 2>&1
-  else
-    echo "need rsvg-convert or Google Chrome" >&2; exit 1
-  fi
+  "$TMP/render" "$1" "$2" "$3"
   [ -s "$2" ] || { echo "render failed: $1" >&2; exit 1; }
+  # refuse a (nearly) empty picture
+  python3 -c "import sys;from PIL import Image;b=Image.open(sys.argv[1]).getbbox();sys.exit(0 if b and (b[2]-b[0])*(b[3]-b[1])>int(sys.argv[2])**2//4 else 1)" "$2" "$3" \
+    || { echo "render looks empty: $2" >&2; exit 1; }
 }
 
 render "$SVG" "$TMP/master.png" 1024

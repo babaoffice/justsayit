@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 
 /// Puts text on the pasteboard, presses ⌘V in the frontmost app, then restores the old pasteboard.
 ///
@@ -9,7 +10,7 @@ import ApplicationServices
 /// dictated sentence to the phone or iPad. Dictated text can be private, and without these a clipboard history app
 /// or another device would store every sentence.
 ///
-/// The restore of the old pasteboard is pending for 0.6 s after each paste. Quit and SIGTERM / SIGHUP / SIGINT run it
+/// The restore of the old pasteboard is pending for 0.6 s (native apps) or 1.5 s (Electron / browsers) after each paste. Quit and SIGTERM / SIGHUP / SIGINT run it
 /// at once (`restorePending`), so leaving the app mid-paste never leaves the dictated text on the clipboard. (A crash
 /// still can: nothing runs after a crash.)
 @MainActor
@@ -20,6 +21,9 @@ enum Paster {
   /// What puts the old pasteboard back, and the timer that calls it. Both nil when nothing is pending.
   private static var restoreAction: (() -> Void)?
   private static var restoreTimer: DispatchWorkItem?
+  /// The 90 s auto-clear of a copy made by `copy(_:)`, and the pasteboard change it belongs to.
+  private static var copyClearTimer: DispatchWorkItem?
+  private static var copyChangeCount = -1
 
   static func isTrusted(prompt: Bool) -> Bool {
     let opts = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
@@ -33,6 +37,27 @@ enum Paster {
     let action = restoreAction
     restoreAction = nil
     action?()
+  }
+
+  /// Clears our own copy (see `copy(_:)`) now if the clipboard has not changed since. Quit calls this.
+  static func clearPendingCopy() {
+    copyClearTimer?.cancel()
+    copyClearTimer = nil
+    let pb = NSPasteboard.general
+    if copyChangeCount >= 0, pb.changeCount == copyChangeCount { pb.clearContents() }
+    copyChangeCount = -1
+  }
+
+  /// How long to wait before the old clipboard comes back: longer for Electron / browser apps (see `PasteText.restoreDelay`).
+  private static func restoreDelay() -> TimeInterval {
+    let app = NSWorkspace.shared.frontmostApplication
+    var frameworks: [String]?
+    if let url = app?.bundleURL {
+      frameworks = try? FileManager.default.contentsOfDirectory(atPath: url.appendingPathComponent("Contents/Frameworks").path)
+      // No Frameworks folder but a real bundle: a plain native app.
+      if frameworks == nil, FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents").path) { frameworks = [] }
+    }
+    return PasteText.restoreDelay(bundleID: app?.bundleIdentifier, frameworks: frameworks)
   }
 
   /// True when the app in front is a terminal (see `PasteText`).
@@ -54,35 +79,43 @@ enum Paster {
     case pasted
     /// No text field has the focus (nothing was pasted, the clipboard was not touched).
     case noTarget
-    /// Accessibility is not allowed, so ⌘V can't be pressed (the text is left on the clipboard).
+    /// Accessibility is not allowed, so ⌘V can't be pressed (the clipboard was not touched; the card's Copy does it).
     case noAccessibility
+    /// A password field has the focus (or secure keyboard input is on and the focus is unknown): nothing was pasted,
+    /// the clipboard was not touched, and the caller must not save the text or show it.
+    case secureField
   }
 
   /// Is a text box focused in the app in front? Asked through Accessibility (`kAXFocusedUIElementAttribute`, then its
   /// role and whether its `AXValue` can be set). `.unknown` when the app does not describe itself (many Electron and
   /// custom-drawn apps): then the paste is tried anyway.
-  enum FocusState { case editable, notEditable, unknown }
+  typealias FocusState = PasteText.Focus   // .editable, .notEditable, .secure, .unknown
+
+  /// Longest wait for one Accessibility answer. A hung app in front must not freeze JustSayIt (the default is 6 s).
+  private static let axTimeout: Float = 0.3
 
   static func focusState() -> FocusState {
+    let systemWide = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(systemWide, axTimeout)
     var focused: CFTypeRef?
-    let err = AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused)
-    switch err {
-    case .success: break
-    case .noValue: return .notEditable   // nothing has the keyboard focus
-    default: return .unknown             // the app does not answer
-    }
-    guard let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return .unknown }
+    let err = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focused)
+    // No answer, no value, a timeout: all "unsure" (classify turns it into .unknown, or .notEditable for the Finder
+    // desktop, or .secure while secure input is on). Electron apps often answer .noValue with a text box focused.
+    guard err == .success, let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return classify(nil, nil, false) }
     let el = focused as! AXUIElement
-    var roleRef: CFTypeRef?
-    let role = (AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &roleRef) == .success ? roleRef as? String : nil) ?? ""
-    if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role) { return .editable }
+    AXUIElementSetMessagingTimeout(el, axTimeout)
+    func string(_ attr: String) -> String? {
+      var ref: CFTypeRef?
+      return AXUIElementCopyAttributeValue(el, attr as CFString, &ref) == .success ? ref as? String : nil
+    }
     var settable = DarwinBoolean(false)
-    if AXUIElementIsAttributeSettable(el, kAXValueAttribute as CFString, &settable) == .success, settable.boolValue { return .editable }
-    // Roles that are clearly not a place to type. Everything else (web areas, groups, custom views) stays unknown.
-    let never: Set<String> = ["AXButton", "AXStaticText", "AXImage", "AXList", "AXRow", "AXTable", "AXOutline", "AXScrollArea",
-                              "AXWindow", "AXToolbar", "AXMenuItem", "AXMenuBarItem", "AXMenu", "AXMenuBar", "AXCheckBox",
-                              "AXRadioButton", "AXTabGroup", "AXSplitGroup", "AXColumn", "AXSlider", "AXPopUpButton", "AXDockItem"]
-    return never.contains(role) ? .notEditable : .unknown
+    let canSet = AXUIElementIsAttributeSettable(el, kAXValueAttribute as CFString, &settable) == .success && settable.boolValue
+    return classify(string(kAXRoleAttribute), string(kAXSubroleAttribute), canSet)
+  }
+
+  private static func classify(_ role: String?, _ subrole: String?, _ settable: Bool) -> FocusState {
+    PasteText.classifyFocus(role: role, subrole: subrole, valueSettable: settable, secureEventInput: IsSecureEventInputEnabled(),
+                            frontBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
   }
 
   /// Presses ⌘V in the app in front, then restores the old pasteboard. Never activates this app.
@@ -94,9 +127,19 @@ enum Paster {
     let out = PasteText.forTarget(text, terminal: frontmostIsTerminal)
     guard !out.isEmpty else { return .pasted }
 
-    // No text box focused: do not press ⌘V into a Finder window or a button (and leave the clipboard alone).
-    if isTrusted(prompt: false), !frontmostIsTerminal, focusState() == .notEditable { return .noTarget }
+    // Decide BEFORE the pasteboard is touched: a password field, missing Accessibility and "no text box" all leave
+    // the clipboard exactly as it was (the card's Copy button does the copying later).
+    let trusted = isTrusted(prompt: false)
+    switch PasteText.decide(focus: focusState(), trusted: trusted, terminal: frontmostIsTerminal) {
+    case .secure: return .secureField
+    case .noAccessibility:
+      _ = isTrusted(prompt: true)   // shows macOS's Accessibility prompt
+      return .noAccessibility
+    case .noTarget: return .noTarget
+    case .paste: break
+    }
 
+    let delay = restoreDelay()
     let pb = NSPasteboard.general
     // Keep every type of every item (images, files, rich text, and the markers a password manager set), so the
     // restore below puts back exactly what was there.
@@ -106,8 +149,6 @@ enum Paster {
     _ = pb.prepareForNewContents(with: [.currentHostOnly])
     pb.writeObjects([tempItem(out)])
     let ours = pb.changeCount
-
-    guard isTrusted(prompt: true) else { return .noAccessibility }
 
     let src = CGEventSource(stateID: .combinedSessionState)
     let down = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: true)   // 9 = V
@@ -130,12 +171,14 @@ enum Paster {
     }
     let timer = DispatchWorkItem { Paster.restorePending() }
     restoreTimer = timer
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: timer)
+    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: timer)
     return .pasted
   }
 
-  /// "Recent" menu: put the text on the clipboard for a manual paste (still marked and this-Mac-only, so history
-  /// tools and other devices skip it). Same line-break rules as a paste into the app in front.
+  /// Card, "Recent" menu and History: put the text on the clipboard for a manual paste (still marked and this-Mac-only,
+  /// so history tools and other devices skip it). Same line-break rules as a paste into the app in front. If nothing
+  /// else is copied within 90 s (`changeCount` unchanged) the clipboard is cleared again, so the text does not sit
+  /// there for hours.
   static func copy(_ text: String) {
     restorePending()
     let out = PasteText.forTarget(text, terminal: frontmostIsTerminal)
@@ -143,5 +186,10 @@ enum Paster {
     let pb = NSPasteboard.general
     _ = pb.prepareForNewContents(with: [.currentHostOnly])
     pb.writeObjects([tempItem(out)])
+    copyClearTimer?.cancel()
+    copyChangeCount = pb.changeCount
+    let timer = DispatchWorkItem { Paster.clearPendingCopy() }
+    copyClearTimer = timer
+    DispatchQueue.main.asyncAfter(deadline: .now() + PasteText.copyClearDelay, execute: timer)
   }
 }

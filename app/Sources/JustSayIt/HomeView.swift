@@ -24,7 +24,7 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         PageHeader(title: "Say it. Skip the typing.",
-                   subtitle: "Hold your dictation key, talk, let go. Everything stays on this Mac.")
+                   subtitle: "Press your dictation key, talk, and the text appears. Everything stays on this Mac.")
         StatCards(summary: stats.summary)
         HStack(alignment: .top, spacing: 16) {
           ActivityCard(summary: stats.summary)
@@ -54,13 +54,14 @@ struct StatCards: View {
   var body: some View {
     let saved = StatFormat.duration(summary.timeSavedSeconds)
     let spoken = StatFormat.duration(summary.totalSpeechSeconds)
-    HStack(spacing: 12) {
+    HStack(alignment: .top, spacing: 12) {
       StatCard(icon: "text.word.spacing", label: "Words dictated", value: Double(summary.totalWords), decimals: 0, unit: "words")
       StatCard(icon: "bolt.fill", label: "Time saved", value: saved.value, decimals: saved.decimals, unit: saved.unit,
                help: "Time saved = words ÷ 40 wpm (average typing speed) − the time you spent speaking.")
       StatCard(icon: "speedometer", label: "Average speed", value: summary.averageWPM.rounded(), decimals: 0, unit: "wpm")
       StatCard(icon: "waveform", label: "Dictation time", value: spoken.value, decimals: spoken.decimals, unit: spoken.unit)
     }
+    .fixedSize(horizontal: false, vertical: true)   // all four as tall as the tallest, top-aligned
   }
 }
 
@@ -86,6 +87,7 @@ struct StatCard: View {
           Image(systemName: "questionmark.circle").font(.system(size: 11)).foregroundStyle(Theme.ink3)
         }
       }
+      .frame(height: 18, alignment: .leading)   // same label row on every card, with or without the help icon
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         CountUpText(value: value, decimals: decimals)
           .font(Theme.font(28, .bold))
@@ -94,8 +96,9 @@ struct StatCard: View {
           .minimumScaleFactor(0.6)
         Text(unit).textRole(.body, color: Theme.ink3, weight: .medium)
       }
+      .frame(height: 36, alignment: .leading)   // fixed, so a counting-up number never changes the card's height
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .card(padding: 14, lift: true)
     .onHover { if $0 { tick += 1 } }
     .help(help ?? "")
@@ -169,7 +172,7 @@ struct ShortcutsCard: View {
       }
       HStack(alignment: .center, spacing: 10) {
         ThemeKeycaps(key: keys.key)
-        Text("Hold to talk, or tap to start and tap again to finish.")
+        Text(keys.hintText)
           .textRole(.support, color: Theme.ink2)
           .fixedSize(horizontal: false, vertical: true)
       }
@@ -262,7 +265,7 @@ struct LatestSection: View {
         VStack(spacing: 6) {
           Image(systemName: "text.bubble").font(.system(size: 26)).foregroundStyle(Theme.ink3)
           Text("Nothing yet").textRole(.body, weight: .semibold)
-          Text("Hold your dictation key and talk. Your last results show up here.")
+          Text("Press your dictation key and talk. Your last results show up here.")
             .textRole(.support, color: Theme.ink2)
         }
         .frame(maxWidth: .infinity)
@@ -275,7 +278,7 @@ struct LatestSection: View {
             ResultRow(item: item, showDate: true)
           }
         }
-        .card(padding: 0)
+        .clippedCard()
       }
     }
   }

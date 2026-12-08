@@ -105,6 +105,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     model = m
     m.page = page
     m.vocab.reloadIfChanged()
+    m.history.pruneExpired()   // retention holds even if the window was last opened days ago
     if window == nil {
       let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 680),
                        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

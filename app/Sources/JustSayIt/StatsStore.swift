@@ -64,7 +64,11 @@ enum StatsMath {
     var previous: Date?
     var lastRun = 0
     for d in active {
-      if let p = previous, calendar.date(byAdding: .day, value: 1, to: p) == d { run += 1 } else { run = 1 }
+      // isDate(inSameDayAs:), not ==: where daylight saving starts at midnight (Havana, Beirut, Azores) the next
+      // day's first moment is 01:00, so "previous + 1 day" and the day's own start differ by an hour.
+      if let p = previous, let next = calendar.date(byAdding: .day, value: 1, to: p), calendar.isDate(next, inSameDayAs: d) {
+        run += 1
+      } else { run = 1 }
       longest = max(longest, run)
       lastRun = run
       previous = d
@@ -72,7 +76,7 @@ enum StatsMath {
     guard let last = previous else { return (0, 0) }
     let t = calendar.startOfDay(for: today)
     let yesterday = calendar.date(byAdding: .day, value: -1, to: t)
-    let current = (last == t || last == yesterday) ? lastRun : 0
+    let current = (calendar.isDate(last, inSameDayAs: t) || yesterday.map { calendar.isDate(last, inSameDayAs: $0) } == true) ? lastRun : 0
     return (current, longest)
   }
 
@@ -122,7 +126,7 @@ final class StatsStore: ObservableObject {
   private let queue = DispatchQueue(label: "JustSayIt.stats", qos: .utility)
 
   /// `url` nil keeps everything in memory (previews and checks).
-  init(url: URL?, days: [DayStat] = [], calendar: Calendar = .current) {
+  init(url: URL?, days: [DayStat] = [], calendar: Calendar = .autoupdatingCurrent) {
     self.url = url
     self.calendar = calendar
     self.days = days
@@ -167,8 +171,19 @@ final class StatsStore: ObservableObject {
   }
 
   private func load() {
-    guard let url, let data = try? Data(contentsOf: url) else { return }
-    if let file = try? JSONDecoder().decode(FileFormat.self, from: data) { days = file.days.sorted { $0.day < $1.day } }
+    guard let url else { return }
+    let data: Data
+    switch PrivateFiles.readCapped(url, maxBytes: 5 << 20) {
+    case .missing: return
+    case .tooLarge: PrivateFiles.moveAsideUnreadable(url); return
+    case .data(let d): data = d
+    }
+    if let file = try? JSONDecoder().decode(FileFormat.self, from: data) {
+      days = file.days.sorted { $0.day < $1.day }
+    } else {
+      // Unreadable: keep it aside instead of letting the next save overwrite it with an empty list.
+      PrivateFiles.moveAsideUnreadable(url)
+    }
   }
 
   private func save() {
@@ -232,6 +247,55 @@ enum StoreChecks {
     check(cols.last?.contains { Calendar.current.isDate($0.date, inSameDayAs: today) || $0.isFuture == false } == true, "last column holds today")
     check(cols.flatMap { $0 }.filter { $0.level > 0 }.count == 8, "8 coloured cells")
     check(StatsMath.level(words: 0, thresholds: [1, 2, 3]) == 0 && StatsMath.level(words: 9, thresholds: [1, 2, 3]) == 4, "levels 0 and 4")
+
+    // Daylight saving that starts at midnight (Havana: 8 Mar 2026, 00:00 -> 01:00) must not break a streak.
+    var havana = Calendar(identifier: .gregorian)
+    havana.timeZone = TimeZone(identifier: "America/Havana")!
+    let hToday = havana.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 12))!
+    let hDays = ["2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10"]
+      .map { DayStat(day: $0, words: 100, speechSeconds: 30, count: 1) }
+    let hs = StatsMath.summary(hDays, today: hToday, calendar: havana)
+    check(hs.currentStreak == 5 && hs.longestStreak == 5, "streak crosses a midnight DST change (got \(hs.currentStreak)/\(hs.longestStreak))")
+    let hs2 = StatsMath.summary([hDays[2]], today: havana.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 12))!, calendar: havana)
+    check(hs2.currentStreak == 1, "the DST day counts as yesterday (got \(hs2.currentStreak))")
+
+    // Word counts: Hangul by spaces, Thai-like scripts by clusters / 5, CJK per character.
+    check(WordCount.count("안녕하세요 반갑습니다") == 2, "Korean counts space-separated words")
+    check(WordCount.count(String(repeating: "กา", count: 10)) == 4, "Thai: 20 clusters / 5 = 4")
+    check(WordCount.count("hello สวัสดี") == 2, "Thai mixed with English")
+    check(WordCount.count("こんにちは") == 5 && WordCount.count("漢字") == 2, "kana and Han stay one per character")
+
+    // Stores on disk (a temporary folder, never the real one): Time Machine exclusion, leftovers, unreadable files.
+    let tdir = FileManager.default.temporaryDirectory.appendingPathComponent("jsi-check-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: tdir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    defer { try? FileManager.default.removeItem(at: tdir) }
+    let hfile = tdir.appendingPathComponent("history.json")
+    let dh = HistoryStore(url: hfile, retention: .forever)
+    dh.add(text: "private words", lang: "en", mode: "spoken", speechSeconds: 1)
+    dh.flush()
+    let excluded = (try? hfile.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup
+    check(excluded == true, "history.json is excluded from backups")
+    check(((try? FileManager.default.attributesOfItem(atPath: hfile.path))?[.posixPermissions] as? Int) == 0o600, "history.json mode 0600")
+    // Unreadable files are kept, never replaced; clearAll removes them and stale temp files.
+    for round in 0..<2 {
+      try? Data("{broken \(round)".utf8).write(to: hfile)
+      _ = HistoryStore(url: hfile, retention: .forever)
+    }
+    let names = Set((try? FileManager.default.contentsOfDirectory(atPath: tdir.path)) ?? [])
+    check(names.filter { $0.hasPrefix("history.unreadable") }.count == 2, "a second unreadable file does not replace the first")
+    try? Data("x".utf8).write(to: tdir.appendingPathComponent(".history.json.abc123.tmp"))
+    let dh2 = HistoryStore(url: hfile, retention: .forever)
+    dh2.clearAll()
+    dh2.flush()
+    let after = (try? FileManager.default.contentsOfDirectory(atPath: tdir.path)) ?? []
+    check(!after.contains { $0.hasPrefix("history.unreadable") || $0.hasSuffix(".tmp") }, "clearAll removes unreadable and temp leftovers (left: \(after))")
+    let sfile = tdir.appendingPathComponent("stats.json")
+    for round in 0..<2 {
+      try? Data("nope \(round)".utf8).write(to: sfile)
+      _ = StatsStore(url: sfile)
+    }
+    let sn = (try? FileManager.default.contentsOfDirectory(atPath: tdir.path)) ?? []
+    check(sn.filter { $0.hasPrefix("stats.unreadable") }.count == 2 && !sn.contains("stats.json"), "corrupt stats.json is kept aside, twice")
 
     // In-memory stores never touch the disk.
     let st = StatsStore(url: nil, calendar: cal)

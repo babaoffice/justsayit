@@ -89,7 +89,7 @@ final class PreviewRunner {
     ]
     var at = 0.4
     for (name, len) in steps {
-      DispatchQueue.main.asyncAfter(deadline: .now() + at) { [self] in show(name); printFrame(for: name) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + at) { [self] in show(name, length: len); printFrame(for: name) }
       at += len
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + at) { _exit(0) }
@@ -103,9 +103,15 @@ final class PreviewRunner {
     overlay.push(level: t < 0.7 && options.state == nil ? 0 : SyntheticSpeech.level(at: t), elapsed: elapsedBase + Int(t))
   }
 
-  private func show(_ name: String) {
+  /// `length` = how long the step stays on screen (nil: until the process is killed). The snapshot is taken once the
+  /// state's own view has rendered, and always before its own timer (auto-hide, the next step) ends it.
+  private func show(_ name: String, length: Double? = nil) {
     if options.snapDir != nil {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [self] in snapshot(name) }
+      let hidesAfter: [String: Double] = ["success": 0.9, "nospeech": 1.8, "cancelled": 1.0, "error": 3.5]
+      var at = 2.4
+      if let h = hidesAfter[name] { at = min(at, h - 0.25) }
+      if let length { at = min(at, length - 0.25) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + max(0.4, at)) { [self] in snapshot(name) }
     }
     card.hide()
     switch name {
@@ -121,7 +127,9 @@ final class PreviewRunner {
       elapsedBase = 6
       speaking = true
       speechStart = clock
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [self] in speaking = false; overlay.showAnalysing() }
+      // Switches to "analysing" at 1.8 s, or earlier in a short step so its own snapshot still sees it.
+      let switchAt = min(1.8, (length ?? 3.6) * 0.5)
+      DispatchQueue.main.asyncAfter(deadline: .now() + switchAt) { [self] in speaking = false; overlay.showAnalysing() }
     case "success": speaking = false; overlay.showSuccess()
     case "nospeech": speaking = false; overlay.showNotice("No speech heard")
     case "cancelled": speaking = false; overlay.showCancelled()
@@ -130,7 +138,8 @@ final class PreviewRunner {
     case "cardlong", "cardexpanded":
       speaking = false; overlay.hide()
       card.show(text: Self.longText, lang: "yue", mode: "written", kind: .pasted)
-      if name == "cardexpanded" { card.toggleExpanded() }
+      // One run-loop turn after the card is on screen (toggling inside `show` laid out an empty card).
+      if name == "cardexpanded" { DispatchQueue.main.async { [self] in card.toggleExpanded() } }
     case "cardsticky", "cardstickylong":
       speaking = false; overlay.hide()
       card.show(text: name == "cardsticky" ? Self.sampleCard : Self.longText, lang: "yue", mode: "spoken",

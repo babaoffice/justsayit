@@ -92,6 +92,70 @@ enum SelfChecks {
           && DictationKey.validateCustom(keyCode: 53, mods: [.control]) != nil)
     check("Carbon modifier bits", ShortcutMods([.control, .option, .shift, .command]).carbon == 4096 + 2048 + 512 + 256)
 
+    // Recording style: tap to start / tap to finish
+    func tapMachine() -> M { var m = M(); m.style = .tap; return m }
+    var t = play([(.keyDown, 0), (.keyUp, 0.1)], from: tapMachine())
+    check("tap mode: key down starts, the release does nothing, recording goes on", t.actions == [.startRecording] && t.machine.phase == .handsFree && t.machine.isRecording)
+    t = play([(.keyDown, 0), (.keyUp, 0.1), (.keyDown, 6), (.keyUp, 6.1)], from: tapMachine())
+    check("tap mode: the second tap finishes on key down (no waiting for the release)", t.actions == [.startRecording, .finish] && t.machine.phase == .analysing)
+    t = play([(.keyDown, 0), (.keyUp, 2)], from: tapMachine())
+    check("tap mode: a long first press is still just a start", t.actions == [.startRecording] && t.machine.isRecording)
+    t = play([(.keyDown, 0), (.keyDown, 0.02), (.keyDown, 0.04), (.keyUp, 0.1)], from: tapMachine())
+    check("tap mode: key repeat while held is ignored", t.actions == [.startRecording] && t.machine.phase == .handsFree)
+    t = play([(.keyDown, 0), (.keyUp, 0.1), (.keyDown, 1), (.keyDown, 1.02), (.keyUp, 1.1), (.keyDown, 1.2)], from: tapMachine())
+    check("tap mode: repeats after the finishing tap do not start anything", t.actions == [.startRecording, .finish])
+    t = play([(.keyDown, 0), (.keyUp, 0.1), (.escape, 3)], from: tapMachine())
+    check("tap mode: Esc cancels the recording", t.actions == [.startRecording, .cancelRecording] && t.machine.phase == .idle)
+    t = play([(.keyDown, 0), (.keyUp, 0.1), (.otherKey, 1), (.otherKey, 2), (.keyDown, 5)], from: tapMachine())
+    check("tap mode: typing while recording does not cancel", t.actions == [.startRecording, .finish])
+    t = play([(.keyDown, 0), (.otherKey, 0.1)], from: tapMachine())
+    check("tap mode: another key while still held in the first 0.3 s is a shortcut (quiet cancel)", t.actions == [.startRecording, .cancelQuietly] && t.machine.phase == .idle)
+    t = play([(.keyDown, 0), (.otherKey, 0.8), (.keyDown, 4)], from: tapMachine())
+    check("tap mode: another key after 0.3 s while held does not cancel (and the lost release does not matter)", t.actions == [.startRecording, .finish])
+    t = play([(.keyDown, 0), (.keyUp, 0.1), (.limitReached, 300)], from: tapMachine())
+    check("tap mode: the 5-minute cap still finishes", t.actions == [.startRecording, .finish])
+    var h = M(); h.style = .hold
+    t = play([(.keyDown, 0), (.keyUp, 0.1)], from: h)
+    check("hold mode: a short tap is not hands-free, it finishes", t.actions == [.startRecording, .finish])
+    t = play([(.keyDown, 0), (.keyUp, 2)], from: h)
+    check("hold mode: release finishes", t.actions == [.startRecording, .finish])
+    check("recording style: stored names, default is tap", RecordingStyle(rawValue: "both") == .both && RecordingStyle(rawValue: "x") == nil && RecordingStyle.default == .tap)
+    check("hints follow the style", DictationKey.default.helpLine(style: .tap) == "Tap ⌥ to start, tap again to finish · Esc cancels"
+          && DictationKey.default.helpLine(style: .hold) == "Hold ⌥ to talk · Esc cancels"
+          && DictationKey.default.helpLine(style: .both) == DictationKey.default.helpLine)
+
+    // Where a paste may go (pure part of Paster): password fields, Accessibility, no text box
+    typealias F = PasteText.Focus
+    func focus(_ role: String?, _ sub: String? = nil, settable: Bool = false, secure: Bool = false, app: String? = nil) -> F {
+      PasteText.classifyFocus(role: role, subrole: sub, valueSettable: settable, secureEventInput: secure, frontBundleID: app)
+    }
+    check("secure field: subrole AXSecureTextField", focus("AXTextField", "AXSecureTextField") == .secure)
+    check("secure field: unknown role + secure input on", focus(nil, secure: true) == .secure && focus("", secure: true) == .secure)
+    check("a known role is not secure just because secure input is on", focus("AXTextField", secure: true) == .editable && focus("AXWebArea", secure: true) == .unknown)
+    check("text roles and settable values are editable", focus("AXTextArea") == .editable && focus("AXSearchField") == .editable && focus("AXGroup", settable: true) == .editable)
+    check("electron / web roles paste (unknown)", focus("AXWindow") == .unknown && focus("AXScrollArea") == .unknown && focus("AXWebArea") == .unknown
+          && focus("AXApplication") == .unknown && focus("AXGroup") == .unknown && focus(nil) == .unknown)
+    check("clearly non-text roles are blocked", ["AXButton", "AXStaticText", "AXImage", "AXMenuItem", "AXList", "AXTable", "AXCheckBox", "AXSlider"].allSatisfy { focus($0) == .notEditable })
+    check("Finder / Dock with no focused element is blocked", focus(nil, app: "com.apple.finder") == .notEditable && focus(nil, app: "com.apple.dock") == .notEditable)
+    check("decision: secure never pastes, even in a terminal or without Accessibility", PasteText.decide(focus: .secure, trusted: true, terminal: false) == .secure
+          && PasteText.decide(focus: .secure, trusted: false, terminal: true) == .secure)
+    check("decision: no Accessibility leaves the clipboard alone", PasteText.decide(focus: .editable, trusted: false, terminal: false) == .noAccessibility)
+    check("decision: no text box, terminals excepted", PasteText.decide(focus: .notEditable, trusted: true, terminal: false) == .noTarget
+          && PasteText.decide(focus: .notEditable, trusted: true, terminal: true) == .paste)
+    check("decision: editable and unknown paste", PasteText.decide(focus: .editable, trusted: true, terminal: false) == .paste
+          && PasteText.decide(focus: .unknown, trusted: true, terminal: false) == .paste)
+    check("outcome has a secureField case that is not .pasted", Paster.Outcome.secureField != .pasted)
+    check("restore delay: native 0.6 s, Electron / browsers / unknown 1.5 s",
+          PasteText.restoreDelay(bundleID: "com.apple.TextEdit", frameworks: []) == 0.6
+          && PasteText.restoreDelay(bundleID: "com.apple.Notes", frameworks: ["Foo.framework"]) == 0.6
+          && PasteText.restoreDelay(bundleID: "com.hnc.Discord", frameworks: ["Electron Framework.framework", "Squirrel.framework"]) == 1.5
+          && PasteText.restoreDelay(bundleID: "com.google.Chrome", frameworks: ["Google Chrome Framework.framework"]) == 1.5
+          && PasteText.restoreDelay(bundleID: "org.mozilla.firefox", frameworks: []) == 1.5
+          && PasteText.restoreDelay(bundleID: "x.y", frameworks: nil) == 1.5 && PasteText.restoreDelay(bundleID: nil, frameworks: []) == 1.5)
+    check("terminal rule covers VS Code, Cursor, Zed", ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders", "com.todesktop.230313mzl4w4u92", "dev.zed.Zed", "dev.zed.Zed-Preview", "com.apple.Terminal"].allSatisfy { PasteText.isTerminal(bundleID: $0) }
+          && !PasteText.isTerminal(bundleID: "com.apple.TextEdit") && !PasteText.isTerminal(bundleID: nil))
+    check("terminal rule flattens line breaks", PasteText.forTarget("ls\nrm -rf x\n", terminal: true) == "ls rm -rf x" && PasteText.forTarget("a\nb", terminal: false) == "a\nb")
+
     // Word count for the stats
     check("words: CJK characters count one each, Latin words one each",
           WordCount.count("你好世界") == 4 && WordCount.count("Hello, don't stop") == 3 && WordCount.count("今日 meeting 三點") == 5

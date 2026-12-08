@@ -8,8 +8,12 @@ final class CarbonHotkey {
   var onPress: () -> Void = {}
   var onRelease: () -> Void = {}
 
+  /// True between a press and its release: a repeated press event (key repeat) is not a new press.
+  private var isDown = false
   private var hotKeyRef: EventHotKeyRef?
   private var handlerRef: EventHandlerRef?
+
+  deinit { unregister() }
 
   var isRegistered: Bool { hotKeyRef != nil }
 
@@ -25,8 +29,8 @@ final class CarbonHotkey {
       guard let event, let userData else { return OSStatus(eventNotHandledErr) }
       let me = Unmanaged<CarbonHotkey>.fromOpaque(userData).takeUnretainedValue()
       switch GetEventKind(event) {
-      case UInt32(kEventHotKeyPressed): me.onPress()
-      case UInt32(kEventHotKeyReleased): me.onRelease()
+      case UInt32(kEventHotKeyPressed): if !me.isDown { me.isDown = true; me.onPress() }
+      case UInt32(kEventHotKeyReleased): if me.isDown { me.isDown = false; me.onRelease() }
       default: return OSStatus(eventNotHandledErr)
       }
       return noErr
@@ -45,6 +49,7 @@ final class CarbonHotkey {
   }
 
   func unregister() {
+    isDown = false
     if let r = hotKeyRef { UnregisterEventHotKey(r); hotKeyRef = nil }
     if let h = handlerRef { RemoveEventHandler(h); handlerRef = nil }
   }

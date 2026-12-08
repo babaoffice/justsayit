@@ -39,9 +39,32 @@ public func buildCleanupPrompt(mode: CleanupMode, lang: String, vocab: [String],
 {
   let name = isChinese(lang) ? mode.rawValue : "\(mode.rawValue)_other"
   let system = try Prompts.template(named: name)
-    .replacingOccurrences(of: "{vocab}", with: vocab.joined(separator: ", "))
+    .replacingOccurrences(of: "{vocab}", with: Prompts.vocabList(vocab))
     .replacingOccurrences(of: "{lang}", with: lang.isEmpty ? "unknown" : lang)
-  return (system, "<<<\(text)>>>")
+  return (system, "<<<\(Prompts.defang(text))>>>")
+}
+
+extension Prompts {
+  /// The vocabulary list that goes into the system prompt may not be longer than this many characters.
+  public static let maxVocabChars = 1200
+
+  /// Breaks up the start of a chat-template control token (`<|im_start|>`, `<|endoftext|>`...) so that text from the
+  /// user or from `vocab.txt` can never be read by the model as one: `<|` becomes `< |`.
+  public static func defang(_ s: String) -> String {
+    s.replacingOccurrences(of: "<|", with: "< |")
+  }
+
+  /// The words joined with ", ", control tokens defanged, cut to `maxVocabChars` at a whole word (never mid-word).
+  public static func vocabList(_ words: [String]) -> String {
+    var out = ""
+    for w in words {
+      let word = defang(w)
+      let next = out.isEmpty ? word : out + ", " + word
+      if next.count > maxVocabChars { break }
+      out = next
+    }
+    return out
+  }
 }
 
 /// Cleans up what the model returned: removes `<think>…</think>` blocks, surrounding `<<<` `>>>` and whitespace.

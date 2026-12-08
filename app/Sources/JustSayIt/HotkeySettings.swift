@@ -14,6 +14,15 @@ final class HotkeySettings: ObservableObject {
   /// Modifiers held right now while recording (live feedback).
   @Published private(set) var liveMods: ShortcutMods = []
 
+  /// How the key starts / ends a recording (UserDefaults `recordingStyle`; default: tap to start, tap to finish).
+  @Published var recordingStyle: RecordingStyle {
+    didSet { if persist { UserDefaults.standard.set(recordingStyle.rawValue, forKey: RecordingStyle.defaultsKey) } }
+  }
+
+  /// The one line that tells how to dictate with the chosen key and style ("Tap ⌥ to start, tap again to finish · Esc cancels").
+  /// The menu, the status line and Home's Shortcuts card all read this.
+  var hintText: String { key.helpLine(style: recordingStyle) }
+
   /// Set by the app: makes a key live. Returns a sentence when the system refuses it.
   var apply: (DictationKey) -> String? = { _ in nil }
   /// Set by the app: pause / resume every dictation key while a new shortcut is being recorded.
@@ -24,6 +33,7 @@ final class HotkeySettings: ObservableObject {
 
   init(persist: Bool = true) {
     self.persist = persist
+    recordingStyle = persist ? (UserDefaults.standard.string(forKey: RecordingStyle.defaultsKey).flatMap(RecordingStyle.init(rawValue:)) ?? .default) : .default
     key = persist ? (UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(DictationKey.init(storage:)) ?? .default) : .default
   }
 
@@ -33,7 +43,9 @@ final class HotkeySettings: ObservableObject {
     let old = key
     if let refusal = apply(newKey) {
       error = refusal
-      _ = apply(old)
+      // While recording, every dictation key is paused (`onRecordingChange`): putting the old key back now would let
+      // it start a dictation mid-recording. `stopRecording` re-applies the current key.
+      if !recording { _ = apply(old) }
       return
     }
     key = newKey

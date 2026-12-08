@@ -8,8 +8,10 @@ public enum Vocabulary {
 
   /// At most this many words are used, and each is cut to `maxWordLength` characters,
   /// so a runaway file cannot blow up every prompt.
-  public static let maxWords = 300
+  public static let maxWords = 150
   public static let maxWordLength = 80
+  /// `vocab.txt` is read only up to this size; the rest of a bigger file is ignored.
+  public static let maxFileBytes = 128 * 1024
 
   /// Reads the vocabulary from `<directory>/vocab.txt`, creating the folder (mode 0700) and the file
   /// (mode 0600, with the default words) if missing. Blank lines are skipped and whitespace is trimmed.
@@ -22,7 +24,14 @@ public enum Vocabulary {
       try JSIPaths.ensurePrivateDirectory(directory)
       try writePrivate(defaultText, to: file)
     }
-    let data = try Data(contentsOf: file)
+    let handle = try FileHandle(forReadingFrom: file)
+    defer { try? handle.close() }
+    var data = try handle.read(upToCount: maxFileBytes) ?? Data()
+    // A file that was cut at the limit ends in a half line (maybe half a character): keep whole lines only.
+    if data.count == maxFileBytes, try handle.read(upToCount: 1)?.isEmpty == false,
+       let nl = data.lastIndex(of: 0x0A) {
+      data = data.prefix(upTo: nl)
+    }
     let text = String(decoding: data, as: UTF8.self)  // invalid bytes become U+FFFD, like errors="replace"
     return parse(text)
   }

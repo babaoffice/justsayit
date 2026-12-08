@@ -17,7 +17,7 @@ for a in "$@"; do
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
-VERSION="0.4.0"
+VERSION="0.4.1"
 BUNDLE_ID="com.kennylim.justsayit"
 OUT=".build/package"
 APP="$OUT/JustSayIt.app"
@@ -31,6 +31,13 @@ swift build -c release
 BIN="$(swift build -c release --show-bin-path)"
 rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/JustSayIt" "$APP/Contents/MacOS/JustSayIt"
+# Remove debug symbols BEFORE signing (strip would break the signature): they carry the build machine's source paths.
+strip -S "$APP/Contents/MacOS/JustSayIt"
+# And fail the build if the builder's home folder is still in the binary (a release must not name who built it).
+if LC_ALL=C grep -a -q "/Users/${USER:-$(id -un)}" "$APP/Contents/MacOS/JustSayIt"; then
+  echo "the binary still contains /Users/${USER:-$(id -un)} (a build-machine path)" >&2
+  exit 1
+fi
 
 # whisper.cpp and llama.cpp are dynamic frameworks (each with its own ggml). Take the copies SwiftPM put beside the
 # binary, else the ones in Vendor/. They ship as x86_64+arm64; this app is arm64 only, so thin them (saves ~22 MB).

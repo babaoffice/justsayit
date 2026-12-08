@@ -39,9 +39,10 @@ struct HotkeySettingsView: View {
     VStack(alignment: .leading, spacing: 4) {
       Text("Dictation key")
         .font(.system(size: 15, weight: .semibold))
-      Text("Hold it to talk, or tap it once to start and tap again to finish. Esc cancels.")
+      Text("Pick the key. How it starts and ends a recording is set under “Recording style” below. Esc cancels.")
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.bottom, 8)
 
       ForEach(ModifierKey.allCases, id: \.self) { m in
@@ -98,11 +99,29 @@ struct HotkeySettingsView: View {
           .buttonStyle(PressScaleStyle())
           .disabled(settings.key == .default && !settings.recording)
         Spacer()
-        Text(settings.key.helpLine)
+        Text(settings.hintText)
           .font(.system(size: 11))
           .foregroundStyle(.secondary)
       }
       .padding(.top, 10)
+
+      Text("Recording style")
+        .font(.system(size: 15, weight: .semibold))
+        .padding(.top, 18)
+      Text("What the key does. Tap mode lets you type or switch windows while it records.")
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 8)
+      ForEach(RecordingStyle.allCases, id: \.self) { style in
+        row(selected: settings.recordingStyle == style, action: { settings.recordingStyle = style }) {
+          VStack(alignment: .leading, spacing: 1) {
+            Text(style.title + (style == .default ? " (default)" : "")).font(.system(size: 13))
+            Text(style.detail).font(.system(size: 11)).foregroundStyle(.secondary)
+          }
+          Spacer()
+        }
+      }
     }
     .onDisappear { settings.stopRecording() }
   }

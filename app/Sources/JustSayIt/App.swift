@@ -16,7 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let carbon = CarbonHotkey()
   private let keySettings = HotkeySettings.shared
   private let modeModel = ModeModel.shared
-  private let history = HistoryStore.shared
+  /// Computed on purpose: `HistoryStore.shared` reads history.json when first touched, and `--preview-ui` must never
+  /// touch it (it returns from `applicationDidFinishLaunching` before anything here is used).
+  private var history: HistoryStore { HistoryStore.shared }
 
   private var machine = DictationStateMachine()
   private var recordStart = Date()
@@ -47,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     UserDefaults.standard.register(defaults: [Self.showCardKey: true])
     installMainMenu()
     escape.onEscape = { [weak self] in self?.escapePressed() }
+    card.onVisibilityChange = { [weak self] in self?.refreshEscapeMonitor() }
 
     if let preview {
       NSStatusBar.system.removeStatusItem(statusItem)
@@ -66,7 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Prompt for the permissions up front so the first dictation isn't the one that fails.
     AVCaptureDevice.requestAccess(for: .audio) { _ in }
     _ = Paster.isTrusted(prompt: true)
-    if !CGPreflightListenEventAccess() { CGRequestListenEventAccess() }
 
     recorder.onLimit = { [weak self] in DispatchQueue.main.async { self?.dispatch(.limitReached) } }
     hotkey.onPress = { [weak self] in self?.dispatch(.keyDown) }
@@ -105,6 +107,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     overlay.setKey(key)
     switch key {
     case .modifier(let m):
+      // Only a modifier key is read through the global monitor, which needs Input Monitoring. A custom shortcut goes
+      // through Carbon and needs no permission, so it never triggers the prompt.
+      if !CGPreflightListenEventAccess() { CGRequestListenEventAccess() }
       hotkey.key = m
       hotkey.start()
     case .custom(let code, let mods):
@@ -138,14 +143,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard !quitting else { return }
     quitting = true
     Paster.restorePending()
+    Paster.clearPendingCopy()   // a text copied from the card / menu does not outlive the app
     hotkey.stop()
     carbon.unregister()
     escape.stop()
     levelTimer?.invalidate()
     recorder.cancel()
     UserDefaults.standard.synchronize()
-    HistoryStore.shared.flush()   // the files are written; nothing is half done when the process leaves
-    StatsStore.shared.flush()
+    if preview == nil {   // the preview never touches the real history / stats files
+      HistoryStore.shared.flush()   // the files are written; nothing is half done when the process leaves
+      StatsStore.shared.flush()
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 10) { _exit(0) }
     Task {
       await engine.shutdown()
@@ -204,6 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if input == .keyDown, machine.phase == .idle {
       guard canStart() else { return }
       card.hide()
+      machine.style = keySettings.recordingStyle   // the style is read once per recording
     }
     guard let action = machine.handle(input, at: now) else { refreshEscapeMonitor(); return }
     switch action {
@@ -243,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     staleTicks = 0
     setIcon(recording: true)
     overlay.showRecording()
+    if machine.style == .tap { overlay.setHandsFree() }   // tap mode: the hint says "Tap ⌥ to finish" from the start
     levelTimer?.invalidate()
     // About 30 times a second: the real level of the microphone into the bars, and the elapsed time.
     levelTimer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in
@@ -292,7 +302,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       do {
         let r = try await engine.transcribe(samples, mode: mode)
         guard gen == generation else { return }   // cancelled with Esc meanwhile: drop it
-        deliver(r.text, lang: r.lang, mode: mode)
+        deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds)
       } catch {
         guard gen == generation else { return }
         machine.reset()
@@ -302,17 +312,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func deliver(_ text: String, lang: String?, mode: Mode) {
+  private func deliver(_ text: String, lang: String?, mode: Mode, speechSeconds: Double) {
     machine.reset()
     refreshEscapeMonitor()
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { overlay.showNotice("No speech heard"); return }
-    // History (kept as the user's retention setting says) and the daily numbers (counts only, no text).
-    let now = Date()
-    history.add(text: clean, lang: lang, mode: mode.rawValue, speechSeconds: lastRecordingSeconds, date: now)
-    StatsStore.shared.record(words: WordCount.count(clean), speechSeconds: lastRecordingSeconds, date: now)
     // Straight into the focused text box; the app in front keeps the keyboard focus (nothing here activates this app).
+    // Pasting comes first: the history only gets the text once we know where it went.
     let outcome = Paster.paste(clean)
+    // The daily numbers (counts only, no text). The engine's speech time (what the VAD found) when it has one.
+    let now = Date()
+    StatsStore.shared.record(words: WordCount.count(clean), speechSeconds: speechSeconds > 0 ? speechSeconds : lastRecordingSeconds, date: now)
+    if outcome == .secureField {
+      // A password field: nothing pasted, nothing saved in the history, no card that would show the text.
+      overlay.showNotice("Password field: nothing pasted")
+      refreshEscapeMonitor()
+      return
+    }
+    // History (kept as the user's retention setting says).
+    history.add(text: clean, lang: lang, mode: mode.rawValue, speechSeconds: speechSeconds > 0 ? speechSeconds : lastRecordingSeconds, date: now)
     switch outcome {
     case .pasted:
       overlay.showSuccess()
@@ -323,20 +341,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case .noAccessibility:
       overlay.hide()
       card.show(text: clean, lang: lang, mode: mode.rawValue, kind: .notPasted(reason: "Allow Accessibility to paste"))
+    case .secureField:
+      break   // handled above
     }
     refreshEscapeMonitor()
   }
 
   // MARK: Esc
 
-  /// The Esc listener runs only while a dictation is recording or analysing.
+  /// The Esc listener runs only while a dictation is recording or analysing, or a "Not pasted" card is on screen.
   private func refreshEscapeMonitor() {
-    let needed = machine.phase != .idle
+    let needed = machine.phase != .idle || card.isStickyVisible
     if needed { escape.start() } else { escape.stop() }
   }
 
   private func escapePressed() {
-    if machine.phase != .idle { dispatch(.escape) }
+    if machine.phase != .idle { dispatch(.escape) }          // recording / analysing: cancel it
+    else if card.isStickyVisible { card.hide() }              // otherwise Esc closes the "Not pasted" card
   }
 
   // MARK: menu
@@ -360,6 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func menuWillOpen(_ menu: NSMenu) {
+    history.pruneExpired()   // old results are gone before the menu lists them
     menu.removeAllItems()
     // The very top: the last result (click = copy all of it), so a result that was not pasted is one click away.
     let latest = history.latest(1).first
@@ -381,7 +403,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let status = NSMenuItem(title: st, action: nil, keyEquivalent: "")
     status.isEnabled = false
     menu.addItem(status)
-    let help = NSMenuItem(title: keySettings.key.helpLine, action: nil, keyEquivalent: "")
+    let help = NSMenuItem(title: keySettings.hintText, action: nil, keyEquivalent: "")
     help.isEnabled = false
     menu.addItem(help)
     menu.addItem(.separator())
@@ -464,7 +486,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func showAbout() {
     NSApp.activate(ignoringOtherApps: true)
     let credits = NSAttributedString(
-      string: "Hold the dictation key (Right Option by default) or tap it, speak, release. Esc cancels. Everything runs on this Mac, offline once the models are downloaded.",
+      string: "\(keySettings.hintText). The dictation key is Right Option by default. Everything runs on this Mac, offline once the models are downloaded.",
       attributes: [.font: NSFont.systemFont(ofSize: 11)])
     NSApp.orderFrontStandardAboutPanel(options: [
       .applicationName: "JustSayIt",

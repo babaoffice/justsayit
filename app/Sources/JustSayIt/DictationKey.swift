@@ -112,6 +112,15 @@ enum DictationKey: Equatable {
     }
   }
 
+  /// The hint for the chosen recording style: menu, status line, Home. `helpLine` is the `.both` wording.
+  func helpLine(style: RecordingStyle) -> String {
+    switch style {
+    case .both: return helpLine
+    case .tap: return "Tap \(symbol) to start, tap again to finish · Esc cancels"
+    case .hold: return "Hold \(symbol) to talk · Esc cancels"
+    }
+  }
+
   /// The overlay's second line while recording.
   func finishHint(handsFree: Bool) -> String {
     handsFree ? "Tap \(symbol) to finish · Esc to cancel" : "Release \(symbol) to finish · Esc to cancel"

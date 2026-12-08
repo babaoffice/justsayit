@@ -32,16 +32,18 @@ struct SettingsView: View {
   @EnvironmentObject var model: MainModel
   @EnvironmentObject var stats: StatsStore
   @EnvironmentObject var keys: HotkeySettings
+  @EnvironmentObject var history: HistoryStore
   @AppStorage("showResultCard") private var showCard = true
   @AppStorage("resultCardPosition") private var cardPosition = "centre"
   @StateObject private var login = LoginItemModel()
   @State private var confirmingReset = false
+  @State private var previewLaunchAtLogin = false   // the preview's own switch: it never touches the real login item
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        PageHeader(title: "Settings")
+        PageHeader(title: "Settings", subtitle: "Keys, result card and your data.")
 
         SettingsCard { HotkeySettingsView(settings: keys) }
 
@@ -54,11 +56,7 @@ struct SettingsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Picker("", selection: $showCard) {
-              Text("Briefly").tag(true)
-              Text("Never").tag(false)
-            }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+            ThemeSegmented(options: [(true, "Briefly"), (false, "Never")], selection: $showCard, width: 170)
           }
           ThemeDivider()
           HStack(alignment: .center, spacing: 16) {
@@ -68,16 +66,13 @@ struct SettingsView: View {
                 .textRole(.support, color: Theme.ink2)
             }
             Spacer(minLength: 8)
-            Picker("", selection: $cardPosition) {
-              Text("Centre").tag("centre")
-              Text("Bottom").tag("bottom")
-            }
-            .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+            ThemeSegmented(options: [("centre", "Centre"), ("bottom", "Bottom")], selection: $cardPosition, width: 170)
           }
           ThemeDivider()
           ToggleRow(title: "Launch at login",
                     detail: login.note ?? "Start JustSayIt in the menu bar when you log in.",
-                    isOn: Binding(get: { login.enabled }, set: { login.set($0) }),
+                    isOn: Binding(get: { model.live ? login.enabled : previewLaunchAtLogin },
+                                  set: { if model.live { login.set($0) } else { previewLaunchAtLogin = $0 } }),
                     warn: login.note != nil)
         }
 
@@ -88,6 +83,11 @@ struct SettingsView: View {
               Text("Results are saved on this Mac only, never synced or uploaded. Audio is never saved.")
                 .textRole(.support, color: Theme.ink2)
                 .fixedSize(horizontal: false, vertical: true)
+              if history.retention == .memoryOnly {
+                Text("Daily word counts still kept for Insights")
+                  .textRole(.support, color: Theme.ink2)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
             }
             Spacer(minLength: 8)
             RetentionPicker()
@@ -102,7 +102,7 @@ struct SettingsView: View {
                 .textRole(.support, color: Theme.ink2)
             }
             Spacer(minLength: 8)
-            Button { NSWorkspace.shared.open(JSIPaths.supportDirectory) } label: {
+            Button { NSWorkspace.shared.activateFileViewerSelecting([JSIPaths.supportDirectory]) } label: {
               Label("Open data folder", systemImage: "folder")
             }
             .buttonStyle(PillButtonStyle(kind: .primary))
@@ -166,5 +166,36 @@ struct ToggleRow: View {
         .toggleStyle(.switch)
         .tint(Theme.blue)
     }
+  }
+}
+
+/// Segmented choice in the same Theo-blue style as Home's Mode control: a soft track, the chosen one a blue pill.
+struct ThemeSegmented<Value: Hashable>: View {
+  let options: [(Value, String)]
+  @Binding var selection: Value
+  var width: CGFloat?
+  @State private var hovered: Int?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(Array(options.enumerated()), id: \.offset) { i, o in
+        let selected = o.0 == selection
+        Button { selection = o.0 } label: {
+          Text(o.1)
+            .textRole(.support, color: selected ? .white : Theme.ink2, weight: .semibold)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+              .fill(selected ? Theme.blue : (hovered == i ? Theme.hover : .clear)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleStyle())
+        .onHover { hovered = $0 ? i : (hovered == i ? nil : hovered) }
+      }
+    }
+    .padding(3)
+    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
+    .frame(width: width)
+    .animation(reduceMotion ? nil : Theme.selection, value: selection)
   }
 }
