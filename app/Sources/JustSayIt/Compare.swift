@@ -39,7 +39,7 @@ enum Compare {
     var mode: Mode?
     var promptDir: String?
     var vocabFile: String??
-    var options = EngineOptions()
+    var options: EngineOptions = { var o = EngineOptions(); o.fusion = false; o.orthography = false; o.itn = false; return o }()
   }
 
   static func parseCfg(_ spec: String) -> Cfg {

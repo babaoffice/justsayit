@@ -37,10 +37,10 @@ public struct EngineOptions: Sendable, Equatable {
   public var latinReroute = false
   /// Chinese path: also run Whisper (beside SenseVoice, in parallel) and give the cleanup model both transcripts, so it
   /// keeps SenseVoice's Cantonese and takes English names and terms from Whisper.
-  public var fusion = false
+  public var fusion = true
   /// Cantonese orthography (系 → 係, 噶 → 㗎), spoken letters ("a d r" → "ADR"), numerals to digits.
-  public var orthography = false
-  public var itn = false
+  public var orthography = true
+  public var itn = true
   /// Written mode: reject a rewrite that dropped or added content, and fall back to the spoken cleanup.
   public var writtenGuard = false
   /// The words for this run instead of `vocab.txt` (experiments; also keeps `--compare` from reading the saved file).
