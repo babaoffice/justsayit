@@ -9,6 +9,9 @@ let package = Package(
   platforms: [.macOS(.v14)],
   dependencies: [
     .package(path: "Packages/JSICore"),
+    // In-app updates. Pinned to one exact release (Package.resolved pins its revision too); build-app.sh embeds
+    // Sparkle.framework in Contents/Frameworks and signs it inside-out.
+    .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
   ],
   targets: [
     // sherpa-onnx (Silero VAD + SenseVoice): C API header + static libraries.
@@ -38,7 +41,11 @@ let package = Package(
     ),
     .executableTarget(
       name: "JustSayIt",
-      dependencies: ["JSIEngine", .product(name: "JSICore", package: "JSICore")],
+      dependencies: [
+        "JSIEngine",
+        .product(name: "JSICore", package: "JSICore"),
+        .product(name: "Sparkle", package: "Sparkle"),
+      ],
       linkerSettings: [
         // In JustSayIt.app the two frameworks live in Contents/Frameworks (the bare build finds them beside the binary).
         .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),

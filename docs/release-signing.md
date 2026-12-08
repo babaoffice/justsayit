@@ -1,6 +1,6 @@
 # Release signing, Gatekeeper and notarization
 
-Status 2026-12-08: no Apple Developer ID yet. The DMG is signed ad hoc (hardened runtime on). Scripts: `app/tools/build-app.sh`, `build-dmg.sh`, `make-local-cert.sh`, entitlements in `app/tools/JustSayIt.entitlements`.
+Status 2026-12-08: no Apple Developer ID yet. The DMG is signed ad hoc (hardened runtime on). Scripts: `app/tools/build-app.sh`, `build-dmg.sh`, `make-local-cert.sh`, `release.sh` (in-app updates), entitlements in `app/tools/JustSayIt.entitlements`.
 
 ## What a user sees with the ad-hoc DMG
 The download is quarantined by the browser, and the app is not notarized, so Gatekeeper blocks the first launch ("JustSayIt cannot be opened because Apple cannot check it for malicious software").
@@ -36,3 +36,9 @@ The notarization steps were written from Apple's documentation and have not been
 
 ## Supply chain notes
 `app/tools/fetch-vendor.sh` pins every download (archives and `c-api.h`) and a digest of the unpacked files that get linked; `build-app.sh` runs `fetch-vendor.sh --verify` first, so a changed `Vendor/` stops the build. To update a library: change its URL and SHA in the script, run it, paste the digest it prints, run it again.
+
+## In-app updates (Sparkle) and why the identity matters
+Beta builds update themselves (Sparkle 2, feed on the beta Worker, see `beta/README.md`). Two keys make that safe and keep permissions across updates:
+- the EdDSA key (`~/.config/justsayit/sparkle_ed25519`, public half in `app/tools/sparkle-public-key.txt` and in every app's Info.plist) signs each zip; an update that does not verify is rejected;
+- the "JustSayIt Local Signing" certificate gives every build the same designated requirement (`identifier "com.kennylim.justsayit" and certificate leaf = H"<sha1>"`), so Microphone / Accessibility / Input Monitoring survive an update. Check: `codesign -d -r- JustSayIt.app`. A build made without the certificate falls back to ad hoc, and then testers are asked again.
+Back up both. `app/tools/release.sh <version> "<notes>"` makes a release (nothing is deployed or pushed).

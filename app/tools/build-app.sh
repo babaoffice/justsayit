@@ -3,7 +3,11 @@
 # ~/Applications. Needs Apple's Command Line Tools and the native libraries from tools/fetch-vendor.sh.
 #   tools/fetch-vendor.sh             # once: sherpa-onnx, whisper.cpp, llama.cpp into Vendor/
 #   tools/build-app.sh                # build + install in ~/Applications (development copy)
-#   tools/build-app.sh --no-install   # build only (build-dmg.sh uses this)
+#   tools/build-app.sh --no-install   # build only (build-dmg.sh and release.sh use this)
+#   tools/build-app.sh --version 0.5.0 --no-install   # another version number (or JSI_VERSION=0.5.0); release.sh does this
+# In-app updates (Sparkle 2): Sparkle.framework is embedded and signed inside-out; Info.plist gets the feed URL
+# (SUFeedURL, built from ~/.config/justsayit/update.key), the EdDSA public key (tools/sparkle-public-key.txt) and the
+# check settings. Test builds: JSI_BUNDLE_ID=<id ending .updatetest>, JSI_FEED_URL=<url>, JSI_TEST_AUTOINSTALL=1 (tools/release.sh passes them on).
 # The app holds only code (about 40 MB). The speech models (about 3.3 GB) download on first run.
 # Signing (see docs/release-signing.md): by default ad hoc. SIGN_IDENTITY="<certificate name>" signs with that
 # certificate instead (a local self-signed one from tools/make-local-cert.sh, or a Developer ID Application one).
@@ -11,14 +15,21 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 INSTALL=1
-for a in "$@"; do
-  case "$a" in
+DEFAULT_VERSION="0.4.1"   # the real version (build-dmg.sh reads this line); --version / JSI_VERSION only override it for one build
+VERSION="${JSI_VERSION:-$DEFAULT_VERSION}"
+while [ $# -gt 0 ]; do
+  case "$1" in
     --no-install) INSTALL=0 ;;
-    *) echo "unknown option: $a" >&2; exit 2 ;;
+    --version) [ $# -ge 2 ] || { echo "--version needs a number" >&2; exit 2; }; VERSION="$2"; shift ;;
+    *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
+  shift
 done
-VERSION="0.4.1"
-BUNDLE_ID="com.kennylim.justsayit"
+case "$VERSION" in [0-9]*.[0-9]*) ;; *) echo "version \"$VERSION\" is not like 0.5.0" >&2; exit 2 ;; esac
+BUNDLE_ID="${JSI_BUNDLE_ID:-com.kennylim.justsayit}"
+if [ "$BUNDLE_ID" != "com.kennylim.justsayit" ] && [ "$INSTALL" = 1 ]; then
+  echo "a build with another bundle ID ($BUNDLE_ID) is never installed over ~/Applications/JustSayIt.app: use --no-install" >&2; exit 2
+fi
 OUT=".build/package"
 APP="$OUT/JustSayIt.app"
 DEST="$HOME/Applications/JustSayIt.app"
@@ -53,10 +64,53 @@ for fw in whisper llama; do
   done < <(find "$APP/Contents/Frameworks/$fw.framework/Versions" -maxdepth 2 -type f -name "$fw" -print0)
 done
 
+# Sparkle 2 (in-app updates). Same idea: the copy SwiftPM put beside the binary, else the one in the package artifacts.
+# Every Mach-O inside it (framework, Autoupdate, Updater.app, the two XPC services) is thinned to arm64. The headers
+# and module maps are build-time only.
+SPARKLE_SRC="$BIN/Sparkle.framework"
+[ -d "$SPARKLE_SRC" ] || SPARKLE_SRC="$(echo .build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-*/Sparkle.framework)"
+[ -d "$SPARKLE_SRC" ] || { echo "Sparkle.framework not found (swift package resolve)" >&2; exit 1; }
+ditto "$SPARKLE_SRC" "$APP/Contents/Frameworks/Sparkle.framework"
+SPARKLE_FW="$APP/Contents/Frameworks/Sparkle.framework"
+rm -rf "$SPARKLE_FW/Headers" "$SPARKLE_FW/PrivateHeaders" "$SPARKLE_FW/Modules" \
+       "$SPARKLE_FW/Versions/B/Headers" "$SPARKLE_FW/Versions/B/PrivateHeaders" "$SPARKLE_FW/Versions/B/Modules"
+while IFS= read -r -d '' f; do
+  if lipo -info "$f" 2>/dev/null | grep -q "Architectures in the fat file"; then
+    lipo -thin arm64 "$f" -output "$f.arm64" && mv "$f.arm64" "$f"
+  fi
+done < <(find "$SPARKLE_FW/Versions" -type f -print0)
+
 # SwiftPM resource bundle of JSICore (prompts, models.json), read through Bundle.module.
 cp -R "$BIN/JSICore_JSICore.bundle" "$APP/Contents/Resources/JSICore_JSICore.bundle"
 cp Resources/Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Icon/MenuBarTemplate.png Resources/Icon/MenuBarTemplate@2x.png "$APP/Contents/Resources/"
+
+# In-app update settings. The feed URL carries the update key (a light gate, see the beta site's worker). The key stays
+# out of the repository (~/.config/justsayit/update.key); the Ed25519 PUBLIC key is in tools/sparkle-public-key.txt (public by
+# nature; its private half is ~/.config/justsayit/sparkle_ed25519 and is only read by release.sh).
+FEED_BASE="${JSI_FEED_BASE:-https://justsayit-beta.justsayit.workers.dev}"
+UPDATE_KEY_FILE="${JSI_UPDATE_KEY_FILE:-$HOME/.config/justsayit/update.key}"
+FEED_URL="${JSI_FEED_URL:-}"
+if [ -z "$FEED_URL" ] && [ -s "$UPDATE_KEY_FILE" ]; then
+  FEED_URL="$FEED_BASE/updates/appcast.xml?k=$(tr -d '[:space:]' < "$UPDATE_KEY_FILE")"
+fi
+SPARKLE_PUBKEY="${JSI_SPARKLE_PUBLIC_KEY:-$(tr -d '[:space:]' < tools/sparkle-public-key.txt 2>/dev/null || true)}"
+UPDATE_PLIST=""
+if [ -n "$FEED_URL" ] && [ -n "$SPARKLE_PUBKEY" ]; then
+  FEED_XML="$(printf '%s' "$FEED_URL" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g')"
+  AUTO="<false/>"
+  # Only the update test copy (bundle ID ...updatetest): install by itself, so the test needs no click.
+  if [ "${JSI_TEST_AUTOINSTALL:-0}" = 1 ]; then
+    case "$BUNDLE_ID" in *.updatetest) AUTO="<true/>" ;; *) echo "JSI_TEST_AUTOINSTALL only for a bundle ID ending in .updatetest" >&2; exit 2 ;; esac
+  fi
+  UPDATE_PLIST="  <key>SUFeedURL</key><string>$FEED_XML</string>
+  <key>SUPublicEDKey</key><string>$SPARKLE_PUBKEY</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
+  <key>SUAutomaticallyUpdate</key>$AUTO"
+else
+  echo "warning: no update feed or public key (missing $UPDATE_KEY_FILE or tools/sparkle-public-key.txt): this build cannot update itself" >&2
+fi
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -76,6 +130,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>JustSayIt listens while you hold the push-to-talk key, to turn your speech into text.</string>
+$UPDATE_PLIST
 </dict></plist>
 PLIST
 plutil -lint "$APP/Contents/Info.plist"
@@ -110,6 +165,22 @@ if [ -z "$IDENT" ] && security find-certificate -c "JustSayIt Local Signing" ${S
   IDENT="JustSayIt Local Signing"
 fi
 IDENT="${IDENT:--}"
+# A key that was never allowed for codesign makes macOS open a keychain password dialog and wait for a click, which
+# would hang an unattended build. So try the identity on a throw-away file first (20 s). If it cannot sign by itself,
+# fall back to ad hoc with a clear message (never when SIGN_IDENTITY was set on purpose: then stop).
+if [ "$IDENT" != "-" ]; then
+  PROBE="$(mktemp -d "${TMPDIR:-/tmp}/jsi-probe.XXXXXX")"; cp /usr/bin/true "$PROBE/probe"
+  if ! /usr/bin/perl -e 'alarm 20; exec @ARGV' codesign --force --sign "$IDENT" ${KC_ARGS[@]+"${KC_ARGS[@]}"} --timestamp=none "$PROBE/probe" >/dev/null 2>&1; then
+    rm -rf "$PROBE"
+    echo "codesign cannot use \"$IDENT\" without asking (a keychain dialog is probably waiting, or the key is missing)." >&2
+    echo "  Fix once: run tools/make-local-cert.sh, and when macOS asks to let codesign use the key, enter your login password and click Always Allow." >&2
+    [ -z "${SIGN_IDENTITY:-}" ] || exit 1
+    echo "  Falling back to an AD-HOC signature: macOS will ask testers for Microphone / Accessibility again after each update." >&2
+    IDENT="-"
+  else
+    rm -rf "$PROBE"
+  fi
+fi
 case "$IDENT" in
   -) KIND=adhoc ;;
   "Developer ID Application"*|"Apple Development"*|"Apple Distribution"*|"3rd Party Mac Developer Application"*) KIND=apple ;;
@@ -142,7 +213,14 @@ esac
 SIGN=(codesign --force --sign "$IDENT" --options runtime ${KC_ARGS[@]+"${KC_ARGS[@]}"} "${TS_ARGS[@]}")
 echo "Signing as: $IDENT ($KIND)"
 
-# Frameworks first (inside out), then the app.
+# Inside out: Sparkle's own helpers first (the two XPC services, Autoupdate, Updater.app), then every framework
+# (Sparkle included), then the app. Each signature seals what is inside it, so an outer one signed first would break.
+# The XPC services keep the entitlements Sparkle shipped them with (the downloader needs network access).
+SPARKLE_B="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
+for nested in "$SPARKLE_B/XPCServices/Installer.xpc" "$SPARKLE_B/XPCServices/Downloader.xpc" "$SPARKLE_B/Autoupdate" "$SPARKLE_B/Updater.app"; do
+  [ -e "$nested" ] || { echo "Sparkle part missing: $nested" >&2; exit 1; }
+  "${SIGN[@]}" --preserve-metadata=entitlements "$nested"
+done
 for fw in "$APP"/Contents/Frameworks/*.framework; do
   "${SIGN[@]}" "$fw"
 done
@@ -162,9 +240,15 @@ while IFS= read -r -d '' f; do
         *) echo "unexpected load path in $f: $lib"; bad=1 ;;
       esac
     done < <(otool -L "$f" | tail -n +2 | awk '{print $1}')
+    # No build-machine path in ANY binary we ship (Sparkle's included), not only in our own executable.
+    if LC_ALL=C grep -a -q "/Users/${USER:-$(id -un)}" "$f"; then echo "build-machine path in $f"; bad=1; fi
     while read -r rp; do
       case "$rp" in
         @executable_path/../Frameworks|@loader_path) ;;
+        # Sparkle's helpers look for their framework relative to themselves: fine as long as it stays inside this app.
+        @loader_path/*)
+          res="$(python3 -c 'import os,sys; print(os.path.normpath(os.path.join(os.path.dirname(sys.argv[1]), sys.argv[2][len("@loader_path/"):])))' "$f" "$rp")"
+          case "$res/" in "$(cd "$APP" && pwd -P)"/*|"$APP"/*) ;; *) echo "rpath leaves the app in $f: $rp"; bad=1 ;; esac ;;
         *) echo "unexpected rpath in $f: $rp"; bad=1 ;;
       esac
     done < <(otool -l "$f" | awk '/cmd LC_RPATH/ {getline; getline; print $2}')

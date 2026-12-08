@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the app (code only, about 40 MB; the models download on first run) and wrap it in a disk image for Apple silicon Macs (macOS 14+):
-#   tools/build-dmg.sh      -> ~/projects/justsayit/dist/JustSayIt-<version>-arm64.dmg
+#   tools/build-dmg.sh      -> ~/projects/justsayit/dist/JustSayIt-<version>-arm64.dmg   (JSI_VERSION=0.5.0 for another number)
 # The image holds JustSayIt.app and an /Applications shortcut. By default it is signed ad hoc (no Developer ID on this
 # Mac), so on another Mac the first launch needs right-click > Open (or System Settings > Privacy & Security > Open Anyway).
 #
@@ -12,12 +12,17 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ROOT="$(cd .. && pwd)"
-VERSION="$(sed -n 's/^VERSION="\(.*\)"/\1/p' tools/build-app.sh | head -1)"
+VERSION="${JSI_VERSION:-$(sed -n 's/^DEFAULT_VERSION="\([^"]*\)".*/\1/p' tools/build-app.sh | head -1)}"
 DIST="$ROOT/dist"
 DMG="$DIST/JustSayIt-$VERSION-arm64.dmg"
 STAGE=".build/dmg-stage"
 
-tools/build-app.sh --no-install
+# --no-build: use the .build/package/JustSayIt.app that is already there (release.sh builds once, then makes the zip and the DMG).
+if [ "${1:-}" = "--no-build" ]; then
+  [ -d .build/package/JustSayIt.app ] || { echo "no built app: run tools/build-app.sh --no-install first" >&2; exit 1; }
+else
+  tools/build-app.sh --no-install --version "$VERSION"
+fi
 
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$DIST"
 ditto .build/package/JustSayIt.app "$STAGE/JustSayIt.app"

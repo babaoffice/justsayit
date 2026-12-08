@@ -127,6 +127,7 @@ struct SettingsView: View {
             }
           }
         }
+        UpdatesSettingsView()
       }
       .padding(.horizontal, 28)
       .padding(.top, 44)

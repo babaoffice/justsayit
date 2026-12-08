@@ -51,6 +51,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     escape.onEscape = { [weak self] in self?.escapePressed() }
     card.onVisibilityChange = { [weak self] in self?.refreshEscapeMonitor() }
 
+    if AppUpdater.isUpdateTestCopy {
+      // The update-test copy (bundle ID ...updatetest) only runs Sparkle: no engine, hotkey, history or permissions.
+      NSStatusBar.system.removeStatusItem(statusItem)
+      AppUpdater.shared.start()
+      return
+    }
+
     if let preview {
       NSStatusBar.system.removeStatusItem(statusItem)
       NSApp.appearance = preview.appearance
@@ -97,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return (self.engine.statusText(mode: self.mode), self.engine.notReadyMessage == nil)
     }
     engine.start()
+    AppUpdater.shared.start()   // Sparkle: the daily check starts here (not in the preview, which must stay offline)
   }
 
   /// Makes `key` the live dictation key (no restart). Returns a sentence when the system refuses it.
@@ -459,6 +467,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     login.state = SMAppService.mainApp.status == .enabled ? .on : .off
     menu.addItem(login)
     menu.addItem(.separator())
+    if AppUpdater.isConfigured {
+      let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+      updates.target = self
+      menu.addItem(updates)
+    }
     let about = NSMenuItem(title: "About JustSayIt \(Self.version)", action: #selector(showAbout), keyEquivalent: "")
     about.target = self
     menu.addItem(about)
@@ -482,6 +495,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   @objc private func copyRecent(_ sender: NSMenuItem) {
     if let t = sender.representedObject as? String { Paster.copy(t) }
   }
+
+  @objc private func checkForUpdates() { AppUpdater.shared.checkNow() }
 
   @objc private func showAbout() {
     NSApp.activate(ignoringOtherApps: true)
