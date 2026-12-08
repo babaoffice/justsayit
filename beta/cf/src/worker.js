@@ -1,0 +1,79 @@
+// JustSayIt private beta on Cloudflare Workers: the site and the Mac DMG behind an invite code.
+// Secrets: INVITE_CODES (comma separated), COOKIE_SECRET. Var: DMG_NAME.
+import { gatePage, BETA_SNIPPET } from "./page.js";
+
+const COOKIE = "jsi_invite";
+const MAX_AGE = 60 * 60 * 24 * 30;
+const enc = new TextEncoder();
+const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const codes = (env) => new Set((env.INVITE_CODES || "").split(",").map((c) => c.trim().toLowerCase()).filter(Boolean));
+
+async function hmac(env, msg) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(env.COOKIE_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return [...new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(msg)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function sign(env, code) {
+  const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
+  return `${code}|${exp}|${await hmac(env, `${code}|${exp}`)}`;
+}
+async function authed(req, env) {
+  const m = (req.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
+  if (!m) return null;
+  const [code, exp, tag] = decodeURIComponent(m[1]).split("|");
+  if (!tag || Number(exp) < Date.now() / 1000 || !codes(env).has(code)) return null;
+  const good = await hmac(env, `${code}|${exp}`);
+  return good.length === tag.length && crypto.subtle.timingSafeEqual
+    ? (crypto.subtle.timingSafeEqual(enc.encode(good), enc.encode(tag)) ? code : null)
+    : good === tag ? code : null;
+}
+const html = (body, status = 200, extra = {}) =>
+  new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", ...extra } });
+const gate = (err = "") => html(gatePage(err ? `<p class="err">${esc(err)}</p>` : ""));
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const ip = req.headers.get("CF-Connecting-IP") || "";
+    const path = url.pathname;
+    if (path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
+    if (path === "/favicon.svg" || path === "/apple-touch-icon.png") return env.ASSETS.fetch(req);
+
+    if (path === "/invite" && req.method === "POST") {
+      const form = await req.formData().catch(() => null);
+      const code = String(form?.get("code") || "").trim().toLowerCase().slice(0, 100);
+      if (!codes(env).has(code)) {
+        console.log(JSON.stringify({ event: "bad_invite", ip }));
+        return gate("That code isn't valid.");
+      }
+      console.log(JSON.stringify({ event: "invite", code, ip }));
+      return new Response(null, { status: 303, headers: {
+        Location: "/",
+        "Set-Cookie": `${COOKIE}=${encodeURIComponent(await sign(env, code))}; Max-Age=${MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+      } });
+    }
+
+    const code = await authed(req, env);
+    if (!code) return gate();
+
+    if (path === "/download") {
+      console.log(JSON.stringify({ event: "download", code, ip }));
+      const file = await env.ASSETS.fetch(new Request(new URL(`/_files/${env.DMG_NAME}`, url)));
+      if (!file.ok) return new Response("Not found", { status: 404 });
+      return new Response(file.body, { headers: {
+        "Content-Type": "application/x-apple-diskimage",
+        "Content-Disposition": `attachment; filename="${env.DMG_NAME}"`,
+        "X-Robots-Tag": "noindex, nofollow",
+      } });
+    }
+    if (path.startsWith("/_files/")) return new Response("Not found", { status: 404 });
+
+    if (path === "/" || path === "/index.html") {
+      const page = await (await env.ASSETS.fetch(new Request(new URL("/index.html", url)))).text();
+      return html(page.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">').replace("</body>", BETA_SNIPPET + "</body>"));
+    }
+    const res = await env.ASSETS.fetch(req);
+    const out = new Response(res.body, res);
+    out.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return out;
+  },
+};
