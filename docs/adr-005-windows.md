@@ -33,7 +33,7 @@ pc/
 ## Needs before release
 - A Windows PC (or Windows 11 ARM in Parallels/UTM on the Mac) to test hotkey, paste and GPU.
 - Code-signing certificate (~US$100–300/yr, or Azure Trusted Signing ~US$10/month) to remove the SmartScreen warning.
-- Price: same US$12 lifetime per platform? (open)
+- Price (decided 2026-12-08): same US$12 one-time licence covers Mac and Windows, max 2 devices, enforced by a licence key + activation service (to build later).
 
 ## Revert
 Everything lives in `pc/` and one workflow file; deleting them removes the Windows build without touching the Mac app.

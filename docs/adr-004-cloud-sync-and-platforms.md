@@ -4,7 +4,7 @@ Date: 2026-12-08 · Status: proposed (plan only, nothing built or deployed) · E
 
 ## 1. Plans
 
-**Pricing decided by Kenny 2026-12-08 (updated same day: US$19 → US$12):** Desktop = one-time US$12, lifetime licence for local use (buy once). Cloud = US$5/month, with an annual plan (US$48/year proposed, to confirm). Stripe comes later; Kenny will provide the keys.
+**Pricing decided by Kenny 2026-12-08 (updated same day: US$19 → US$12):** Desktop = one-time US$12, lifetime licence for local use (buy once), **Mac and Windows, up to 2 devices per licence key** (key/activation service to build later, with Cloud P1). Cloud = US$5/month, with an annual plan (US$48/year proposed, to confirm). Stripe comes later; Kenny will provide the keys.
 
 | | **Desktop — US$12 one-time, lifetime** (Local) | **Cloud — US$5/month** (annual US$48 proposed) |
 |---|---|---|
