@@ -1,0 +1,13 @@
+[project]
+name = "justsayit-engine"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mlx-lm>=0.32.2",
+    "numpy>=2.5.5",
+    "opencc-python-reimplemented>=0.1.7",
+    "sherpa-onnx>=2.0.3",
+    "soundfile>=0.14.0",
+]

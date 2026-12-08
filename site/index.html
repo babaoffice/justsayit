@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JustSayIt: offline voice typing for Mac</title>
+<meta name="description" content="Hold Right Option, speak in Cantonese, Mandarin and English, and clean text appears wherever your cursor is. Free, 100% on your Mac, works in airplane mode.">
+<meta name="theme-color" content="#E7EAEE">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='1' width='22' height='30' rx='11' fill='%23101C36'/%3E%3Crect x='10.2' y='12' width='2.8' height='8' rx='1.4' fill='%23fff'/%3E%3Crect x='14.6' y='8.5' width='2.8' height='15' rx='1.4' fill='%23FFB347'/%3E%3Crect x='19' y='11' width='2.8' height='10' rx='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cabin:#E7EAEE; --cabin-2:#DADFE5; --paper:#F7F8FA;
+  --ink:#101C36; --ink-2:#3B4863; --ink-3:#6C7890;
+  --dusk:#1E3A6E; --amber:#FFB347; --amber-d:#B26A00; --err:#D4493F;
+  --display:"Bricolage Grotesque","Noto Sans TC",system-ui,sans-serif;
+  --body:"Instrument Sans","Noto Sans TC",system-ui,sans-serif;
+  --serif:"Noto Serif TC","Songti TC",serif;
+  --wrap:1160px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:var(--body);font-size:1.0625rem;line-height:1.55;color:var(--ink);background:var(--cabin);overflow-x:hidden}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--dusk);outline-offset:3px;border-radius:6px}
+.dark :focus-visible,.cta :focus-visible{outline-color:var(--amber)}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--display);font-stretch:85%;letter-spacing:-.02em;line-height:1}
+h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
+.lead{font-size:1.15rem;color:var(--ink-2);max-width:46ch}
+.zh{font-family:"Noto Sans TC",var(--body)}
+
+/* header */
+.top{position:absolute;inset:0 0 auto 0;z-index:5}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-weight:760;font-stretch:85%;font-size:1.35rem;letter-spacing:-.02em}
+.brand svg{width:26px;height:26px}
+.nav{display:flex;align-items:center;gap:26px;font-size:.95rem;font-weight:500}
+.nav a{text-decoration:none;color:var(--ink-2)}
+.nav a:hover{color:var(--ink)}
+.nav .btn{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;padding:15px 24px;border-radius:999px;font-size:1rem;transition:transform .15s,background .15s;border:0}
+.btn:hover{background:#1d2f57;transform:translateY(-1px)}
+.btn svg{width:18px;height:18px}
+.btn.sm{padding:9px 16px;font-size:.9rem}
+.btn.amber{background:var(--amber);color:var(--ink)}
+.btn.amber:hover{background:#ffc16b}
+.link{font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;padding:12px 4px}
+
+/* hero */
+.hero{position:relative;padding:132px 0 96px}
+.hero .wrap{display:grid;grid-template-columns:1.12fr .88fr;gap:56px;align-items:center}
+h1{font-size:clamp(3rem,7.6vw,6.2rem);font-weight:800;font-stretch:88%;line-height:.94;letter-spacing:-.02em}
+h1 .line{display:block}
+.tog{display:inline-block;vertical-align:.06em;width:1.18em;height:.66em;border-radius:99px;background:var(--amber);position:relative;margin-left:.12em;box-shadow:inset 0 0 0 .04em rgba(16,28,54,.25)}
+.tog i{position:absolute;right:.06em;top:.06em;width:.54em;height:.54em;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.tog svg{width:.36em;height:.36em;fill:#fff}
+.hero .lead{margin:28px 0 34px}
+.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.fine{margin-top:22px;font-size:.92rem;color:var(--ink-3);max-width:44ch}
+
+/* window */
+.win-col{display:flex;justify-content:center}
+.window{position:relative;width:min(100%,400px);aspect-ratio:3/4.15;border-radius:42% / 30%;padding:15px;background:linear-gradient(160deg,#fbfbfc,#cfd4db);box-shadow:0 2px 0 #fff inset,0 -6px 14px rgba(16,28,54,.12) inset,0 30px 60px -20px rgba(16,28,54,.35)}
+.pane{position:absolute;inset:15px;border-radius:inherit;overflow:hidden;background:linear-gradient(180deg,#0b1736 0%,#1f3d7c 36%,#7b6aa0 58%,#e98f6c 78%,#ffd49a 100%);box-shadow:0 0 0 3px rgba(16,28,54,.55),inset 0 0 26px rgba(0,0,0,.45)}
+.stars{position:absolute;inset:0 0 50% 0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 70% 18%,#fff 50%,transparent 52%),radial-gradient(1.3px 1.3px at 45% 12%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 85% 40%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 10% 55%,#fff 50%,transparent 52%);opacity:.8}
+.sun{position:absolute;left:50%;bottom:-8%;width:130%;aspect-ratio:1;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,226,170,.95) 0,rgba(255,180,100,.45) 28%,transparent 58%)}
+.cloud{position:absolute;left:-30%;width:90%;height:14%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.62),rgba(255,255,255,0) 68%);filter:blur(4px);animation:drift 70s linear infinite}
+.c1{bottom:30%;animation-duration:80s}.c2{bottom:22%;animation-duration:55s;animation-delay:-20s;opacity:.8}.c3{bottom:40%;width:70%;animation-duration:100s;animation-delay:-50s;opacity:.55}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(160%)}}
+.wing{position:absolute;right:-6%;bottom:30%;width:70%;opacity:.95}
+.navlight{position:absolute;right:7%;bottom:33.4%;width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 12px 4px rgba(255,77,77,.7);animation:blink 2.2s infinite}
+@keyframes blink{0%,60%,100%{opacity:.15}10%,30%{opacity:1}}
+.chip{position:absolute;top:15%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:.85rem;font-weight:500;border:1px solid rgba(255,255,255,.25)}
+.chip svg{width:15px;height:15px;fill:var(--amber)}
+.shade{position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(180deg,#e6e9ed 0 9px,#d3d8df 9px 10px);transform:translateY(-87%);z-index:3;box-shadow:0 8px 16px rgba(0,0,0,.3);animation:shade 1.5s .5s cubic-bezier(.6,0,.2,1) backwards}
+.shade::after{content:"";position:absolute;left:50%;bottom:0;width:34%;height:12px;transform:translateX(-50%);background:#c3c9d1;border-radius:6px 6px 0 0}
+@keyframes shade{from{transform:translateY(0)}}
+
+.glass{position:absolute;left:8%;right:8%;bottom:10%;z-index:2;background:rgba(247,248,250,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;padding:16px 16px 12px;box-shadow:0 14px 30px -10px rgba(0,0,0,.45)}
+.field{min-height:5.6em;font-size:1.12rem;line-height:1.5;color:var(--ink);font-family:"Noto Sans TC",var(--body)}
+.field .tk.bad{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:4px;color:var(--ink-2)}
+.field .raw{color:var(--ink-3)}
+.field .caret{display:inline-block;width:2px;height:1.1em;background:var(--dusk);vertical-align:-.18em;margin-left:1px;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+.field .tk{animation:tk .25s}
+@keyframes tk{from{opacity:0;transform:translateY(4px)}}
+.rec{display:flex;align-items:center;gap:12px;border-top:1px solid rgba(16,28,54,.12);padding-top:10px;margin-top:6px;font-size:.82rem;color:var(--ink-2)}
+.key{display:inline-grid;place-items:center;min-width:42px;height:34px;padding:0 9px;border-radius:8px;background:linear-gradient(#fff,#e3e6eb);box-shadow:0 3px 0 #aeb5c1,0 4px 6px rgba(0,0,0,.18);font-weight:600;font-size:1.05rem;line-height:1;gap:1px;transition:transform .08s,box-shadow .08s,background .15s;position:relative;color:var(--ink)}
+.key small{display:block;font-size:.55rem;font-weight:500;letter-spacing:.02em;color:var(--ink-3);margin-top:-1px}
+.key.down{transform:translateY(3px);box-shadow:0 0 0 #aeb5c1,0 1px 2px rgba(0,0,0,.2);background:linear-gradient(#ffd691,var(--amber))}
+.wave{display:flex;align-items:center;gap:3px;height:22px}
+.wave i{display:block;width:3px;height:100%;border-radius:2px;background:var(--ink-3);opacity:.45;transform:scaleY(.18);transform-origin:center}
+.wave.on i{background:var(--amber-d);opacity:1;animation:bar .7s ease-in-out infinite}
+.wave i:nth-child(2n){animation-duration:.55s}.wave i:nth-child(3n){animation-duration:.85s}.wave i:nth-child(1){animation-delay:-.1s}.wave i:nth-child(2){animation-delay:-.4s}.wave i:nth-child(3){animation-delay:-.2s}.wave i:nth-child(4){animation-delay:-.5s}.wave i:nth-child(5){animation-delay:-.3s}.wave i:nth-child(6){animation-delay:-.6s}.wave i:nth-child(7){animation-delay:-.15s}
+@keyframes bar{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}
+.status{margin-left:auto;font-weight:500}
+
+/* modes */
+section{position:relative}
+.sec{padding:110px 0}
+.modes-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between;margin-bottom:48px}
+.modes{display:grid;grid-template-columns:.8fr 1.2fr;gap:28px;align-items:stretch}
+.tabs{display:flex;flex-direction:column;gap:0;border-top:2px solid var(--ink)}
+.tab{text-align:left;background:none;border:0;border-bottom:1px solid rgba(16,28,54,.2);padding:20px 18px 20px 0;position:relative;transition:padding .2s}
+.tab .t-name{display:block;font-family:var(--display);font-stretch:80%;font-weight:760;font-size:1.9rem;letter-spacing:-.02em;line-height:1.1;color:var(--ink-3);transition:color .2s}
+.tab .t-desc{display:block;color:var(--ink-3);margin-top:4px;max-width:34ch}
+.tab[aria-selected=true]{padding-left:22px}
+.tab[aria-selected=true] .t-name{color:var(--ink)}
+.tab[aria-selected=true] .t-desc{color:var(--ink-2)}
+.tab[aria-selected=true]::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:6px;border-radius:3px;background:var(--amber)}
+.stage{background:var(--paper);border-radius:28px;padding:34px 34px 28px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4);display:flex;flex-direction:column;gap:22px}
+.seg{display:inline-flex;align-self:flex-start;background:var(--cabin);border-radius:99px;padding:4px}
+.seg button{border:0;background:none;padding:7px 16px;border-radius:99px;font-size:.9rem;font-weight:500;color:var(--ink-2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.lbl{display:block;font-size:.85rem;font-weight:600;color:var(--ink-3);margin-bottom:6px}
+.said p{font-size:1.2rem;line-height:1.65;color:var(--ink-2)}
+.said .bad{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:5px}
+.gets{border-top:1px dashed rgba(16,28,54,.25);padding-top:20px}
+.gets p{font-family:"Noto Sans TC",var(--body);font-weight:500;font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.35;letter-spacing:-.01em;min-height:2.7em}
+.gets p.serif{font-family:var(--serif);font-weight:700;letter-spacing:0}
+.gets p.en{font-family:var(--display);font-stretch:90%;letter-spacing:-.015em}
+.gets p.en.serif{font-family:var(--serif)}
+.gets p.rawmode{font-weight:400;color:var(--ink-2)}
+.where{font-size:.95rem;color:var(--ink-2)}
+.where b{color:var(--ink)}
+
+/* offline band */
+.dark{background:linear-gradient(180deg,#0b1736 0%,#13285a 55%,#25468a 100%);color:#fff;overflow:hidden}
+.dark .stars{inset:0;opacity:.55}
+.dark h2{max-width:11ch}
+.dark .lead{color:#c3cde4}
+.off-top{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-bottom:64px;position:relative}
+.paths{display:flex;flex-direction:column;gap:30px;position:relative}
+.path{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0}
+.path .node{padding:10px 16px;border-radius:14px;font-weight:600;font-size:.95rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap}
+.path .mid{position:relative;display:flex;align-items:center;justify-content:center;padding:0 6px}
+.path .mid::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(255,255,255,.3)}
+.path .mid span{position:relative;padding:8px 14px;border-radius:14px;background:#122859;border:1px dashed rgba(255,255,255,.35);font-size:.9rem;color:#aab6d3;text-align:center}
+.path.local .mid::before{border-top:3px solid var(--amber)}
+.path.local .mid span{background:var(--amber);color:var(--ink);font-weight:700;border:0;box-shadow:0 0 28px rgba(255,179,71,.55)}
+.path-cap{font-size:.9rem;color:#aab6d3;margin-top:8px}
+.path.local+.path-cap{color:var(--amber)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;position:relative}
+.fact{border-top:1px solid rgba(255,255,255,.3);padding-top:18px}
+.fact h3{font-size:1.6rem;font-weight:700;margin-bottom:8px;letter-spacing:-.015em}
+.fact p{color:#c3cde4;max-width:30ch}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:56px;border-top:2px solid var(--ink)}
+.step{padding:30px 30px 6px 0}
+.step+.step{padding-left:30px;border-left:1px solid rgba(16,28,54,.2)}
+.step .n{font-family:var(--display);font-weight:800;font-stretch:75%;font-size:3.2rem;line-height:1;color:var(--amber-d);margin-bottom:18px;display:block}
+.step h3{font-size:1.9rem;font-weight:760;margin-bottom:10px}
+.step p{color:var(--ink-2);max-width:30ch}
+.step .viz{height:76px;display:flex;align-items:center;margin:22px 0 4px}
+.viz .wave{height:46px}
+.viz .wave i{width:4px;background:var(--amber-d);opacity:1;transform:scaleY(.2)}
+.viz .wave.on i{animation:bar .7s ease-in-out infinite}
+.viz .typed{font-family:"Noto Sans TC",var(--body);font-size:1rem;white-space:nowrap;background:var(--paper);padding:12px 16px;border-radius:12px;box-shadow:0 10px 24px -14px rgba(16,28,54,.4)}
+.pipe{margin-top:56px;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:18px;background:var(--paper);border-radius:24px;padding:28px 32px}
+.pipe h3{font-size:1.5rem;font-weight:740;margin-bottom:6px}
+.pipe p{color:var(--ink-2);font-size:1rem}
+.pipe .sep{align-self:center;width:54px;height:2px;background:var(--ink);position:relative}
+.pipe .sep::after{content:"";position:absolute;right:-1px;top:-5px;border-left:10px solid var(--ink);border-top:6px solid transparent;border-bottom:6px solid transparent}
+.pipe .tag{display:inline-block;font-size:.85rem;font-weight:600;background:var(--cabin);padding:3px 11px;border-radius:99px;margin-top:10px}
+
+/* vocab */
+.vocab{background:var(--cabin-2)}
+.vocab .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.vocab .lead{margin-top:22px}
+.vpanel{background:var(--paper);border-radius:28px;padding:30px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4)}
+.vrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.vrow strong{font-family:var(--display);font-stretch:85%;font-size:1.35rem;font-weight:700}
+.sw{display:flex;align-items:center;gap:10px;background:none;border:0;font-weight:500;font-size:.92rem;color:var(--ink-2)}
+.sw .track{width:46px;height:26px;border-radius:99px;background:#b8c0cc;position:relative;transition:background .2s}
+.sw .track::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw[aria-checked=true] .track{background:var(--amber)}
+.sw[aria-checked=true] .track::after{transform:translateX(20px)}
+.vchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;transition:opacity .2s}
+.vchips span{padding:6px 14px;border-radius:99px;background:var(--cabin);font-weight:500;font-size:.95rem}
+.vchips.off{opacity:.35}
+.vout{border-top:1px dashed rgba(16,28,54,.25);padding-top:20px}
+.vout p{font-family:"Noto Sans TC",var(--body);font-size:1.5rem;font-weight:500;line-height:1.4;letter-spacing:-.01em}
+.vout mark{background:none;color:inherit;border-radius:6px;padding:0 4px;margin:0 3px}
+.vout mark.good{background:#ffe1ad;box-shadow:0 0 0 2px #ffe1ad}
+.vout mark.badw{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:5px}
+.vnote{font-size:.85rem;color:var(--ink-3);margin-top:14px}
+
+/* req + faq */
+.rf .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:72px}
+.req{margin-top:34px;border-top:2px solid var(--ink)}
+.req div{display:flex;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1px solid rgba(16,28,54,.2)}
+.req dt{color:var(--ink-2)}
+.req dd{font-weight:600;text-align:right}
+.faq{border-top:2px solid var(--ink)}
+.faq details{border-bottom:1px solid rgba(16,28,54,.2)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:22px 0;font-family:var(--display);font-stretch:85%;font-weight:700;font-size:1.4rem;letter-spacing:-.015em;line-height:1.2}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8 14h12M14 8v12' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");transition:transform .25s,background-color .2s}
+.faq details[open] summary::after{transform:rotate(45deg);background-color:var(--amber-d)}
+.faq details p{padding:0 48px 24px 0;color:var(--ink-2);max-width:56ch}
+
+/* cta */
+.cta{background:linear-gradient(180deg,#1f3d7c 0%,#7b6aa0 40%,#e98f6c 75%,#ffd49a 100%);color:#fff;text-align:center;padding:120px 0 110px;overflow:hidden}
+.cta h2{max-width:none;margin:0 auto 30px;font-size:clamp(2.4rem,7vw,5.6rem);font-weight:800;font-stretch:88%;line-height:.95;letter-spacing:-.02em;text-shadow:0 2px 30px rgba(16,28,54,.3)}
+.cta .btn{font-size:1.1rem;padding:18px 30px}
+.cta p{margin-top:22px;color:#fff;font-weight:500;text-shadow:0 1px 14px rgba(16,28,54,.4)}
+.cta .key{vertical-align:middle;margin:0 .12em;font-size:.75em;height:.95em;min-width:1.35em;color:var(--ink)}
+footer{background:var(--ink);color:#aab6d3;padding:34px 0;font-size:.95rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-between;align-items:center}
+footer .brand{color:#fff;font-size:1.15rem}
+footer .brand svg{width:22px;height:22px}
+
+/* responsive */
+@media (max-width:900px){
+  .hero{padding:104px 0 70px}
+  .hero .wrap,.modes,.off-top,.vocab .wrap,.rf .wrap{grid-template-columns:1fr;gap:40px}
+  .sec{padding:80px 0}
+  .win-col{order:2}
+  .facts,.steps{grid-template-columns:1fr}
+  .steps{border-top:0}
+  .step,.step+.step{padding:26px 0 26px;border-left:0;border-top:2px solid var(--ink)}
+  .pipe{grid-template-columns:1fr;gap:16px;padding:24px}
+  .pipe .sep{width:2px;height:30px}
+  .pipe .sep::after{right:-5px;top:auto;bottom:-1px;border:6px solid transparent;border-top:10px solid var(--ink);border-bottom:0}
+  .nav a:not(.btn){display:none}
+  .stage{padding:24px 20px}
+  .modes-head{margin-bottom:32px}
+  .cta{padding:90px 0 80px}
+}
+@media (max-width:420px){
+  .wrap{padding:0 18px}
+  .path .node{padding:8px 11px;font-size:.85rem}
+  .path .mid span{padding:6px 9px;font-size:.8rem}
+  .glass{left:7%;right:7%;bottom:10%;padding:13px 13px 10px}
+  .field{font-size:1.02rem}
+  .tab .t-name{font-size:1.6rem}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .shade{display:none}
+  .navlight{opacity:1}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="plane" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></symbol>
+  <symbol id="mark" viewBox="0 0 32 32"><rect x="5" y="1" width="22" height="30" rx="11" fill="#101C36"/><rect x="10.2" y="12" width="2.8" height="8" rx="1.4" fill="#fff"/><rect x="14.6" y="8.5" width="2.8" height="15" rx="1.4" fill="#FFB347"/><rect x="19" y="11" width="2.8" height="10" rx="1.4" fill="#fff"/></symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="JustSayIt home"><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</a>
+    <nav class="nav" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn sm" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- HERO -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1><span class="line">Talk the way</span><span class="line">you talk.</span><span class="line">Even offline.<span class="tog" aria-hidden="true"><i><svg><use href="#plane"/></svg></i></span></span></h1>
+      <p class="lead">Hold <b>Right Option</b>, speak Cantonese, Mandarin and English in the same sentence, and clean text appears wherever your cursor is. All on your Mac.</p>
+      <div class="cta-row">
+        <a class="btn" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download for Mac</a>
+        <a class="link" href="#how">How it works</a>
+      </div>
+      <p class="fine">Free. For Apple silicon Macs on macOS 14 or later. Early version, v0.1.</p>
+    </div>
+
+    <div class="win-col">
+      <div class="window" role="img" aria-label="An airplane window at sunrise. A text box shows a mixed Cantonese and English sentence being cleaned up as it is typed.">
+        <div class="pane">
+          <div class="stars"></div>
+          <div class="sun"></div>
+          <div class="cloud c3"></div><div class="cloud c1"></div><div class="cloud c2"></div>
+          <svg class="wing" viewBox="0 0 300 80" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3550"/><stop offset="1" stop-color="#0d1426"/></linearGradient></defs><path d="M0 70 C70 40 190 10 300 0 L300 18 C200 34 100 62 20 80 Z" fill="url(#wg)"/></svg>
+          <span class="navlight"></span>
+          <div class="chip"><svg aria-hidden="true"><use href="#plane"/></svg>Airplane mode on</div>
+          <div class="glass" aria-hidden="true">
+            <div class="field" id="hField"><span class="caret"></span></div>
+            <div class="rec">
+              <span class="key" id="hKey">⌥<small>option</small></span>
+              <span class="wave" id="hWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="status" id="hStatus">Hold to talk</span>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MODES -->
+<section class="sec" id="modes" style="padding-top:40px">
+  <div class="wrap">
+    <div class="modes-head">
+      <h2>One sentence. Three ways out.</h2>
+      <p class="lead">Same voice, same words. Pick how much JustSayIt cleans up.</p>
+    </div>
+    <div class="modes">
+      <div class="tabs" role="tablist" aria-label="Mode">
+        <button class="tab" role="tab" id="tab-spoken" aria-selected="true" aria-controls="stage" data-mode="spoken"><span class="t-name">Spoken</span><span class="t-desc">Keeps your Cantonese and casual wording. Made for chats.</span></button>
+        <button class="tab" role="tab" id="tab-written" aria-selected="false" aria-controls="stage" data-mode="written" tabindex="-1"><span class="t-name">Written</span><span class="t-desc">Clean written Chinese (書面語) or proper English. Made for docs and email.</span></button>
+        <button class="tab" role="tab" id="tab-raw" aria-selected="false" aria-controls="stage" data-mode="raw" tabindex="-1"><span class="t-name">Raw</span><span class="t-desc">Exactly what was heard. No cleanup.</span></button>
+      </div>
+      <div class="stage" id="stage" role="tabpanel" aria-labelledby="tab-spoken">
+        <div class="seg" role="group" aria-label="Example sentence">
+          <button type="button" aria-pressed="true" data-s="mix">Cantonese + English</button>
+          <button type="button" aria-pressed="false" data-s="en">English</button>
+        </div>
+        <div class="said"><span class="lbl">You said</span><p id="said"></p></div>
+        <div class="gets"><span class="lbl">You get</span><p id="gets" aria-live="polite"></p></div>
+        <p class="where" id="where"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OFFLINE -->
+<section class="sec dark" id="offline">
+  <div class="stars"></div>
+  <div class="wrap">
+    <div class="off-top">
+      <div>
+        <h2>Works at 35,000 feet.</h2>
+        <p class="lead" style="margin-top:22px">Both models run on your Mac. Turn Wi-Fi off, switch to airplane mode, keep talking.</p>
+      </div>
+      <div>
+        <div class="paths">
+          <div>
+            <div class="path"><span class="node">Your voice</span><span class="mid"><span>Internet + a server</span></span><span class="node">Text</span></div>
+            <p class="path-cap">Cloud dictation. Stops when the signal does.</p>
+          </div>
+          <div>
+            <div class="path local"><span class="node">Your voice</span><span class="mid"><span>Your Mac</span></span><span class="node">Text</span></div>
+            <p class="path-cap">JustSayIt. Nothing else in the loop.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><h3>Audio stays here</h3><p>Your voice never leaves the computer. There is nothing to upload.</p></div>
+      <div class="fact"><h3>Airplane mode is fine</h3><p>No connection needed to listen, fix or type.</p></div>
+      <div class="fact"><h3>No account</h3><p>Install it and talk. No sign-up, no login.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="sec" id="how">
+  <div class="wrap">
+    <h2>Hold. Speak. Let go.</h2>
+    <div class="steps">
+      <div class="step">
+        <span class="n">1</span>
+        <h3>Hold ⌥</h3>
+        <p>Press and hold the Right Option key, in any app.</p>
+        <div class="viz"><span class="key down">⌥<small>option</small></span></div>
+      </div>
+      <div class="step">
+        <span class="n">2</span>
+        <h3>Speak</h3>
+        <p>Talk naturally. Switch language mid-sentence if you do.</p>
+        <div class="viz"><span class="wave on"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="step">
+        <span class="n">3</span>
+        <h3>Release</h3>
+        <p>Clean text lands at your cursor: Mail, WhatsApp, Slack, Notes, Claude Code.</p>
+        <div class="viz"><span class="typed">我後日要 present 個 proposal 俾客。</span></div>
+      </div>
+    </div>
+
+    <div class="pipe">
+      <div>
+        <h3>First it listens</h3>
+        <p>A speech model, SenseVoice-Small, turns your voice into text.</p>
+        <span class="tag">About 0.1 seconds</span>
+      </div>
+      <span class="sep" aria-hidden="true"></span>
+      <div>
+        <h3>Then it tidies</h3>
+        <p>A small language model, Qwen3 4B on Apple MLX, fixes misheard words, punctuation, fillers like 「呃」 and "um", and self-corrections.</p>
+        <span class="tag">Runs on your Mac</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VOCAB -->
+<section class="sec vocab">
+  <div class="wrap">
+    <div>
+      <h2>Spell your names right.</h2>
+      <p class="lead">Add your company, product and people. JustSayIt writes them the way you do.</p>
+    </div>
+    <div class="vpanel">
+      <div class="vrow">
+        <strong>My vocabulary</strong>
+        <button class="sw" role="switch" aria-checked="true" id="vsw"><span class="track"></span><span id="vswl">On</span></button>
+      </div>
+      <div class="vchips" id="vchips"><span>Kaiyu Labs</span><span>Lantau Pay</span><span>Mei Ling Wong</span></div>
+      <div class="vout">
+        <span class="lbl">You get</span>
+        <p id="vout"></p>
+      </div>
+      <p class="vnote">Example names for illustration.</p>
+    </div>
+  </div>
+</section>
+
+<!-- REQ + FAQ -->
+<section class="sec rf" id="faq">
+  <div class="wrap">
+    <div>
+      <h2>What you need.</h2>
+      <dl class="req">
+        <div><dt>Mac</dt><dd>Apple silicon</dd></div>
+        <div><dt>macOS</dt><dd>14 or later</dd></div>
+        <div><dt>Disk space</dt><dd>About 3 GB for the models</dd></div>
+        <div><dt>Price</dt><dd>Free</dd></div>
+        <div><dt>Status</dt><dd>Early version, v0.1</dd></div>
+      </dl>
+    </div>
+    <div>
+      <div class="faq">
+        <details>
+          <summary>Does it really work offline?</summary>
+          <p>Yes. Both models live on your Mac, so it works with Wi-Fi off, even in airplane mode.</p>
+        </details>
+        <details>
+          <summary>Does my voice go anywhere?</summary>
+          <p>No. Audio never leaves your computer, and there is no account to sign in to.</p>
+        </details>
+        <details>
+          <summary>Which languages does it understand?</summary>
+          <p>It is built for Cantonese, Mandarin and English, including all three in one sentence, like 「我聽日要 present 個 proposal 俾客」.</p>
+        </details>
+        <details>
+          <summary>Why not use Apple's dictation?</summary>
+          <p>Apple's built-in dictation handles mixed Cantonese, Mandarin and English badly. That is the reason JustSayIt was built.</p>
+        </details>
+        <details>
+          <summary>Which apps does it work in?</summary>
+          <p>Any app where you can put a cursor: Mail, WhatsApp, Slack, Notes, Claude Code and more. Text is typed where your cursor is.</p>
+        </details>
+        <details>
+          <summary>Is it free? What does v0.1 mean?</summary>
+          <p>It is free. v0.1 means an early version, so expect rough edges and quick changes.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta" id="download">
+  <div class="wrap">
+    <h2>Hold <span class="key">⌥</span> and start talking.</h2>
+    <a class="btn amber" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download for Mac</a>
+    <p>Free. Apple silicon, macOS 14 or later, about 3 GB of disk.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</a>
+    <span>Made in Hong Kong. Version 0.1.</span>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var sleep = function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+  var $ = function(id){return document.getElementById(id)};
+
+  /* ---------- hero demo ---------- */
+  var field=$('hField'), key=$('hKey'), wave=$('hWave'), status=$('hStatus');
+  var CLEAN='我後日要 present 個 proposal 俾客。';
+  var TOKENS=[['我聽日要',''],['present',''],['個',''],['pro posal','bad'],['俾客',''],['呃','bad'],['um','bad'],['唔係 後日','bad']];
+  function caret(){var c=document.createElement('span');c.className='caret';return c}
+  function showClean(){field.textContent=CLEAN;field.appendChild(caret());status.textContent='Typed at your cursor'}
+  async function heroLoop(){
+    while(true){
+      field.innerHTML='';field.appendChild(caret());
+      key.classList.remove('down');wave.classList.remove('on');status.textContent='Hold to talk';
+      await sleep(1300);
+      key.classList.add('down');wave.classList.add('on');status.textContent='Listening';
+      for(var i=0;i<TOKENS.length;i++){
+        var t=TOKENS[i];var s=document.createElement('span');
+        s.className='tk raw'+(t[1]?' bad':'');s.textContent=(i?' ':'')+t[0];
+        field.insertBefore(s,field.lastChild);
+        await sleep(340+Math.random()*160);
+      }
+      await sleep(450);
+      key.classList.remove('down');wave.classList.remove('on');status.textContent='Tidying up';
+      await sleep(450);
+      field.innerHTML='';
+      var out=document.createElement('span');field.appendChild(out);field.appendChild(caret());
+      status.textContent='Typed at your cursor';
+      for(var k=1;k<=CLEAN.length;k++){out.textContent=CLEAN.slice(0,k);await sleep(34)}
+      await sleep(4200);
+    }
+  }
+  if(reduce){showClean()}else{sleep(2100).then(heroLoop)}
+
+  /* ---------- modes ---------- */
+  var DATA={
+    mix:{
+      said:'我聽日要 present 個 <span class="bad">pro posal</span> 俾客 <span class="bad">呃 um</span> <span class="bad">唔係 後日</span>',
+      spoken:'我後日要 present 個 proposal 俾客。',
+      written:'我後天需要向客戶簡報這份提案。',
+      raw:'我聽日要 present 個 pro posal 俾客 呃 um 唔係 後日',
+      cls:{}
+    },
+    en:{
+      said:'so <span class="bad">um</span> the meeting is <span class="bad">uh</span> moved to <span class="bad">thursday no wait friday</span> at like three',
+      spoken:"So the meeting's moved to Friday at three.",
+      written:'The meeting has been moved to Friday at three o’clock.',
+      raw:'so um the meeting is uh moved to thursday no wait friday at like three',
+      cls:{en:1}
+    }
+  };
+  var WHERE={
+    spoken:'<b>Best for chats.</b> Fixes mishears, drops fillers, keeps how you actually talk.',
+    written:'<b>Best for docs and email.</b> Rewrites speech as clean written Chinese or proper English.',
+    raw:'<b>For the literal words.</b> Straight from the speech model, no cleanup.'
+  };
+  var mode='spoken', sent='mix', typeToken=0, auto=null, touched=false;
+  var said=$('said'), gets=$('gets'), where=$('where'), stage=$('stage');
+  function render(animate){
+    var d=DATA[sent];
+    said.innerHTML=d.said;
+    where.innerHTML=WHERE[mode];
+    gets.className=(mode==='written'?'serif ':'')+(sent==='en'?'en ':'')+(mode==='raw'?'rawmode':'');
+    var text=d[mode], my=++typeToken;
+    if(!animate||reduce){gets.textContent=text;return}
+    (async function(){
+      gets.textContent='';
+      for(var i=1;i<=text.length;i++){
+        if(my!==typeToken)return;
+        gets.textContent=text.slice(0,i);
+        await sleep(sent==='en'?16:28);
+      }
+    })();
+  }
+  function setMode(m,fromUser){
+    mode=m;
+    document.querySelectorAll('.tab').forEach(function(b){
+      var on=b.dataset.mode===m;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;
+    });
+    stage.setAttribute('aria-labelledby','tab-'+m);
+    render(true);
+  }
+  document.querySelectorAll('.tab').forEach(function(b,i,all){
+    b.addEventListener('click',function(){touched=true;setMode(b.dataset.mode)});
+    b.addEventListener('keydown',function(e){
+      var j=-1;if(e.key==='ArrowDown'||e.key==='ArrowRight')j=(i+1)%all.length;if(e.key==='ArrowUp'||e.key==='ArrowLeft')j=(i+all.length-1)%all.length;
+      if(j>=0){e.preventDefault();touched=true;all[j].focus();setMode(all[j].dataset.mode)}
+    });
+  });
+  document.querySelectorAll('.seg button').forEach(function(b){
+    b.addEventListener('click',function(){
+      touched=true;sent=b.dataset.s;
+      document.querySelectorAll('.seg button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});
+      render(true);
+    });
+  });
+  render(false);
+  var order=['spoken','written','raw'];
+  if(!reduce&&'IntersectionObserver' in window){
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(e.isIntersecting&&!touched&&!auto){
+          render(true);
+          auto=setInterval(function(){if(touched){clearInterval(auto);auto=null;return}setMode(order[(order.indexOf(mode)+1)%3])},5200);
+        }else if(!e.isIntersecting&&auto){clearInterval(auto);auto=null}
+      });
+    },{threshold:.5}).observe(stage);
+  }
+
+  /* ---------- vocabulary ---------- */
+  var vsw=$('vsw'), vout=$('vout'), vchips=$('vchips'), vswl=$('vswl');
+  function vrender(){
+    var on=vsw.getAttribute('aria-checked')==='true';
+    vswl.textContent=on?'On':'Off';
+    vchips.classList.toggle('off',!on);
+    vout.innerHTML=on?'我哋 <mark class="good">Kaiyu Labs</mark> 下個禮拜上線':'我哋 <mark class="badw">kai you labs</mark> 下個禮拜上線';
+  }
+  vsw.addEventListener('click',function(){vsw.setAttribute('aria-checked',vsw.getAttribute('aria-checked')!=='true');vrender()});
+  vrender();
+})();
+</script>
+</body>
+</html>
