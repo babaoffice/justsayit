@@ -116,9 +116,9 @@ private func hanCount(_ s: String) -> Int {
 ///   (「かいぎ」 -> 「会議」).
 public func looksSafe(raw: String, cleaned: String, lang: String) -> Bool {
   if cleaned.isEmpty { return false }
-  // 0.5 <= cleaned/raw <= 1.6, in integers so the boundaries are exact.
-  let c = cleaned.unicodeScalars.count
-  let r = max(1, raw.unicodeScalars.count)
+  // 0.5 <= cleaned/raw <= 1.6, in integers so the boundaries are exact. Line breaks and list markers do not count.
+  let c = withoutLayout(cleaned).unicodeScalars.count
+  let r = max(1, withoutLayout(raw).unicodeScalars.count)
   if 2 * c < r || 5 * c > 8 * r { return false }
   if isChinese(lang) { return hanCount(cleaned) > 0 }
   let ja = lang == "ja"

@@ -18,6 +18,37 @@ public struct TranscriptionResult: Sendable, Equatable {
   public var cleaned: Bool
   /// Seconds of speech the VAD found.
   public var speechSeconds: Double
+  /// Routing details for experiments (`--compare --cfg=dump=1`): language probabilities, Whisper confidence, which step ran.
+  public var notes: String = ""
+}
+
+/// How one dictation is run. The defaults are what the app does; `--compare --cfg=` changes them to try an idea.
+public struct EngineOptions: Sendable, Equatable {
+  public enum ChineseASR: String, Sendable { case senseVoice, whisper }
+  /// Which recogniser writes Chinese and Cantonese (and Chinese mixed with English).
+  public var chineseASR: ChineseASR = .senseVoice
+  /// With Whisper for Chinese: the language it is forced to ("yue" or "zh"); nil = the language routing chose.
+  public var whisperChineseLanguage: String?
+  /// With Whisper: how many vocabulary words go into its initial prompt, and whether a short Cantonese hint comes first.
+  public var whisperVocabLimit = 40
+  public var whisperHint = false
+  /// If SenseVoice's text is mostly Latin letters, or Chinese is under 0.6 of Whisper's language probability and
+  /// English is one of the speaker's languages, also run Whisper in English and keep it when it is clearly better.
+  public var latinReroute = false
+  /// Chinese path: also run Whisper (beside SenseVoice, in parallel) and give the cleanup model both transcripts, so it
+  /// keeps SenseVoice's Cantonese and takes English names and terms from Whisper.
+  public var fusion = false
+  /// Cantonese orthography (系 → 係, 噶 → 㗎), spoken letters ("a d r" → "ADR"), numerals to digits.
+  public var orthography = false
+  public var itn = false
+  /// Written mode: reject a rewrite that dropped or added content, and fall back to the spoken cleanup.
+  public var writtenGuard = false
+  /// The words for this run instead of `vocab.txt` (experiments; also keeps `--compare` from reading the saved file).
+  public var vocabulary: [String]?
+  /// Adds routing details to `TranscriptionResult.notes`.
+  public var dump = false
+  public init() {}
+  public static let `default` = EngineOptions()
 }
 
 public enum EngineError: Error, LocalizedError, Sendable {
@@ -75,7 +106,14 @@ public actor SpeechEngine {
   private var loader: Task<Void, Never>?
   public private(set) var readiness = EngineReadiness()
 
-  public init(files: Files = Files()) { self.files = files }
+  /// Fixed vocabulary for every run (`--compare`); nil = read `vocab.txt` as the app does.
+  private let fixedVocabulary: [String]?
+
+  public init(files: Files = Files(), vocabulary: [String]? = nil) { self.files = files; self.fixedVocabulary = vocabulary }
+
+  private func vocabulary(_ o: EngineOptions = .default) -> [String] {
+    o.vocabulary ?? fixedVocabulary ?? ((try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText))
+  }
 
   // MARK: loading
 
@@ -85,6 +123,7 @@ public actor SpeechEngine {
     guard loader == nil else { return }
     let files = self.files
     let timing = self.timing
+    let fixedVocab = self.fixedVocabulary
     loader = Task.detached(priority: .userInitiated) { [weak self] in
       let tStart = DispatchTime.now()
       func stage(_ name: String) {
@@ -112,7 +151,7 @@ public actor SpeechEngine {
         do {
           let l = try LlamaBackend(modelPath: files.llm.path)
           // one tiny generation with the real spoken prompt: compiles the GPU kernels and fills the prompt cache
-          if let p = try? buildCleanupPrompt(mode: .spoken, lang: "yue", vocab: Self.currentVocabulary(), text: "你好，測試一下。") {
+          if let p = try? buildCleanupPrompt(mode: .spoken, lang: "yue", vocab: fixedVocab ?? Self.currentVocabulary(), text: "你好，測試一下。") {
             _ = l.chat(system: p.system, user: p.user, maxTokens: 16)
           }
           await self?.set(llm: l)
@@ -178,7 +217,7 @@ public actor SpeechEngine {
     guard mode != .raw, let llm else { return }
     let m: CleanupMode = mode == .written ? .written : .spoken
     for (lang, text) in [("yue", "你好，測試一下。"), ("en", "Hello, this is a test.")] {
-      if let p = try? buildCleanupPrompt(mode: m, lang: lang, vocab: Self.currentVocabulary(), text: text) {
+      if let p = try? buildCleanupPrompt(mode: m, lang: lang, vocab: vocabulary(), text: text) {
         _ = llm.chat(system: p.system, user: p.user, maxTokens: 1)
       }
     }
@@ -208,7 +247,7 @@ public actor SpeechEngine {
   /// `languages` replaces the saved "Languages you speak" for this one run (Run again, voice check, `--compare`):
   /// nil = use the saved choice, [] = Auto, one code = that language without detection, several = pick among them
   /// (the first is Primary).
-  public func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil) async throws -> TranscriptionResult {
+  public func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil, options: EngineOptions = .default) async throws -> TranscriptionResult {
     guard let vad, let senseVoice else {
       throw EngineError.notReady(readiness.errors.last ?? "Loading models")
     }
@@ -240,23 +279,64 @@ public actor SpeechEngine {
     // 2 + 3. language, then SenseVoice (Chinese / Cantonese) or Whisper (everything else)
     var lang: String
     var text: String
+    var alt: String?
     var tLang = 0
+    var notes: [String] = []
     // "Languages you speak" (Settings), read for every dictation like the vocabulary: empty = Auto.
     let preferred = languages.map { LanguagePreference.normalized($0) } ?? LanguagePreference.stored()
+    let vocab = vocabulary(options)
     if let whisper {
       // Language detection costs ~60 ms (short audio context, see WhisperBackend). Running SenseVoice beside it
       // "just in case" was tried: it saves ~70 ms for Chinese but slows Whisper's decode by 70-130 ms for the rest.
+      var probs: [String: Float] = [:]
       if preferred.count == 1 {
         lang = preferred[0]  // one language: nothing to detect, so the ~60 ms is saved
       } else {
-        lang = chooseLanguage(probs: whisper.detectLanguage(speech), preferred: preferred)
+        probs = whisper.detectLanguage(speech)
+        lang = chooseLanguage(probs: probs, preferred: preferred)
       }
       tLang = ms(since: t0)
+      let chineseProb = (probs["zh"] ?? 0) + (probs["yue"] ?? 0)
+      if options.dump {
+        notes.append(String(format: "p yue %.2f zh %.2f en %.2f", probs["yue"] ?? 0, probs["zh"] ?? 0, probs["en"] ?? 0))
+      }
       if usesSenseVoice(lang) {
-        text = senseVoice.run(speech).text
+        var altText: String?
+        if options.chineseASR == .senseVoice, options.fusion {
+          // Whisper on its own thread while SenseVoice runs here
+          let wl = options.whisperChineseLanguage ?? lang
+          let prompt = Self.whisperPrompt(vocab: vocab, limit: options.whisperVocabLimit, hint: false, chinese: true)
+          let box = WhisperBox(speech: speech, lang: wl, prompt: prompt, backend: whisper)
+          let t = Task.detached { box.run() }
+          text = senseVoice.run(speech).text
+          let r = await t.value
+          var a = Self.dropNonSpeechTags(r.text)
+          if isLikelyHallucination(text: a, speechSeconds: speechSeconds) { a = "" }
+          altText = a.isEmpty ? nil : toTraditional(a)
+          if options.dump { notes.append(String(format: "fuse wh-%@ lp %.2f", wl, r.avgLogProb)) }
+        } else if options.chineseASR == .whisper {
+          let wl = options.whisperChineseLanguage ?? lang
+          let r = whisper.transcribeScored(speech, lang: wl, prompt: Self.whisperPrompt(vocab: vocab, limit: options.whisperVocabLimit, hint: options.whisperHint, chinese: true))
+          text = Self.dropNonSpeechTags(r.text)
+          if isLikelyHallucination(text: text, speechSeconds: speechSeconds) { text = "" }
+          if options.dump { notes.append(String(format: "wh-%@ lp %.2f", wl, r.avgLogProb)) }
+        } else {
+          text = senseVoice.run(speech).text
+        }
+        alt = altText
+        // Clip said in English but sent to the Chinese path: let Whisper try English too, and keep the better text.
+        let englishAllowed = preferred.isEmpty || preferred.contains("en")
+        if options.latinReroute, shouldTryEnglish(chineseText: text, chineseProb: chineseProb, englishProb: probs["en"] ?? 0, englishAllowed: englishAllowed) {
+          let r = whisper.transcribeScored(speech, lang: "en", prompt: Self.whisperPrompt(vocab: vocab, limit: options.whisperVocabLimit, hint: false, chinese: false))
+          let en = Self.dropNonSpeechTags(r.text)
+          let win = preferEnglish(englishText: en, englishLogProb: r.avgLogProb, englishProb: probs["en"] ?? 0)
+          if options.dump { notes.append(String(format: "re-en lp %.2f latin %.2f %@", r.avgLogProb, latinShare(en), win ? "WIN" : "keep")) }
+          if win { text = en; lang = "en"; alt = nil }
+        } else if options.dump, options.latinReroute {
+          notes.append("re-en skipped")
+        }
       } else {
-        let vocab = (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
-        text = whisper.transcribe(speech, lang: lang, prompt: vocab.joined(separator: ", "))
+        text = whisper.transcribe(speech, lang: lang, prompt: Self.whisperPrompt(vocab: vocab, limit: 150, hint: false, chinese: false))
         text = Self.dropNonSpeechTags(text)
         if isLikelyHallucination(text: text, speechSeconds: speechSeconds) { text = "" }
       }
@@ -268,52 +348,81 @@ public actor SpeechEngine {
         ?? (["zh", "yue", "en", "ja", "ko"].contains(r.lang) ? r.lang : "zh")
     }
     if isChinese(lang) { text = toTraditional(text) }
+    if options.orthography { text = fixCantoneseOrthography(normalizeSpokenLetters(text)) }
+    if options.itn { text = inverseTextNormalize(text) }
     let raw = sanitize(text)
     let asrMs = ms(since: t0)
     if timing { log("timing: vad \(tVad) ms, +lang \(tLang - tVad) ms, +asr \(asrMs - max(tLang, tVad)) ms") }
     if raw.isEmpty {
-      return TranscriptionResult(raw: "", text: "", lang: lang, asrMs: asrMs, llmMs: 0, cleaned: false, speechSeconds: speechSeconds)
+      return TranscriptionResult(raw: "", text: "", lang: lang, asrMs: asrMs, llmMs: 0, cleaned: false, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "))
     }
 
     // 4. cleanup
     var out = raw, cleaned = false, llmMs = 0
     if mode != .raw, raw.unicodeScalars.count >= 6, llm != nil {
       let t1 = DispatchTime.now()
-      if let c = cleanup(raw, lang: lang, mode: mode) { out = c; cleaned = true }
+      if let c = cleanup(raw, lang: lang, mode: mode, options: options, alt: alt) { out = c; cleaned = true }
       llmMs = ms(since: t1)
     }
+    if options.itn { out = inverseTextNormalize(out) }
     log("[\(lang)] asr \(asrMs)ms llm \(llmMs)ms | \(raw.unicodeScalars.count) -> \(out.unicodeScalars.count) chars\(cleaned ? " cleaned" : "")")
     #if DEBUG
     if debug { log("  raw=\(raw) text=\(out)") }
     #endif
-    return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds)
+    return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "))
+  }
+
+  /// The words that go into Whisper's initial prompt: the first `limit` vocabulary words, and for Chinese an optional
+  /// Cantonese hint sentence in front (it nudges Whisper to Traditional characters and spoken Cantonese wording).
+  nonisolated static func whisperPrompt(vocab: [String], limit: Int, hint: Bool, chinese: Bool) -> String {
+    var words: [String] = []
+    var chars = 0
+    for w in vocab.prefix(limit) {
+      chars += w.count + 2
+      if chars > 700 { break }   // Whisper keeps only the last ~220 prompt tokens
+      words.append(w)
+    }
+    let list = words.joined(separator: ", ")
+    if chinese && hint { return "以下係廣東話同英文夾雜嘅對話，用繁體中文。" + list }
+    return list
   }
 
   /// Runs only the cleanup model on text that is already transcribed (the same prompt, model and guard as `transcribe`).
   /// Returns nil when the model is not loaded, the mode is raw, or the guard rejected the result.
-  public func cleanup(_ raw: String, lang: String, mode: Mode) -> String? {
+  public func cleanup(_ raw: String, lang: String, mode: Mode, options: EngineOptions = .default, alt: String? = nil) -> String? {
     guard mode != .raw, let llm else { return nil }
-    do {
-      let vocab = (try? Vocabulary.load()) ?? Vocabulary.parse(Vocabulary.defaultText)
-      let p = try buildCleanupPrompt(mode: mode == .written ? .written : .spoken, lang: lang, vocab: vocab, text: raw)
-      guard let gen = llm.chat(system: p.system, user: p.user, maxTokens: max(64, raw.unicodeScalars.count * 3)) else { return nil }
-      let candidate = sanitize(stripModelOutput(gen))
-      if looksSafe(raw: raw, cleaned: candidate, lang: lang) {
+    let vocab = vocabulary(options)
+    func run(_ m: CleanupMode) -> String? {
+      do {
+        let p = try buildCleanupPrompt(mode: m, lang: lang, vocab: vocab, text: raw, alt: alt)
+        guard let gen = llm.chat(system: p.system, user: p.user, maxTokens: max(64, raw.unicodeScalars.count * 3)) else { return nil }
+        let candidate = sanitize(stripModelOutput(gen))
+        guard looksSafe(raw: raw, cleaned: candidate, lang: lang) else {
+          #if DEBUG
+          log("cleanup rejected, using raw" + (debug ? ": \(candidate)" : ""))
+          #else
+          log("cleanup rejected, using raw")
+          #endif
+          return nil
+        }
         return sanitize(isChinese(lang) ? fixQuestionMark(toTraditional(candidate)) : candidate)
+      } catch {
+        #if DEBUG
+        log("cleanup error: \(debug ? "\(error)" : "prompt")")
+        #else
+        log("cleanup error: prompt")
+        #endif
+        return nil
       }
-      #if DEBUG
-      log("cleanup rejected, using raw" + (debug ? ": \(candidate)" : ""))
-      #else
-      log("cleanup rejected, using raw")
-      #endif
-    } catch {
-      #if DEBUG
-      log("cleanup error: \(debug ? "\(error)" : "prompt")")
-      #else
-      log("cleanup error: prompt")
-      #endif
     }
-    return nil
+    if mode == .written {
+      if let w = run(.written) {
+        if !options.writtenGuard || writtenKeepsContent(source: raw, written: w, vocab: vocab) { return w }
+        log("written rewrite changed the content, using the spoken cleanup")
+      }
+      return options.writtenGuard ? run(.spoken) : nil
+    }
+    return run(.spoken)
   }
 
   /// Whisper writes "[BLANK_AUDIO]", "(music)" and similar for non-speech; a transcript that is only that is empty.
@@ -338,6 +447,15 @@ public actor SpeechEngine {
   private nonisolated func log(_ s: String) {
     FileHandle.standardError.write(Data((s + "\n").utf8))
   }
+}
+
+/// Carries the Whisper call to another thread (the backend serialises its own use; only one run at a time per engine).
+private final class WhisperBox: @unchecked Sendable {
+  let speech: [Float], lang: String, prompt: String, backend: WhisperBackend
+  init(speech: [Float], lang: String, prompt: String, backend: WhisperBackend) {
+    self.speech = speech; self.lang = lang; self.prompt = prompt; self.backend = backend
+  }
+  func run() -> WhisperBackend.Scored { backend.transcribeScored(speech, lang: lang, prompt: prompt) }
 }
 
 // MARK: - WAV

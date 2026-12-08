@@ -60,7 +60,14 @@ final class WhisperBackend: @unchecked Sendable {
     return out
   }
 
+  /// What Whisper wrote, with how sure it was: the mean log-probability of the text tokens (0 = certain, below -1 = shaky).
+  struct Scored { var text: String; var avgLogProb: Double }
+
   func transcribe(_ samples: [Float], lang: String, prompt: String) -> String {
+    transcribeScored(samples, lang: lang, prompt: prompt).text
+  }
+
+  func transcribeScored(_ samples: [Float], lang: String, prompt: String) -> Scored {
     var p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
     p.n_threads = threads
     p.translate = false
@@ -81,12 +88,17 @@ final class WhisperBackend: @unchecked Sendable {
         p.language = l
         p.initial_prompt = prompt.isEmpty ? nil : pr
         let rc = samples.withUnsafeBufferPointer { whisper_full(ctx, p, $0.baseAddress, Int32($0.count)) }
-        guard rc == 0 else { return "" }
+        guard rc == 0 else { return Scored(text: "", avgLogProb: -10) }
         var text = ""
+        var sum = 0.0, n = 0
+        let eot = whisper_token_eot(ctx)
         for i in 0..<whisper_full_n_segments(ctx) {
           if let s = whisper_full_get_segment_text(ctx, i) { text += String(cString: s) }
+          for t in 0..<whisper_full_n_tokens(ctx, i) where whisper_full_get_token_id(ctx, i, t) < eot {
+            sum += log(Double(max(1e-6, whisper_full_get_token_p(ctx, i, t)))); n += 1
+          }
         }
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Scored(text: text.trimmingCharacters(in: .whitespacesAndNewlines), avgLogProb: n > 0 ? sum / Double(n) : -10)
       }
     }
   }
