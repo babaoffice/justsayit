@@ -10,3 +10,4 @@ app/Vendor/
 
 # Rust build output (Windows/Linux port)
 pc/target/
+.claude/
