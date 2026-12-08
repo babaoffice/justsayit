@@ -47,6 +47,8 @@ struct SettingsView: View {
 
         SettingsCard { HotkeySettingsView(settings: keys) }
 
+        LanguageSettingsView()
+
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {

@@ -238,10 +238,16 @@ public actor SpeechEngine {
     var lang: String
     var text: String
     var tLang = 0
+    // "Languages you speak" (Settings), read for every dictation like the vocabulary: empty = Auto.
+    let preferred = LanguagePreference.stored()
     if let whisper {
       // Language detection costs ~60 ms (short audio context, see WhisperBackend). Running SenseVoice beside it
       // "just in case" was tried: it saves ~70 ms for Chinese but slows Whisper's decode by 70-130 ms for the rest.
-      lang = chooseLanguage(probs: whisper.detectLanguage(speech))
+      if preferred.count == 1 {
+        lang = preferred[0]  // one language: nothing to detect, so the ~60 ms is saved
+      } else {
+        lang = chooseLanguage(probs: whisper.detectLanguage(speech), preferred: preferred)
+      }
       tLang = ms(since: t0)
       if usesSenseVoice(lang) {
         text = senseVoice.run(speech).text
@@ -254,7 +260,9 @@ public actor SpeechEngine {
     } else {  // Whisper not loaded yet: SenseVoice alone, with the language it reports
       let r = senseVoice.run(speech)
       text = r.text
-      lang = ["zh", "yue", "en", "ja", "ko"].contains(r.lang) ? r.lang : "zh"
+      // With "Languages you speak" set, the reported language is kept inside that set when SenseVoice can do any of it.
+      lang = LanguagePreference.restrictSenseVoice(reported: r.lang, preferred: preferred)
+        ?? (["zh", "yue", "en", "ja", "ko"].contains(r.lang) ? r.lang : "zh")
     }
     if isChinese(lang) { text = toTraditional(text) }
     let raw = sanitize(text)

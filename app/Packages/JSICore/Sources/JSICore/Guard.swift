@@ -20,6 +20,39 @@ public func chooseLanguage(probs: [String: Float]) -> String {
   return probs.max { a, b in a.value < b.value || (a.value == b.value && a.key > b.key) }?.key ?? "en"
 }
 
+/// Like `chooseLanguage(probs:)`, but only picks from the languages the user speaks.
+///
+/// - An empty `preferred` means Auto: exactly today's behaviour.
+/// - Otherwise only codes in `preferred` can win. "zh" and "yue" are compared as one Chinese group (their
+///   probabilities are added), because Whisper splits Chinese speech between the two. The group wins when it has at
+///   least as much probability as the best other preferred language, or when it reaches 0.25 (as in Auto, so
+///   Cantonese mixed with English still goes to SenseVoice). Inside the group: only "yue" preferred gives "yue",
+///   only "zh" gives "zh", both give "yue" when yue > zh and "zh" otherwise.
+/// - Ties between other languages go to the alphabetically first code. If no preferred language has any
+///   probability (or `probs` is empty), the first preferred language is returned.
+public func chooseLanguage(probs: [String: Float], preferred: [String]) -> String {
+  let prefs = LanguagePreference.normalized(preferred)
+  if prefs.isEmpty { return chooseLanguage(probs: probs) }
+  let hasYue = prefs.contains("yue"), hasZh = prefs.contains("zh")
+  func chinese() -> String {
+    if hasYue && hasZh { return (probs["yue"] ?? 0) > (probs["zh"] ?? 0) ? "yue" : "zh" }
+    return hasYue ? "yue" : "zh"
+  }
+  func resolved(_ code: String) -> String { chineseLanguages.contains(code) ? chinese() : code }
+
+  var best: (code: String, mass: Float)?
+  for code in prefs where !chineseLanguages.contains(code) {
+    let m = probs[code] ?? 0
+    if let b = best, !(m > b.mass || (m == b.mass && code < b.code)) { continue }
+    best = (code, m)
+  }
+  guard hasYue || hasZh else { return best.map { $0.mass > 0 ? $0.code : resolved(prefs[0]) } ?? "en" }
+  let chineseMass = (probs["zh"] ?? 0) + (probs["yue"] ?? 0)
+  guard let b = best else { return chinese() }
+  if chineseMass == 0 && b.mass == 0 { return resolved(prefs[0]) }
+  return chineseMass >= 0.25 || chineseMass >= b.mass ? chinese() : b.code
+}
+
 /// True only for Chinese ("zh") and Cantonese ("yue"): the languages SenseVoice transcribes.
 /// Everything else goes to Whisper.
 public func usesSenseVoice(_ lang: String) -> Bool { chineseLanguages.contains(lang) }
