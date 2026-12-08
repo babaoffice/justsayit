@@ -34,6 +34,9 @@ env:
   LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
   # CMake 4 refuses the old cmake_minimum_required of some vendored projects.
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+  # Short build folder: the Vulkan shader generator of whisper.cpp nests ~270-character paths under
+  # pc\target\..., past Windows' 260-character limit for MSBuild's FileTracker (run 48024883395, FTK1011).
+  CARGO_TARGET_DIR: 'C:/t'
 
 jobs:
   windows:
@@ -69,13 +72,18 @@ jobs:
           done
           true
 
+      - name: Static C runtime for CMake builds
+        # The cmake crate reads CMAKE_TOOLCHAIN_FILE_<target>; see pc/cmake/static-crt.cmake.
+        run: echo "CMAKE_TOOLCHAIN_FILE_x86_64_pc_windows_msvc=$(cygpath -m "$GITHUB_WORKSPACE/pc/cmake/static-crt.cmake")" >> "$GITHUB_ENV"
+
       - name: Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cargo cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: "pc -> target"
+          workspaces: "pc"
+          cache-targets: "false"
           key: ${{ matrix.name }}
 
       - name: Vulkan SDK
@@ -112,7 +120,7 @@ jobs:
         run: |
           cargo build --release -p jsi-whisper-host ${{ matrix.host_features }}
           mkdir -p app/binaries
-          cp target/release/jsi-whisper-host.exe app/binaries/jsi-whisper-host-x86_64-pc-windows-msvc.exe
+          cp "$CARGO_TARGET_DIR/release/jsi-whisper-host.exe" app/binaries/jsi-whisper-host-x86_64-pc-windows-msvc.exe
 
       - name: Installer (NSIS, per user, unsigned)
         working-directory: pc/app
@@ -124,13 +132,13 @@ jobs:
 
       - name: Installer found
         run: |
-          ls -la pc/target/release/bundle/nsis/
-          test -n "$(ls pc/target/release/bundle/nsis/*.exe)"
+          ls -la "$CARGO_TARGET_DIR/release/bundle/nsis/"
+          test -n "$(ls "$CARGO_TARGET_DIR"/release/bundle/nsis/*.exe)"
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
           name: JustSayIt-windows-${{ matrix.name }}-${{ github.sha }}
-          path: pc/target/release/bundle/nsis/*.exe
+          path: C:/t/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 14
