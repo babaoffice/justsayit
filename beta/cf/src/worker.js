@@ -1,5 +1,5 @@
 // JustSayIt private beta on Cloudflare Workers: the site and the Mac DMG behind an invite code.
-// Secrets: INVITE_CODES (comma separated), COOKIE_SECRET. Var: DMG_NAME.
+// Secrets: INVITE_CODES (comma separated), COOKIE_SECRET, UPDATE_KEY (the key in the app's feed URL). Var: DMG_NAME.
 import { gatePage, BETA_SNIPPET } from "./page.js";
 
 const COOKIE = "jsi_invite";
@@ -28,6 +28,44 @@ async function authed(req, env) {
 }
 const html = (body, status = 200, extra = {}) =>
   new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", ...extra } });
+
+// ---- in-app updates (Sparkle). The app cannot show an invite page, so its feed URL carries ?k=<UPDATE_KEY>
+// (a valid invite cookie also works, for checking by hand in a browser). A wrong or missing key gets a plain 404.
+// build.sh copies beta/updates/* to public/_updates/. The key is never logged.
+const sha256 = async (s) => new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+async function updateKeyOk(env, k) {
+  if (!env.UPDATE_KEY || !k) return false;
+  const [a, b] = await Promise.all([sha256(k), sha256(env.UPDATE_KEY)]);   // equal length, compared in constant time
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+const notFound = () => new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+const UPDATE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/;
+async function handleUpdates(req, env, url, ip) {
+  if (req.method !== "GET" && req.method !== "HEAD") return notFound();
+  const file = url.pathname.slice("/updates/".length);
+  if (!UPDATE_FILE.test(file)) return notFound();
+  const k = url.searchParams.get("k") || "";
+  const viaKey = await updateKeyOk(env, k);
+  const viaCookie = !viaKey && (await authed(req, env)) !== null;
+  if (!viaKey && !viaCookie) return notFound();
+  const via = viaKey ? "key" : "cookie";
+  const ua = (req.headers.get("User-Agent") || "").slice(0, 120);
+  const asset = await env.ASSETS.fetch(new Request(new URL(`/_updates/${file}`, url), { method: "GET" }));
+  if (!asset.ok) return notFound();
+  const headers = { "X-Robots-Tag": "noindex, nofollow" };
+  if (file === "appcast.xml") {
+    console.log(JSON.stringify({ event: "update_check", via, ip, ua }));
+    // every enclosure URL carries the same ?k= so the download passes the same gate
+    const kq = viaKey ? `${encodeURIComponent(k)}` : "";
+    const xml = (await asset.text()).replace(/(<enclosure\b[^>]*?\burl=")([^"]*)(")/g, (m, a, u, c) =>
+      kq ? `${a}${u}${u.includes("?") ? "&amp;" : "?"}k=${kq}${c}` : m);
+    return new Response(req.method === "HEAD" ? null : xml, { headers: { ...headers, "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  console.log(JSON.stringify({ event: "update_download", via, file, ip, ua }));
+  const type = file.endsWith(".zip") ? "application/zip" : file.endsWith(".xml") ? "application/xml" : file.endsWith(".html") ? "text/html; charset=utf-8" : "application/octet-stream";
+  return new Response(req.method === "HEAD" ? null : asset.body, { headers: { ...headers, "Content-Type": type, "Cache-Control": "no-store", ...(asset.headers.get("Content-Length") ? { "Content-Length": asset.headers.get("Content-Length") } : {}) } });
+}
+
 const gate = (err = "") => html(gatePage(err ? `<p class="err">${esc(err)}</p>` : ""));
 
 export default {
@@ -37,6 +75,9 @@ export default {
     const path = url.pathname;
     if (path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (path === "/favicon.svg" || path === "/apple-touch-icon.png") return env.ASSETS.fetch(req);
+
+    if (path.startsWith("/updates/")) return handleUpdates(req, env, url, ip);
+    if (path.startsWith("/_updates/")) return notFound();   // only reachable through /updates/ (key check)
 
     if (path === "/invite" && req.method === "POST") {
       const form = await req.formData().catch(() => null);
