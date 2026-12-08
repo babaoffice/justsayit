@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JustSayIt: offline voice typing for Mac</title>
-<meta name="description" content="Hold Right Option and speak in any of 99 languages, with Cantonese and English mixed in one sentence. Clean text appears wherever your cursor is. Free Local version runs 100% on your Mac, even in airplane mode.">
+<title>JustSayIt: say it, skip the typing. Voice typing for Mac</title>
+<meta name="description" content="Hold Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. Free on your Mac.">
 <meta name="theme-color" content="#E7EAEE">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='1' width='22' height='30' rx='11' fill='%23101C36'/%3E%3Crect x='10.2' y='12' width='2.8' height='8' rx='1.4' fill='%23fff'/%3E%3Crect x='14.6' y='8.5' width='2.8' height='15' rx='1.4' fill='%23FFB347'/%3E%3Crect x='19' y='11' width='2.8' height='10' rx='1.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -78,13 +78,10 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .plan.local .dl-note{color:#aab6d3}
 
 /* hero */
-.hero{position:relative;padding:132px 0 96px}
-.hero .wrap{display:grid;grid-template-columns:1.12fr .88fr;gap:56px;align-items:center}
+.hero{position:relative;padding:132px 0 88px}
+.hero .wrap{display:grid;grid-template-columns:.98fr 1.02fr;gap:48px;align-items:center}
 h1{font-size:clamp(3rem,7.6vw,6.2rem);font-weight:800;font-stretch:88%;line-height:.94;letter-spacing:-.02em}
 h1 .line{display:block}
-.tog{display:inline-block;vertical-align:.06em;width:1.18em;height:.66em;border-radius:99px;background:var(--amber);position:relative;margin-left:.12em;box-shadow:inset 0 0 0 .04em rgba(16,28,54,.25)}
-.tog i{position:absolute;right:.06em;top:.06em;width:.54em;height:.54em;border-radius:50%;background:var(--ink);display:grid;place-items:center}
-.tog svg{width:.36em;height:.36em;fill:#fff}
 .hero .lead{margin:28px 0 22px}
 .pills{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px}
 .pills li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:99px;background:var(--paper);font-size:.92rem;font-weight:600;box-shadow:0 8px 18px -12px rgba(16,28,54,.5);transition:transform .25s var(--pop)}
@@ -98,34 +95,7 @@ h1 .line{display:block}
 .micring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--amber-d);opacity:0;animation:ring 2.4s var(--ease) infinite}
 @keyframes ring{0%{transform:scale(.7);opacity:.7}100%{transform:scale(1.6);opacity:0}}
 
-/* window */
-.win-col{display:flex;justify-content:center}
-.window{position:relative;width:min(100%,400px);aspect-ratio:3/4.15;border-radius:42% / 30%;padding:15px;background:linear-gradient(160deg,#fbfbfc,#cfd4db);box-shadow:0 2px 0 #fff inset,0 -6px 14px rgba(16,28,54,.12) inset,0 30px 60px -20px rgba(16,28,54,.35)}
-.pane{position:absolute;inset:15px;border-radius:inherit;overflow:hidden;background:linear-gradient(180deg,#0b1736 0%,#1f3d7c 36%,#7b6aa0 58%,#e98f6c 78%,#ffd49a 100%);box-shadow:0 0 0 3px rgba(16,28,54,.55),inset 0 0 26px rgba(0,0,0,.45)}
-.stars{position:absolute;inset:0 0 50% 0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 70% 18%,#fff 50%,transparent 52%),radial-gradient(1.3px 1.3px at 45% 12%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 85% 40%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 10% 55%,#fff 50%,transparent 52%);opacity:.8;animation:twinkle 4s ease-in-out infinite alternate}
-@keyframes twinkle{from{opacity:.45}to{opacity:.9}}
-.sun{position:absolute;left:50%;bottom:-8%;width:130%;aspect-ratio:1;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,226,170,.95) 0,rgba(255,180,100,.45) 28%,transparent 58%)}
-.cloud{position:absolute;left:-30%;width:90%;height:14%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.62),rgba(255,255,255,0) 68%);filter:blur(4px);animation:drift 70s linear infinite}
-.c1{bottom:30%;animation-duration:80s}.c2{bottom:22%;animation-duration:55s;animation-delay:-20s;opacity:.8}.c3{bottom:40%;width:70%;animation-duration:100s;animation-delay:-50s;opacity:.55}
-@keyframes drift{from{transform:translateX(0)}to{transform:translateX(160%)}}
-.wing{position:absolute;right:-6%;bottom:30%;width:70%;opacity:.95}
-.navlight{position:absolute;right:7%;bottom:33.4%;width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 12px 4px rgba(255,77,77,.7);animation:blink 2.2s infinite}
-@keyframes blink{0%,60%,100%{opacity:.15}10%,30%{opacity:1}}
-.chip{position:absolute;top:15%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;white-space:nowrap;padding:7px 14px;border-radius:99px;background:rgba(255,255,255,.16);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#fff;font-size:.85rem;font-weight:500;border:1px solid rgba(255,255,255,.25)}
-.chip svg{width:15px;height:15px;fill:var(--amber)}
-.shade{position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(180deg,#e6e9ed 0 9px,#d3d8df 9px 10px);transform:translateY(-87%);z-index:3;box-shadow:0 8px 16px rgba(0,0,0,.3);animation:shade 1.5s .5s cubic-bezier(.6,0,.2,1) backwards}
-.shade::after{content:"";position:absolute;left:50%;bottom:0;width:34%;height:12px;transform:translateX(-50%);background:#c3c9d1;border-radius:6px 6px 0 0}
-@keyframes shade{from{transform:translateY(0)}}
-
-.glass{position:absolute;left:8%;right:8%;bottom:10%;z-index:2;background:rgba(247,248,250,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px;padding:16px 16px 12px;box-shadow:0 14px 30px -10px rgba(0,0,0,.45)}
-.field{min-height:5.6em;font-size:1.12rem;line-height:1.5;color:var(--ink);font-family:"Noto Sans TC",var(--body)}
-.field .tk.bad{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:4px;color:var(--ink-2)}
-.field .raw{color:var(--ink-3)}
-.field .caret{display:inline-block;width:2px;height:1.1em;background:var(--dusk);vertical-align:-.18em;margin-left:1px;animation:caret 1s steps(1) infinite}
 @keyframes caret{50%{opacity:0}}
-.field .tk{animation:tk .25s}
-@keyframes tk{from{opacity:0;transform:translateY(4px)}}
-.rec{display:flex;align-items:center;gap:12px;border-top:1px solid rgba(16,28,54,.12);padding-top:10px;margin-top:6px;font-size:.82rem;color:var(--ink-2)}
 .key{display:inline-grid;place-items:center;min-width:42px;height:34px;padding:0 9px;border-radius:8px;background:linear-gradient(#fff,#e3e6eb);box-shadow:0 3px 0 #aeb5c1,0 4px 6px rgba(0,0,0,.18);font-weight:600;font-size:1.05rem;line-height:1;gap:1px;transition:transform .08s,box-shadow .08s,background .15s;position:relative;color:var(--ink)}
 .key small{display:block;font-size:.55rem;font-weight:500;letter-spacing:.02em;color:var(--ink-3);margin-top:-1px}
 .key.down{transform:translateY(3px);box-shadow:0 0 0 #aeb5c1,0 1px 2px rgba(0,0,0,.2);background:linear-gradient(#ffd691,var(--amber))}
@@ -134,7 +104,64 @@ h1 .line{display:block}
 .wave.on i{background:var(--amber-d);opacity:1;animation:bar .7s ease-in-out infinite}
 .wave i:nth-child(2n){animation-duration:.55s}.wave i:nth-child(3n){animation-duration:.85s}.wave i:nth-child(1){animation-delay:-.1s}.wave i:nth-child(2){animation-delay:-.4s}.wave i:nth-child(3){animation-delay:-.2s}.wave i:nth-child(4){animation-delay:-.5s}.wave i:nth-child(5){animation-delay:-.3s}.wave i:nth-child(6){animation-delay:-.6s}.wave i:nth-child(7){animation-delay:-.15s}
 @keyframes bar{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}
-.status{margin-left:auto;font-weight:500}
+
+
+/* race: typing vs JustSayIt */
+.race-col{display:flex;flex-direction:column;align-items:center;gap:14px}
+.race{width:100%;max-width:560px;background:var(--paper);border-radius:28px;padding:20px;box-shadow:0 30px 60px -34px rgba(16,28,54,.45);display:flex;flex-direction:column;gap:12px}
+.race-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;font-size:.88rem;font-weight:600;color:var(--ink-2)}
+.race-head .ex{background:var(--cabin);padding:3px 11px;border-radius:99px;color:var(--ink-3);font-weight:500;font-size:.8rem}
+.lane{border-radius:18px;padding:13px 16px 16px;background:var(--cabin)}
+.lane.say{background:var(--ink);color:#fff}
+.lane-top{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+.lane-n{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-family:var(--display);font-stretch:85%;font-weight:760;font-size:1.25rem;letter-spacing:-.01em}
+.lane-n .ic{color:var(--ink-3)}
+.say .lane-n .ic{color:var(--amber)}
+.m{display:inline-flex;align-items:baseline;gap:5px;font-size:.8rem;font-weight:500;color:var(--ink-3)}
+.say .m{color:#aab6d3}
+.m b{font-family:var(--display);font-stretch:80%;font-weight:800;font-size:1.6rem;line-height:1;letter-spacing:-.01em;color:var(--ink);font-variant-numeric:tabular-nums}
+.say .m b{color:#fff}
+.m .u{font-size:.8rem}
+.lane .bar{height:6px;border-radius:9px;background:rgba(16,28,54,.12);margin:11px 0 12px;overflow:hidden}
+.lane.say .bar{background:rgba(255,255,255,.16)}
+.lane .bar i{display:block;height:100%;border-radius:inherit;background:var(--ink-3);transform-origin:left;transform:scaleX(var(--p,1))}
+.lane.say .bar i{background:var(--amber)}
+.lbox{min-height:4.65em;font-family:"Noto Sans TC",var(--body);font-size:1rem;line-height:1.55}
+.lbox .caret{display:inline-block;width:2px;height:1.1em;background:var(--ink-3);vertical-align:-.18em;margin-left:1px;animation:caret 1s steps(1) infinite}
+.say .lbox{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
+.say .key{margin-top:2px}
+.sbody{position:relative;min-height:4.65em}
+.sbody .stat-l{position:absolute;inset:0;display:flex;align-items:center;gap:12px;color:#c3cde4;font-weight:500;font-size:.95rem;opacity:0;transition:opacity .2s;pointer-events:none}
+.sbody.busy .stat-l{opacity:1}
+.sbody.busy .stxt{opacity:0}
+.stxt{transition:opacity .25s}
+.say .wave i{background:var(--amber)}
+.say .wave.on i{background:var(--amber)}
+.done{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--amber)}
+.done .ic{width:16px;height:16px}
+.saved{display:grid;grid-template-columns:1.15fr 1fr 1fr;background:var(--amber);color:var(--ink);border-radius:18px;padding:12px 6px 12px 0;box-shadow:0 14px 28px -16px rgba(178,106,0,.8)}
+.saved>div{padding:0 14px;border-left:1px solid rgba(16,28,54,.22)}
+.saved>div:first-child{border-left:0}
+.saved b{display:block;font-family:var(--display);font-stretch:80%;font-weight:800;font-size:2.1rem;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.saved .u{font-size:1rem;font-weight:700;margin-left:3px}
+.saved span.l{display:block;font-size:.8rem;font-weight:600;margin-top:4px;line-height:1.25}
+.saved.idle b{opacity:.4}
+.shrink{border-top:1px dashed rgba(16,28,54,.25);padding:12px 4px 2px}
+.shrink-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:.85rem;font-weight:600;color:var(--ink-3)}
+.shrink-top .cnt{display:inline-flex;align-items:baseline;gap:6px;color:var(--ink-2)}
+.shrink-top .cnt b{font-family:var(--display);font-stretch:80%;font-weight:800;font-size:1.25rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.shrink-top .arr{color:var(--ink-3)}
+.shrink-top .out{display:inline-flex;align-items:baseline;gap:6px;transition:opacity .3s}
+.shrink-top .out.off{opacity:0}
+.rawt{font-family:"Noto Sans TC",var(--body);font-size:.92rem;line-height:1.75;color:var(--ink-2)}
+.rawt .w{transition:opacity .15s}
+.rawt .w.hide{opacity:0}
+.rawt .w.x{background:linear-gradient(var(--err),var(--err)) no-repeat 0 58%/100% 2px;color:var(--ink-3);transition:background-size .3s var(--ease),color .3s,opacity .15s}
+.rawt .w.x.fresh{background-size:0 2px;color:var(--ink-2)}
+.race-fine{display:flex;gap:9px;align-items:flex-start;max-width:560px;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
+.race-fine .ic{width:16px;height:16px;margin-top:1px;color:var(--amber-d)}
+.race-fine a{color:var(--ink-2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* scroll reveal: opacity + transform only. Hidden state only exists when JS runs and motion is allowed. */
 .js .rv:not(.in){opacity:0}
@@ -177,13 +204,15 @@ section{position:relative}
 
 /* offline band */
 .dark{background:linear-gradient(180deg,#0b1736 0%,#13285a 55%,#25468a 100%);color:#fff;overflow:hidden}
-.dark .stars{inset:0;opacity:.55}
-.dark h2{max-width:11ch}
+.sec.dark{padding:76px 0 70px}
+.stars{position:absolute;inset:0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 70% 18%,#fff 50%,transparent 52%),radial-gradient(1.3px 1.3px at 45% 12%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 85% 40%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 10% 55%,#fff 50%,transparent 52%);opacity:.5;animation:twinkle 4s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.3}to{opacity:.6}}
+.dark h2{max-width:none;font-size:clamp(1.9rem,4vw,2.8rem)}
 .dark .lead{color:#c3cde4}
-.off-top{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-bottom:64px;position:relative}
-.paths{display:flex;flex-direction:column;gap:30px;position:relative}
+.off-top{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-bottom:40px;position:relative}
+.paths{display:flex;flex-direction:column;gap:20px;position:relative}
 .path{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0}
-.path .node{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-weight:600;font-size:.95rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap;position:relative;z-index:1}
+.path .node{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;font-weight:600;font-size:.9rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap;position:relative;z-index:1}
 .path .node .ic{width:18px;height:18px;color:var(--amber)}
 .path .mid{position:relative;display:flex;align-items:center;justify-content:center;padding:0 6px}
 .path .mid::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(255,255,255,.3)}
@@ -196,13 +225,13 @@ section{position:relative}
 .path:not(.local) .mid .dot{background:#9fb0d6;box-shadow:none;animation-duration:4.2s}
 .path:not(.local) .mid .dot.b{animation-delay:-2.1s}
 @keyframes run{0%{transform:translateX(0);opacity:0}10%,90%{opacity:1}100%{transform:translateX(var(--run,240px));opacity:0}}
-.path-cap{font-size:.9rem;color:#aab6d3;margin-top:8px}
+.path-cap{font-size:.85rem;color:#aab6d3;margin-top:6px}
 .path.local+.path-cap{color:var(--amber)}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;position:relative}
-.fact{border-top:1px solid rgba(255,255,255,.3);padding-top:18px}
-.fact .ico{margin-bottom:16px}
-.fact h3{font-size:1.6rem;font-weight:700;margin-bottom:8px;letter-spacing:-.015em}
-.fact p{color:#c3cde4;max-width:30ch}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;position:relative}
+.fact{border-top:1px solid rgba(255,255,255,.3);padding-top:16px}
+.fact .ico{margin-bottom:12px}
+.fact h3{font-size:1.3rem;font-weight:700;margin-bottom:6px;letter-spacing:-.015em}
+.fact p{color:#c3cde4;max-width:30ch;font-size:.97rem}
 
 /* steps */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:56px;border-top:2px solid var(--ink)}
@@ -388,7 +417,8 @@ footer .brand svg{width:22px;height:22px}
   .hero .wrap,.modes,.off-top,.vocab .wrap,.rf .wrap,.plans,.lang-head{grid-template-columns:1fr;gap:40px}
   .plans{gap:22px}
   .sec{padding:80px 0}
-  .win-col{order:2}
+  .sec.dark{padding:60px 0}
+  .race-col{order:2}
   .facts,.steps{grid-template-columns:1fr}
   .steps{border-top:0}
   .step,.step+.step{padding:26px 0 26px;border-left:0;border-top:2px solid var(--ink)}
@@ -417,8 +447,12 @@ footer .brand svg{width:22px;height:22px}
   .path .node .ic{display:none}
   .path .mid span{padding:6px 9px;font-size:.8rem}
   .path .mid span .ic{display:none}
-  .glass{left:7%;right:7%;bottom:10%;padding:13px 13px 10px}
-  .field{font-size:1.02rem}
+  .race{padding:14px;border-radius:24px}
+  .lane{padding:12px 13px 14px}
+  .lbox{font-size:.95rem}
+  .saved b{font-size:1.7rem}
+  .saved>div{padding:0 9px}
+  .m b{font-size:1.4rem}
   .tab .t-name{font-size:1.6rem}
   .tab{gap:12px}
   .faq summary{font-size:1.2rem;gap:12px}
@@ -429,8 +463,6 @@ footer .brand svg{width:22px;height:22px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .shade{display:none}
-  .navlight{opacity:1}
   .rv:not(.in){opacity:1!important}
   .mrow{width:auto;flex-wrap:wrap;transform:none}
   .mrow .mset{flex-wrap:wrap;padding-right:0}
@@ -444,7 +476,6 @@ footer .brand svg{width:22px;height:22px}
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="plane" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></symbol>
   <symbol id="mark" viewBox="0 0 32 32"><rect x="5" y="1" width="22" height="30" rx="11" fill="#101C36"/><rect x="10.2" y="12" width="2.8" height="8" rx="1.4" fill="#fff"/><rect x="14.6" y="8.5" width="2.8" height="15" rx="1.4" fill="#FFB347"/><rect x="19" y="11" width="2.8" height="10" rx="1.4" fill="#fff"/></symbol>
 
   <!-- icon set: 24px grid, stroke only, round caps -->
@@ -477,6 +508,8 @@ footer .brand svg{width:22px;height:22px}
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.6 1.6M9.5 2.8h5"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
   <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
   <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="4" rx="1.2"/><path d="M5 13v7h14v-7M12 9v11M12 9c-1-4-5.5-4-4.5-1 .5 1.2 2.5 1 4.5 1zM12 9c1-4 5.5-4 4.5-1-.5 1.2-2.5 1-4.5 1z"/></symbol>
@@ -501,10 +534,11 @@ footer .brand svg{width:22px;height:22px}
 <section class="hero">
   <div class="wrap">
     <div>
-      <h1><span class="line">Talk the way</span><span class="line">you talk.</span><span class="line">Even offline.<span class="tog" aria-hidden="true"><i><svg><use href="#plane"/></svg></i></span></span></h1>
-      <p class="lead">Hold <b>Right Option</b> and speak in any of 99 languages. Mix Cantonese and English in one sentence if you like. Clean text appears wherever your cursor is.</p>
+      <h1><span class="line">Say it.</span><span class="line">Skip the</span><span class="line">typing.</span></h1>
+      <p class="lead">Hold <b>Right Option</b> and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter.</p>
       <ul class="pills">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg>Works offline</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Faster than typing</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Fewer words</li>
         <li><span class="fl" aria-hidden="true">🇭🇰🇬🇧🇯🇵</span>99 languages</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Free on your Mac</li>
       </ul>
@@ -518,26 +552,51 @@ footer .brand svg{width:22px;height:22px}
       <p class="fine">Local is free. Cloud is coming later. Early version, v0.1.</p>
     </div>
 
-    <div class="win-col">
-      <div class="window" role="img" aria-label="An airplane window at sunrise. A text box shows a mixed Cantonese and English sentence being cleaned up as it is typed.">
-        <div class="pane">
-          <div class="stars"></div>
-          <div class="sun"></div>
-          <div class="cloud c3"></div><div class="cloud c1"></div><div class="cloud c2"></div>
-          <svg class="wing" viewBox="0 0 300 80" aria-hidden="true"><defs><linearGradient id="wg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3550"/><stop offset="1" stop-color="#0d1426"/></linearGradient></defs><path d="M0 70 C70 40 190 10 300 0 L300 18 C200 34 100 62 20 80 Z" fill="url(#wg)"/></svg>
-          <span class="navlight"></span>
-          <div class="chip"><svg aria-hidden="true"><use href="#plane"/></svg>Airplane mode on</div>
-          <div class="glass" aria-hidden="true">
-            <div class="field" id="hField"><span class="caret"></span></div>
-            <div class="rec">
-              <span class="key" id="hKey">⌥<small>option</small></span>
-              <span class="wave" id="hWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-              <span class="status" id="hStatus">Hold to talk</span>
+    <div class="race-col">
+      <div class="race" id="race" role="img" aria-label="Example: a 26-word message takes about 39 seconds and 145 keystrokes to type. With JustSayIt it takes about 19 seconds and one held key, and 15 filler words are cut.">
+        <div aria-hidden="true" style="display:contents">
+        <div class="race-head"><span>One message, two ways</span><span class="ex">Example · 4× speed</span></div>
+
+        <div class="lane type">
+          <div class="lane-top">
+            <span class="lane-n"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg>Typing</span>
+            <span class="m"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="tTime">39.0</b><span class="u">s</span></span>
+            <span class="m"><b id="tKeys">145</b>keystrokes</span>
+          </div>
+          <div class="bar"><i id="tBar"></i></div>
+          <div class="lbox"><span id="tText">Hi Mei, the client meeting has moved to Friday at three o'clock. Please send me the updated proposal before then, and thanks for covering for me.</span><span class="caret" id="tCaret"></span></div>
+        </div>
+
+        <div class="lane say">
+          <div class="lane-top">
+            <span class="lane-n"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>JustSayIt</span>
+            <span class="done" id="sDone"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Done</span>
+            <span class="m"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="sTime">18.6</b><span class="u">s</span></span>
+            <span class="m"><b id="sKeys">1</b>key held</span>
+          </div>
+          <div class="bar"><i id="sBar"></i></div>
+          <div class="lbox">
+            <span class="key" id="sKey">⌥<small>option</small></span>
+            <div class="sbody" id="sBody">
+              <span class="stat-l"><span class="wave" id="sWave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span id="sStat">Listening</span></span>
+              <span class="stxt" id="sText">Hi Mei, the client meeting has moved to Friday at three o'clock. Please send me the updated proposal before then, and thanks for covering for me.</span>
             </div>
           </div>
-          <div class="shade"></div>
+        </div>
+
+        <div class="saved" id="saved">
+          <div><b><span id="svTime">20.4</span><span class="u">s</span></b><span class="l">time saved</span></div>
+          <div><b id="svKeys">144</b><span class="l">keystrokes saved</span></div>
+          <div><b><span id="svWords">15</span></b><span class="l">filler words cut</span></div>
+        </div>
+
+        <div class="shrink">
+          <div class="shrink-top"><span class="cnt"><b id="wSaid">41</b> words said</span><span class="out" id="wOut"><span class="arr">to</span><span class="cnt"><b>26</b> words typed</span></span></div>
+          <p class="rawt" id="rawT"><span class="w x">so</span> <span class="w x">um</span> <span class="w">hi</span> <span class="w">Mei</span> <span class="w x">the</span> <span class="w">the</span> <span class="w">client</span> <span class="w">meeting</span> <span class="w">has</span> <span class="w x">uh</span> <span class="w">moved</span> <span class="w">to</span> <span class="w x">Thursday</span> <span class="w x">no</span> <span class="w x">wait</span> <span class="w">Friday</span> <span class="w">at</span> <span class="w x">like</span> <span class="w">three</span> <span class="w">o'clock</span> <span class="w x">okay</span> <span class="w x">actually</span> <span class="w">please</span> <span class="w">send</span> <span class="w">me</span> <span class="w">the</span> <span class="w">updated</span> <span class="w">proposal</span> <span class="w x">um</span> <span class="w">before</span> <span class="w">then</span> <span class="w x">you</span> <span class="w x">know</span> <span class="w">and</span> <span class="w x">I</span> <span class="w x">mean</span> <span class="w">thanks</span> <span class="w">for</span> <span class="w">covering</span> <span class="w">for</span> <span class="w">me</span></p>
+        </div>
         </div>
       </div>
+      <p class="race-fine"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>Example, not a measurement. Typical rates: people speak about 130–150 words a minute and type about 40, so speaking is roughly 3× faster. Shown at 4× speed, with typing at 40 and speaking at 140 words a minute and about 1 second to tidy up. Source: <a href="https://arxiv.org/abs/1608.07323" target="_blank" rel="noopener">Ruan et al., 2016</a> (speech 153 vs keyboard 52 words a minute on a phone).</span></p>
     </div>
   </div>
 </section>
@@ -564,36 +623,6 @@ footer .brand svg{width:22px;height:22px}
         <div class="gets"><span class="lbl"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>You get</span><p id="gets" aria-live="polite"></p></div>
         <p class="where" id="where"></p>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- OFFLINE -->
-<section class="sec dark" id="offline">
-  <div class="stars"></div>
-  <div class="wrap">
-    <div class="off-top">
-      <div>
-        <h2>Works at 35,000 feet.</h2>
-        <p class="lead" style="margin-top:22px">With Local, both models run on your Mac. Turn Wi-Fi off, switch to airplane mode, keep talking.</p>
-      </div>
-      <div>
-        <div class="paths">
-          <div>
-            <div class="path"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Internet + a server</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
-            <p class="path-cap">Cloud dictation. Stops when the signal does.</p>
-          </div>
-          <div>
-            <div class="path local"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Your Mac</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
-            <p class="path-cap">JustSayIt Local. Nothing else in the loop.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="facts">
-      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Audio stays here</h3><p>Your voice never leaves the computer. There is nothing to upload.</p></div>
-      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><h3>Airplane mode is fine</h3><p>No connection needed to listen, fix or type.</p></div>
-      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-useroff"/></svg></span><h3>No account</h3><p>Install it and talk. No sign-up, no login.</p></div>
     </div>
   </div>
 </section>
@@ -700,6 +729,36 @@ footer .brand svg{width:22px;height:22px}
   </div>
 </section>
 
+<!-- PRIVATE + OFFLINE (secondary) -->
+<section class="sec dark" id="offline">
+  <div class="stars"></div>
+  <div class="wrap">
+    <div class="off-top">
+      <div>
+        <h2>Private, and fine offline.</h2>
+        <p class="lead" style="margin-top:16px">With Local, both models run on your Mac. Nothing is uploaded, and it keeps working with Wi-Fi off.</p>
+      </div>
+      <div>
+        <div class="paths">
+          <div>
+            <div class="path"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Internet + a server</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
+            <p class="path-cap">Cloud dictation needs a signal.</p>
+          </div>
+          <div>
+            <div class="path local"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Your Mac</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
+            <p class="path-cap">JustSayIt Local. Nothing else in the loop.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact hv"><span class="ico gl sm"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Audio stays here</h3><p>Your voice never leaves the computer. There is nothing to upload.</p></div>
+      <div class="fact hv"><span class="ico gl sm"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><h3>Works offline</h3><p>No connection needed, even in airplane mode.</p></div>
+      <div class="fact hv"><span class="ico gl sm"><svg class="ic" aria-hidden="true"><use href="#i-useroff"/></svg></span><h3>No account</h3><p>Install it and talk. No sign-up, no login.</p></div>
+    </div>
+  </div>
+</section>
+
 <!-- PRICING: LOCAL VS CLOUD -->
 <section class="sec pricing" id="pricing">
   <div class="wrap">
@@ -713,8 +772,8 @@ footer .brand svg{width:22px;height:22px}
         <div class="price">Free</div>
         <ul class="ticks">
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Runs entirely on your Mac</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works offline, even in airplane mode</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Audio never leaves your device</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works offline, even in airplane mode</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>99 languages</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Needs Apple silicon and about 4 GB of disk</li>
         </ul>
@@ -766,8 +825,8 @@ footer .brand svg{width:22px;height:22px}
     <div>
       <div class="faq">
         <details>
-          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><span class="qt">Does it really work offline?</span></summary>
-          <p>Yes. With Local, both models live on your Mac, so it works with Wi-Fi off, even in airplane mode.</p>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="qt">How much time does it save?</span></summary>
+          <p>People speak about 130–150 words a minute and type about 40, so speaking is roughly 3× faster. JustSayIt also cuts fillers and repeats, so the text is shorter. Your own speed will differ.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="qt">Is it really free?</span></summary>
@@ -780,6 +839,10 @@ footer .brand svg{width:22px;height:22px}
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="qt">Does my voice go anywhere?</span></summary>
           <p>Not with Local. Audio never leaves your computer, and there is no account to sign in to. With Cloud, when it launches, audio is sent encrypted and not stored.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><span class="qt">Does it really work offline?</span></summary>
+          <p>Yes. With Local, both models live on your Mac, so it works with Wi-Fi off, even in airplane mode.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span><span class="qt">Does it work on iPhone?</span></summary>
@@ -826,35 +889,71 @@ footer .brand svg{width:22px;height:22px}
   var $ = function(id){return document.getElementById(id)};
   if(!reduce && hasIO) document.documentElement.classList.add('js');
 
-  /* ---------- hero demo ---------- */
-  var field=$('hField'), key=$('hKey'), wave=$('hWave'), status=$('hStatus');
-  var CLEAN='我後日要 present 個 proposal 俾客。';
-  var TOKENS=[['我聽日要',''],['present',''],['個',''],['pro posal','bad'],['俾客',''],['呃','bad'],['um','bad'],['唔係 後日','bad']];
-  function caret(){var c=document.createElement('span');c.className='caret';return c}
-  function showClean(){field.textContent=CLEAN;field.appendChild(caret());status.textContent='Typed at your cursor'}
-  async function heroLoop(){
-    while(true){
-      field.innerHTML='';field.appendChild(caret());
-      key.classList.remove('down');wave.classList.remove('on');status.textContent='Hold to talk';
-      await sleep(1300);
-      key.classList.add('down');wave.classList.add('on');status.textContent='Listening';
-      for(var i=0;i<TOKENS.length;i++){
-        var t=TOKENS[i];var s=document.createElement('span');
-        s.className='tk raw'+(t[1]?' bad':'');s.textContent=(i?' ':'')+t[0];
-        field.insertBefore(s,field.lastChild);
-        await sleep(340+Math.random()*160);
-      }
-      await sleep(450);
-      key.classList.remove('down');wave.classList.remove('on');status.textContent='Tidying up';
-      await sleep(450);
-      field.innerHTML='';
-      var out=document.createElement('span');field.appendChild(out);field.appendChild(caret());
-      status.textContent='Typed at your cursor';
-      for(var k=1;k<=CLEAN.length;k++){out.textContent=CLEAN.slice(0,k);await sleep(34)}
-      await sleep(4200);
+  /* ---------- hero race: typing vs JustSayIt ----------
+     Example numbers at typical rates: typing 40 wpm, speaking 140 wpm, ~1 s to tidy up. Played at 4x. */
+  var CLEAN="Hi Mei, the client meeting has moved to Friday at three o'clock. Please send me the updated proposal before then, and thanks for covering for me.";
+  var SPEED=4, TYPE_WPM=40, SAY_WPM=140, TIDY=1;
+  var rawWords=[].slice.call(document.querySelectorAll('#rawT .w'));
+  var nClean=CLEAN.split(' ').length, nRaw=rawWords.length, nCut=rawWords.filter(function(w){return w.classList.contains('x')}).length;
+  var T_TYPE=nClean/TYPE_WPM*60, T_SPEAK=nRaw/SAY_WPM*60, T_SAY=T_SPEAK+TIDY;
+  var r={tTime:$('tTime'),tKeys:$('tKeys'),tBar:$('tBar'),tText:$('tText'),tCaret:$('tCaret'),
+    sTime:$('sTime'),sKeys:$('sKeys'),sBar:$('sBar'),sKey:$('sKey'),sWave:$('sWave'),sStat:$('sStat'),sBody:$('sBody'),sDone:$('sDone'),
+    saved:$('saved'),svTime:$('svTime'),svKeys:$('svKeys'),svWords:$('svWords'),wSaid:$('wSaid'),wOut:$('wOut')};
+  var cutDone=false;
+  function raceFrame(t){
+    var tt=Math.min(t,T_TYPE), n=Math.floor(CLEAN.length*tt/T_TYPE);
+    r.tTime.textContent=tt.toFixed(1);r.tKeys.textContent=n;r.tBar.style.setProperty('--p',tt/T_TYPE);
+    r.tText.textContent=CLEAN.slice(0,n);r.tCaret.style.display=tt>=T_TYPE?'none':'';
+    var st=Math.min(t,T_SAY);
+    r.sTime.textContent=st.toFixed(1);r.sBar.style.setProperty('--p',st/T_SAY);
+    var spoken=Math.floor(nRaw*Math.min(t,T_SPEAK)/T_SPEAK);
+    r.wSaid.textContent=spoken;
+    rawWords.forEach(function(w,i){w.classList.toggle('hide',i>=spoken)});
+    var speaking=t<T_SPEAK, tidying=t>=T_SPEAK&&t<T_SAY, done=t>=T_SAY;
+    r.sKey.classList.toggle('down',speaking);r.sWave.classList.toggle('on',speaking);
+    r.sBody.classList.toggle('busy',!done);
+    r.sStat.textContent=speaking?'Listening':'Tidying up';
+    r.sDone.style.visibility=done?'visible':'hidden';
+    if(done)r.sText.textContent=CLEAN;
+    if(t>=T_SPEAK&&!cutDone){
+      cutDone=true;var k=0;
+      rawWords.forEach(function(w){if(w.classList.contains('x')){w.style.transitionDelay=(k++*70)+'ms';w.classList.remove('fresh')}});
     }
+    r.wOut.classList.toggle('off',!done);
+    r.saved.classList.toggle('idle',!done);
+    var ahead=done?tt-T_SAY:0;
+    r.svTime.textContent=ahead.toFixed(1);
+    r.svKeys.textContent=done?Math.max(0,n-1):0;
+    r.svWords.textContent=done?nCut:0;
   }
-  if(reduce){showClean()}else{sleep(2100).then(heroLoop)}
+  r.sText=$('sText');
+  function raceReset(){
+    cutDone=false;
+    rawWords.forEach(function(w){w.style.transitionDelay='';if(w.classList.contains('x'))w.classList.add('fresh')});
+    raceFrame(0);
+  }
+  if(!reduce){
+    var raceEl=$('race');
+    function inView(){var b=raceEl.getBoundingClientRect();return b.bottom>0&&b.top<window.innerHeight}
+    (async function raceLoop(){
+      await sleep(900);
+      while(true){
+        raceReset();await sleep(700);
+        var t0=performance.now(),paused=0,last=t0;
+        while(true){
+          await sleep(33);
+          var now=performance.now();
+          if(!inView()||document.hidden){paused+=now-last;last=now;continue}
+          last=now;
+          var t=(now-t0-paused)/1000*SPEED;
+          raceFrame(Math.min(t,T_TYPE));
+          if(t>=T_TYPE)break;
+        }
+        await sleep(6000);
+        while(!inView())await sleep(500);
+      }
+    })();
+  }
 
   /* ---------- modes ---------- */
   var DATA={

@@ -23,4 +23,6 @@ rm -rf "$STAGE"
 codesign --force --sign - "$DMG"
 codesign --verify --strict "$DMG"
 hdiutil verify "$DMG" >/dev/null
-echo "Built $DMG ($(du -h "$DMG" | cut -f1))"
+# A checksum to publish beside the download: the ad-hoc signature doesn't say who built it, this lets users compare.
+( cd "$DIST" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256" )
+echo "Built $DMG ($(du -h "$DMG" | cut -f1))  sha256 in $DMG.sha256"

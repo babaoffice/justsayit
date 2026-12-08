@@ -122,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     processing = false
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { overlay.showError("Didn't catch that"); return }
-    recent.insert((clean, lang), at: 0)
+    recent.insert((clean, lang), at: 0)   // memory only, never written to disk; gone when the app quits
     if recent.count > 10 { recent.removeLast() }
     if Paster.paste(clean) {
       overlay.hide()
@@ -184,6 +184,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       it.representedObject = text
       rsub.addItem(it)
     }
+    if !recent.isEmpty {
+      rsub.addItem(.separator())
+      let clear = NSMenuItem(title: "Clear Recent", action: #selector(clearRecent), keyEquivalent: "")
+      clear.target = self
+      rsub.addItem(clear)
+    }
     recentItem.submenu = rsub
     menu.addItem(recentItem)
 
@@ -207,20 +213,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   @objc private func editVocab() {
     let fm = FileManager.default
-    try? fm.createDirectory(at: Self.vocabURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if !fm.fileExists(atPath: Self.vocabURL.path) { fm.createFile(atPath: Self.vocabURL.path, contents: Data()) }
+    EngineManager.makePrivateDir(Self.vocabURL.deletingLastPathComponent())
+    if !fm.fileExists(atPath: Self.vocabURL.path) {
+      fm.createFile(atPath: Self.vocabURL.path, contents: Data(), attributes: [.posixPermissions: 0o600])
+    }
     let textEdit = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
     NSWorkspace.shared.open([Self.vocabURL], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
   }
+
+  @objc private func clearRecent() { recent.removeAll() }
 
   @objc private func copyRecent(_ sender: NSMenuItem) {
     if let t = sender.representedObject as? String { Paster.copy(t) }
   }
 
   @objc private func openLog() {
-    let fm = FileManager.default
-    try? fm.createDirectory(at: EngineManager.logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-    if !fm.fileExists(atPath: EngineManager.logURL.path) { fm.createFile(atPath: EngineManager.logURL.path, contents: nil) }
+    EngineManager.prepareLog()
     NSWorkspace.shared.open(EngineManager.logURL)
   }
 

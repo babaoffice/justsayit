@@ -42,6 +42,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>JustSayIt listens while you hold the push-to-talk key, to turn your speech into text.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+$([ "$BUNDLE" = 1 ] || echo '  <key>JustSayItDevEngine</key><true/>')
 </dict></plist>
 PLIST
 plutil -lint "$APP/Contents/Info.plist"
@@ -55,11 +56,27 @@ if [ "$BUNDLE" = 1 ]; then
   ditto ../engine/prompts "$APP/Contents/Resources/engine/prompts"
 fi
 
-# No developer certificate on this Mac, so it is signed ad hoc, like BabaTerm. An ad-hoc signature normally
-# changes with every build, which makes macOS forget the Microphone / Accessibility permissions. Pinning the
-# designated requirement to the bundle ID keeps them across rebuilds.
+# SIGNING AND WHAT IT MEANS FOR USERS
+# There is no Apple Developer ID on this Mac, so the app is signed ad hoc (like BabaTerm). Consequences:
+#  - Gatekeeper does not know the developer. A downloaded copy (DMG) is quarantined and macOS refuses the first
+#    launch ("cannot verify the developer"): the user must right-click > Open, or System Settings > Privacy &
+#    Security > Open Anyway. After that it runs normally. Copies that never came through a browser are not quarantined.
+#  - Ad-hoc signing proves nothing about who built the app; it only detects accidental change. Users who want to
+#    check a download compare the SHA-256 that build-dmg.sh writes next to the DMG.
+#  - No notarization. Notarizing needs a paid Apple Developer ID certificate (US$99/year): sign with
+#    `codesign --options runtime --timestamp --sign "Developer ID Application: ..."`, then `xcrun notarytool submit
+#    --wait` and `xcrun stapler staple`. The bundled Python's Mach-O files would need the same Developer ID signature
+#    (bundle-python.sh signs them ad hoc) and the entitlements below.
+#  - Hardened runtime is on for the app itself (blocks DYLD_* injection, debugger attach, unsigned code pages) with
+#    one entitlement: Microphone (a hardened app gets silence without it). It is NOT on for the bundled Python: the
+#    engine loads many separately signed extension modules (numpy, MLX, onnxruntime), so it would need
+#    disable-library-validation (and probably JIT entitlements for numba/ctypes), which cancels most of the
+#    protection. Not tried; the engine only listens on loopback and is guarded by the token (server.py).
+# An ad-hoc signature normally changes with every build, which makes macOS forget the Microphone / Accessibility
+# permissions. Pinning the designated requirement to the bundle ID keeps them across rebuilds.
 # The Mach-O files in the bundled Python were signed by bundle-python.sh; this seals the app around them.
-codesign --force --sign - -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
+codesign --force --sign - --options runtime --entitlements tools/JustSayIt.entitlements \
+  -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
 codesign --verify --deep --strict "$APP"
 if [ "$BUNDLE" = 1 ]; then
   # Every Mach-O inside must carry a valid signature of its own (not only be covered by the app's resource seal).

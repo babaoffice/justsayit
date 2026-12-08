@@ -27,9 +27,16 @@ cp -R "$PY_ROOT" "$CACHE/python"
 PY="$CACHE/python/bin/python3"
 
 # Locked runtime dependencies, minus Linux-only/pruned packages.
-"$UV" export --project "$ENGINE" --no-hashes --no-dev --format requirements-txt --no-emit-project 2>/dev/null > "$CACHE/req.txt"
-for pkg in $PRUNE; do sed -i '' -E "/^$pkg==/d" "$CACHE/req.txt"; done
-"$UV" pip install --python "$PY" --break-system-packages --no-deps -r "$CACHE/req.txt" >/dev/null
+# The lockfile carries a SHA-256 for every file, and pip is told to insist on them (--require-hashes), so a package
+# that was swapped on the index after the lock was made is refused instead of being shipped inside the app.
+# A pruned package's whole entry (its --hash and "# via" lines too) is dropped, not just its first line.
+"$UV" export --frozen --project "$ENGINE" --no-dev --format requirements-txt --no-emit-project > "$CACHE/req.txt"
+awk -v pkgs="$PRUNE" 'BEGIN { n = split(pkgs, a, " "); for (i = 1; i <= n; i++) skip[a[i]] = 1 }
+  /^[A-Za-z0-9_.-]+==/ { split($0, b, "=="); drop = (b[1] in skip) }
+  /^[^ ]/ && !/^[A-Za-z0-9_.-]+==/ { drop = 0 }
+  !drop { print }' "$CACHE/req.txt" > "$CACHE/req.pruned.txt"
+grep -q -- '--hash=sha256:' "$CACHE/req.pruned.txt" || { echo "python bundle: lockfile export has no hashes" >&2; exit 1; }
+"$UV" pip install --python "$PY" --break-system-packages --no-deps --require-hashes -r "$CACHE/req.pruned.txt" >/dev/null
 
 # Trim: console scripts (their #! lines point at this build machine), caches, tests, docs, Tk, headers.
 cd "$CACHE/python"
