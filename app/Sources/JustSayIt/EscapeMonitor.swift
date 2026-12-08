@@ -1,6 +1,7 @@
 import AppKit
 
-/// Esc to cancel. Installed only while a dictation is recording or analysing, removed again the moment it ends, so the rest of the time no key press is looked at by this class.
+/// Esc to cancel. Installed only while a dictation is recording or analysing, removed again the moment it ends, so
+/// the rest of the time no key press is looked at by this class.
 ///
 /// PRIVACY: this listens to every key press on the Mac while it is installed, so it is written to learn as little as
 /// possible. It reads one thing from a key event: whether `keyCode` is 53 (Esc). It never reads `characters` or

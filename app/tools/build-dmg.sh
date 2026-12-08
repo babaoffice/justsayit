@@ -22,6 +22,27 @@ tools/build-app.sh --no-install
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$DIST"
 ditto .build/package/JustSayIt.app "$STAGE/JustSayIt.app"
 ln -s /Applications "$STAGE/Applications"
+cat > "$STAGE/How to open 如何打開.txt" <<NOTE
+JustSayIt $VERSION for Apple silicon Macs (M1 or newer), macOS 14+
+
+INSTALL
+1. Drag JustSayIt into Applications.
+2. Open it. If macOS says it can't check the app (not notarized yet): click Done,
+   open System Settings > Privacy & Security, click "Open Anyway", open it again.
+3. Allow Microphone and Accessibility (Accessibility lets it type where your cursor is).
+4. The first run downloads the speech models (about 3.3 GB) once; then it works offline.
+
+USE: hold Right Option, speak, let go. The text is typed where your cursor is.
+
+安裝
+1. 將 JustSayIt 拖入 Applications。
+2. 打開。如 macOS 話無法檢查此 App（暫未經 Apple 公證）：按「完成」，
+   去「系統設定 > 私隱與安全性」，按「仍要打開」，再打開一次。
+3. 允許「咪高峰」及「輔助使用」（用來將文字輸入到游標位置）。
+4. 第一次會下載語音模型（約 3.3 GB），之後可完全離線使用。
+
+使用：按住右邊 Option 說話，放開即出字。
+NOTE
 
 rm -f "$DMG"
 hdiutil create -volname "JustSayIt" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=9 -fs HFS+ "$DMG" >/dev/null

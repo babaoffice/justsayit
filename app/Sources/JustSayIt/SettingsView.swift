@@ -33,6 +33,7 @@ struct SettingsView: View {
   @EnvironmentObject var stats: StatsStore
   @EnvironmentObject var keys: HotkeySettings
   @AppStorage("showResultCard") private var showCard = true
+  @AppStorage("resultCardPosition") private var cardPosition = "centre"
   @StateObject private var login = LoginItemModel()
   @State private var confirmingReset = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -45,9 +46,34 @@ struct SettingsView: View {
         SettingsCard { HotkeySettingsView(settings: keys) }
 
         SettingsCard {
-          ToggleRow(title: "Show result card",
-                    detail: "A small card with your text and a Copy button appears after each dictation.",
-                    isOn: $showCard)
+          HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("After pasting, show the result").textRole(.body, weight: .semibold)
+              Text("A small card with the text and Copy, gone after a few seconds. If a paste can't land, the card always stays until you close it.")
+                .textRole(.support, color: Theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Picker("", selection: $showCard) {
+              Text("Briefly").tag(true)
+              Text("Never").tag(false)
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+          }
+          ThemeDivider()
+          HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Result card position").textRole(.body, weight: .semibold)
+              Text("The centre of the screen, or just above the bottom edge.")
+                .textRole(.support, color: Theme.ink2)
+            }
+            Spacer(minLength: 8)
+            Picker("", selection: $cardPosition) {
+              Text("Centre").tag("centre")
+              Text("Bottom").tag("bottom")
+            }
+            .pickerStyle(.segmented).labelsHidden().frame(width: 150)
+          }
           ThemeDivider()
           ToggleRow(title: "Launch at login",
                     detail: login.note ?? "Start JustSayIt in the menu bar when you log in.",

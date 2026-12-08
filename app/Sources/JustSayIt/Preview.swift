@@ -8,7 +8,7 @@ import SwiftUI
 /// without a microphone. It starts no hotkey, no engine and no recorder, asks for no permission and writes no file.
 /// With `--preview-state=NAME` one state stays on screen until the process is killed; the line
 /// `FRAME x y w h` (screen coordinates, top-left origin, for `screencapture -R`) is printed to stdout.
-/// Names: recording silence handsfree analysing success nospeech cancelled error card cardlong cardexpanded hotkeys. The main window has its own preview: `--preview-window [home|history|dictionary|settings] [light|dark] [--snap=DIR]`.
+/// Names: recording silence handsfree analysing success nospeech cancelled error card cardlong cardexpanded cardsticky cardstickylong cardbottom hotkeys. The main window has its own preview: `--preview-window [home|history|dictionary|settings] [light|dark] [--snap=DIR]`.
 struct PreviewOptions {
   var state: String?
   var appearance: NSAppearance?
@@ -84,7 +84,8 @@ final class PreviewRunner {
     }
     let steps: [(String, Double)] = [
       ("recording", options.step + 1), ("handsfree", options.step), ("analysing", options.step), ("success", 2),
-      ("nospeech", 2.4), ("cancelled", 2), ("card", options.step + 1), ("cardlong", options.step), ("cardexpanded", options.step), ("hotkeys", options.step),
+      ("nospeech", 2.4), ("cancelled", 2), ("card", options.step + 1), ("cardlong", options.step), ("cardexpanded", options.step), ("cardsticky", options.step), ("cardbottom", options.step),
+      ("hotkeys", options.step),
     ]
     var at = 0.4
     for (name, len) in steps {
@@ -125,11 +126,18 @@ final class PreviewRunner {
     case "nospeech": speaking = false; overlay.showNotice("No speech heard")
     case "cancelled": speaking = false; overlay.showCancelled()
     case "error": speaking = false; overlay.showError("Copied – allow Accessibility to auto-paste")
-    case "card": speaking = false; overlay.hide(); card.show(text: Self.sampleCard, lang: "yue", mode: "spoken", pasted: true)
+    case "card": speaking = false; overlay.hide(); card.show(text: Self.sampleCard, lang: "yue", mode: "spoken", kind: .pasted)
     case "cardlong", "cardexpanded":
       speaking = false; overlay.hide()
-      card.show(text: Self.longText, lang: "yue", mode: "written", pasted: true)
+      card.show(text: Self.longText, lang: "yue", mode: "written", kind: .pasted)
       if name == "cardexpanded" { card.toggleExpanded() }
+    case "cardsticky", "cardstickylong":
+      speaking = false; overlay.hide()
+      card.show(text: name == "cardsticky" ? Self.sampleCard : Self.longText, lang: "yue", mode: "spoken",
+                kind: .notPasted(reason: "No text box is selected"))
+    case "cardbottom":
+      speaking = false; overlay.hide(); ResultCard.positionOverride = "bottom"
+      card.show(text: Self.sampleCard, lang: "yue", mode: "spoken", kind: .pasted)
     case "hotkeys":
       speaking = false; overlay.hide(); showHotkeyWindow()
     default: break
@@ -153,12 +161,12 @@ final class PreviewRunner {
   private func printFrame(for name: String) {
     let rect: NSRect?
     switch name {
-    case "card", "cardlong": rect = card.frame
+    case _ where name.hasPrefix("card"): rect = card.frame
     case "hotkeys": rect = hotkeyWindow?.frame
     default: rect = overlay.frame
     }
     guard var r = rect, let screen = NSScreen.screens.first else { return }
-    if !["hotkeys", "card", "cardlong", "cardexpanded"].contains(name) {   // the pill: add room for its shadow
+    if !(name == "hotkeys" || name.hasPrefix("card")) {   // the pill: add room for its shadow
       r = r.insetBy(dx: -30, dy: -30)
     }
     let top = screen.frame.height - r.maxY
@@ -173,7 +181,7 @@ final class PreviewRunner {
     let view: NSView?
     let isWindow = name == "hotkeys"
     switch name {
-    case "card", "cardlong", "cardexpanded": view = card.snapshotView
+    case _ where name.hasPrefix("card"): view = card.snapshotView
     case "hotkeys": view = hotkeyWindow?.contentView
     default: view = overlay.snapshotView
     }
@@ -188,7 +196,7 @@ final class PreviewRunner {
     NSRect(origin: .zero, size: size).fill()
     let r = NSRect(x: margin, y: margin, width: view.bounds.width, height: view.bounds.height)
     if !isWindow {
-      let radius: CGFloat = name.hasPrefix("card") ? 18 : 20
+      let radius: CGFloat = name.hasPrefix("card") ? 16 : 20
       let path = NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius)
       NSGraphicsContext.saveGraphicsState()
       path.addClip()

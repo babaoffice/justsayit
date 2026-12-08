@@ -17,7 +17,7 @@ for a in "$@"; do
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
-VERSION="0.3.0"
+VERSION="0.4.0"
 BUNDLE_ID="com.kennylim.justsayit"
 OUT=".build/package"
 APP="$OUT/JustSayIt.app"

@@ -49,6 +49,8 @@ final class ResultCard {
   static let fadeDuration: TimeInterval = 0.25
   static let maxBody: CGFloat = 300
   static let positionKey = "resultCardPosition"   // "centre" (default) or "bottom"
+  /// The preview sets this instead of writing the user's settings.
+  static var positionOverride: String?
 
   private let panel: CardPanel
   private let model = ResultCardModel()
@@ -131,7 +133,7 @@ final class ResultCard {
   /// The card's centre: the middle of the screen with the mouse, or above its bottom edge (clear of the pill).
   private static func anchorPoint(height: CGFloat) -> NSPoint {
     let f = Glass.currentScreen().visibleFrame
-    if UserDefaults.standard.string(forKey: positionKey) == "bottom" {
+    if (positionOverride ?? UserDefaults.standard.string(forKey: positionKey)) == "bottom" {
       return NSPoint(x: f.midX, y: f.minY + 60 + 74 + height / 2)   // 60 margin + the pill's height + a gap
     }
     return NSPoint(x: f.midX, y: f.midY)
