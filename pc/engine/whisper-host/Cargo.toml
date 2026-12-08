@@ -1,0 +1,29 @@
+[package]
+name = "jsi-whisper-host"
+description = "JustSayIt: Whisper (whisper.cpp) in its own process. whisper.cpp and llama.cpp each bundle their own, different ggml; two ggml copies in one executable corrupt each other, so Whisper runs here and jsi-engine talks to it over stdin/stdout."
+version = "0.1.0"
+edition = "2021"
+license = "LicenseRef-Proprietary"
+publish = false
+
+# STANDALONE WORKSPACE (so cargo does not complain that this crate sits under pc/engine without being a member of
+# pc/Cargo.toml). When "engine/whisper-host" is added to `members` in pc/Cargo.toml, delete the next line (and this
+# crate's .cargo/config.toml): then `cargo build --workspace` builds the host beside jsi-selftest.
+[[bin]]
+name = "jsi-whisper-host"
+path = "src/main.rs"
+
+[dependencies]
+whisper-rs = { version = "0.16", features = ["raw-api"] }
+serde_json = "1"
+
+[features]
+default = []
+# GPU backends: pick one per build (macOS: metal; Windows: vulkan, or cuda for NVIDIA). No feature = CPU only.
+metal = ["whisper-rs/metal"]
+vulkan = ["whisper-rs/vulkan"]
+cuda = ["whisper-rs/cuda"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

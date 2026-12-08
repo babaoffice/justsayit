@@ -1,0 +1,33 @@
+[package]
+name = "jsi-engine"
+description = "JustSayIt speech engine for Windows/Linux: Silero VAD + SenseVoice (sherpa-onnx), Whisper (whisper.cpp, in the jsi-whisper-host process) and the llama.cpp cleanup model. Port of app/Sources/JSIEngine."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "jsi_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "jsi-selftest"
+path = "src/bin/jsi-selftest.rs"
+
+[dependencies]
+jsi-core = { path = "../core" }
+# Static: sherpa-onnx's own onnxruntime is linked into the executable (no extra DLLs). Downloads a pinned release at build time.
+sherpa-onnx = { version = "2", default-features = false, features = ["static"] }
+# llama.cpp, statically linked. OpenMP stays off (needs the VC++ runtime DLL on Windows); ggml uses its own thread pool.
+llama-cpp-2 = { version = "0.1.161", default-features = false }
+serde_json = "1"
+
+# NOTE: whisper-rs is deliberately NOT a dependency of this crate. See whisper-host/ (a separate package): whisper.cpp
+# and llama.cpp bundle different ggml versions and cannot live in one executable.
+
+[features]
+default = []
+# GPU backends of the cleanup model (and, through the host's own features, Whisper). One per build; none = CPU only.
+metal = ["llama-cpp-2/metal"]      # macOS (the host: --features metal)
+vulkan = ["llama-cpp-2/vulkan"]    # Windows/Linux, any GPU; needs the Vulkan SDK at build time
+cuda = ["llama-cpp-2/cuda"]        # NVIDIA; needs the CUDA toolkit at build time

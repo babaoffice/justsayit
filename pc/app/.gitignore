@@ -1,0 +1,6 @@
+# built / downloaded, never committed
+ui/node_modules/
+ui/dist/
+gen/
+binaries/
+Cargo.lock

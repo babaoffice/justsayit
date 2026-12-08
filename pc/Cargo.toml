@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["core", "engine", "app", "engine/whisper-host"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

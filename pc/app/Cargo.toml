@@ -1,0 +1,59 @@
+[package]
+name = "justsayit"
+description = "JustSayIt for Windows: tray app, global dictation key, overlay, paste, main window (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+default-run = "justsayit"
+
+[[bin]]
+name = "justsayit"
+path = "src/main.rs"
+
+[dependencies]
+# The pure logic (state machine, paste rules, stores): tested on any OS. It sits inside this folder, so it is a
+# workspace member without being listed in pc/Cargo.toml.
+jsi-app-logic = { path = "logic" }
+# Paths, word count, vocabulary, model manifest + pinned downloader (ModelManager).
+jsi-core = { path = "../core" }
+# The speech engine (sherpa-onnx, whisper host, llama.cpp). Optional: it needs a C/C++ toolchain (and the Vulkan SDK
+# for the GPU build), so the shell can still be built and tried on a mock without it.
+jsi-engine = { path = "../engine", optional = true }
+
+tauri = { version = "2", features = ["tray-icon", "image-png", "image-ico"] }
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+cpal = "0.15"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Com",
+  "Win32_System_DataExchange",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# The real speech engine (jsi-engine). Off: the app runs on a mock that fakes a model download and returns sample
+# text, so the shell can be built and tried without the engine. CI builds with it on.
+# GPU: add `vulkan` (any GPU, needs the Vulkan SDK) or `cuda` (NVIDIA) to forward to jsi-engine.
+real-engine = ["dep:jsi-engine"]
+vulkan = ["real-engine", "jsi-engine/vulkan"]
+cuda = ["real-engine", "jsi-engine/cuda"]

@@ -1,0 +1,6 @@
+# Rules that go before data/hans_hant.tsv (same columns: ante<TAB>key<TAB>post<TAB>out).
+# They keep the output the same as the Mac app, whose system ICU is older than the Hans_Hant.txt we generate from.
+# Found by comparing 0.9 M converted strings with `applyingTransform(StringTransform("Hans-Hant"))` on macOS.
+	什么		什麼
+	內脏		內臟
+	干什么		幹什麼

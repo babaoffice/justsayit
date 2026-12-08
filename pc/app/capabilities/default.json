@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The three windows (main, overlay, card) may listen to events and call the app's commands.",
+  "windows": ["main", "overlay", "card"],
+  "permissions": ["core:default"]
+}

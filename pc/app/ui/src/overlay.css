@@ -1,0 +1,29 @@
+/* The overlay pill window: transparent, click-through, the pill centred at the bottom. */
+html, body { background: transparent; overflow: hidden; height: 100%; }
+body { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 28px; }
+.pill {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 58px; padding: 11px 18px;
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 20px;
+  box-shadow: 0 8px 28px var(--shadow-strong), 0 1px 3px var(--shadow);
+  opacity: 0; transform: translateY(8px) scale(0.97);
+  transition: opacity 0.18s var(--ease), transform 0.28s var(--ease);
+  white-space: nowrap;
+}
+.pill.show { opacity: 1; transform: none; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.glyph { width: 22px; height: 22px; color: var(--blue-text); display: grid; place-items: center; font-size: 19px; }
+.time { min-width: 34px; text-align: right; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.hint { margin-top: 4px; font-size: 11px; color: var(--ink-2); }
+.label { font-size: 13px; font-weight: 500; }
+canvas { width: 116px; height: 32px; display: block; }
+.dot-rec { width: 8px; height: 8px; border-radius: 50%; background: #e5384a; animation: rec 1.4s ease-in-out infinite; }
+@keyframes rec { 50% { opacity: 0.35; } }
+.tick { width: 22px; height: 22px; border-radius: 50%; background: var(--green); display: grid; place-items: center; }
+.tick svg { width: 14px; height: 14px; stroke: #101827; stroke-width: 3; stroke-dasharray: 24; stroke-dashoffset: 24; animation: draw 0.32s var(--ease) 0.04s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.msg { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; font-weight: 500; max-width: 360px; white-space: normal; }
+.msg svg { font-size: 18px; color: var(--ink-2); animation: pop 0.3s var(--ease); }
+.msg.error svg { color: var(--danger); }
+@keyframes pop { 0% { transform: scale(0.7); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.wave-shimmer { position: relative; }

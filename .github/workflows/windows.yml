@@ -1,0 +1,136 @@
+name: Windows app
+
+# Builds the JustSayIt Windows app (Tauri 2, pc/app) and its engine, runs the Rust tests of the whole pc/ workspace and
+# uploads an unsigned, per-user (no administrator rights) NSIS installer as a build artifact.
+#
+# Runs on every push to main that touches pc/** (or this file) and by hand (Actions > Windows app > Run workflow).
+# Not a release: nothing is signed or published. SmartScreen will warn when the installer is first run.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pc/**"
+      - ".github/workflows/windows.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # sherpa-onnx's static libraries use /MT, so everything links the static CRT (engine notes, pc/engine).
+  RUSTFLAGS: "-C target-feature=+crt-static -C target-cpu=x86-64-v3"
+  LLAMA_STATIC_CRT: "1"
+  # whisper.cpp (jsi-whisper-host): no -march=native on a CI machine, a fixed x86-64-v3 feature set instead.
+  GGML_NATIVE: "OFF"
+  GGML_AVX: "ON"
+  GGML_AVX2: "ON"
+  GGML_FMA: "ON"
+  GGML_F16C: "ON"
+  GGML_BMI2: "ON"
+  # bindgen (llama.cpp, whisper.cpp) needs libclang; windows-latest has LLVM here.
+  LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+  # CMake 4 refuses the old cmake_minimum_required of some vendored projects.
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
+jobs:
+  windows:
+    name: Windows (${{ matrix.name }})
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # CPU only: runs everywhere; the cleanup model is the small one (Qwen3-1.7B).
+          - name: cpu
+            features: real-engine
+            host_features: ""
+            vulkan: false
+          # Any GPU through Vulkan (needs the Vulkan SDK at build time); the cleanup model is the 4B one.
+          - name: vulkan
+            features: real-engine,vulkan
+            host_features: "--features vulkan"
+            vulkan: true
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Engine notes (pc/engine)
+        run: |
+          # The engine agent's build notes: printed so that a failing step can be read against them.
+          for f in pc/engine/README.md pc/engine/NOTES.md pc/engine/BUILD.md; do
+            if [ -f "$f" ]; then echo "::group::$f"; cat "$f"; echo "::endgroup::"; fi
+          done
+          true
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "pc -> target"
+          key: ${{ matrix.name }}
+
+      - name: Vulkan SDK
+        if: matrix.vulkan
+        uses: jakoch/install-vulkan-sdk-action@v1
+        with:
+          vulkan_version: 1.4.309.0
+          install_runtime: false
+          cache: true
+          stripdown: true
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: pc/app/ui/package-lock.json
+
+      - name: Build the pages (HTML, CSS, TypeScript)
+        working-directory: pc/app/ui
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+      - name: Rust tests (whole pc/ workspace)
+        # Only the cpu leg: the tests do not depend on the GPU backend.
+        if: "!matrix.vulkan"
+        working-directory: pc
+        run: cargo test --workspace
+
+      - name: Whisper host (separate process, bundled as a sidecar)
+        working-directory: pc
+        run: |
+          cargo build --release -p jsi-whisper-host ${{ matrix.host_features }}
+          mkdir -p app/binaries
+          cp target/release/jsi-whisper-host.exe app/binaries/jsi-whisper-host-x86_64-pc-windows-msvc.exe
+
+      - name: Installer (NSIS, per user, unsigned)
+        working-directory: pc/app
+        run: |
+          ui/node_modules/.bin/tauri build \
+            --bundles nsis \
+            --config tauri.sidecar.conf.json \
+            --features ${{ matrix.features }}
+
+      - name: Installer found
+        run: |
+          ls -la pc/target/release/bundle/nsis/
+          test -n "$(ls pc/target/release/bundle/nsis/*.exe)"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: JustSayIt-windows-${{ matrix.name }}-${{ github.sha }}
+          path: pc/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14

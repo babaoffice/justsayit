@@ -1,0 +1,123 @@
+/* JustSayIt look: the Theo Design System palette from app/Sources/JustSayIt/Theme.swift, light and dark.
+   Brand blue is primary, selected and the heatmap scale; green only for positive accents (Ready dot, "Copied" tick);
+   danger red for destructive things. Motion answers real input or state only (180 to 320 ms) and is skipped with
+   prefers-reduced-motion. */
+:root {
+  color-scheme: light dark;
+  --blue: #0f5bff;
+  --blue-hover: #0740fa;
+  --blue-text: #0f5bff;
+  --blue-wash: rgba(15, 91, 255, 0.09);
+  --blue-wash-strong: rgba(15, 91, 255, 0.16);
+  --green: #07cb6e;
+  --green-text: #036839;
+  --green-wash: rgba(7, 203, 110, 0.14);
+  --danger: #bd2914;
+  --danger-wash: rgba(189, 41, 20, 0.09);
+  --ink: #101827;
+  --ink-2: #4b5563;
+  --ink-3: #6b7280;
+  --page: #f7f7f7;
+  --sidebar: #eff0f3;
+  --card: #ffffff;
+  --card-hover: #fafbfc;
+  --border: rgba(16, 24, 39, 0.09);
+  --divider: rgba(16, 24, 39, 0.06);
+  --hover: rgba(16, 24, 39, 0.045);
+  --field: rgba(16, 24, 39, 0.05);
+  --shadow: rgba(16, 24, 39, 0.06);
+  --shadow-strong: rgba(16, 24, 39, 0.1);
+  --heat-0: rgba(16, 24, 39, 0.06);
+  --heat-1: #cfddff;
+  --heat-2: #93b4ff;
+  --heat-3: #5589ff;
+  --heat-4: #0f5bff;
+  --glass: rgba(255, 255, 255, 0.95);
+  --glass-edge: rgba(16, 24, 39, 0.1);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font: Sora, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Microsoft JhengHei UI", "Microsoft YaHei UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --blue-text: #6f9cff;
+    --blue-wash: rgba(111, 156, 255, 0.18);
+    --blue-wash-strong: rgba(111, 156, 255, 0.3);
+    --green-text: #3ddc8a;
+    --danger: #f2735f;
+    --danger-wash: rgba(242, 115, 95, 0.18);
+    --ink: #eceff5;
+    --ink-2: #a9b1c2;
+    --ink-3: #7d8699;
+    --page: #0e121b;
+    --sidebar: #0a0d14;
+    --card: #171c28;
+    --card-hover: #1b2130;
+    --border: rgba(255, 255, 255, 0.1);
+    --divider: rgba(255, 255, 255, 0.07);
+    --hover: rgba(255, 255, 255, 0.06);
+    --field: rgba(255, 255, 255, 0.07);
+    --shadow: rgba(0, 0, 0, 0.35);
+    --shadow-strong: rgba(0, 0, 0, 0.5);
+    --heat-0: rgba(255, 255, 255, 0.07);
+    --heat-1: #1d3578;
+    --heat-2: #2450b8;
+    --heat-3: #2f6bea;
+    --heat-4: #5c93ff;
+    --glass: rgba(24, 28, 40, 0.95);
+    --glass-edge: rgba(255, 255, 255, 0.12);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --blue-text: #6f9cff;
+  --blue-wash: rgba(111, 156, 255, 0.18);
+  --blue-wash-strong: rgba(111, 156, 255, 0.3);
+  --green-text: #3ddc8a;
+  --danger: #f2735f;
+  --danger-wash: rgba(242, 115, 95, 0.18);
+  --ink: #eceff5;
+  --ink-2: #a9b1c2;
+  --ink-3: #7d8699;
+  --page: #0e121b;
+  --sidebar: #0a0d14;
+  --card: #171c28;
+  --card-hover: #1b2130;
+  --border: rgba(255, 255, 255, 0.1);
+  --divider: rgba(255, 255, 255, 0.07);
+  --hover: rgba(255, 255, 255, 0.06);
+  --field: rgba(255, 255, 255, 0.07);
+  --shadow: rgba(0, 0, 0, 0.35);
+  --shadow-strong: rgba(0, 0, 0, 0.5);
+  --heat-0: rgba(255, 255, 255, 0.07);
+  --heat-1: #1d3578;
+  --heat-2: #2450b8;
+  --heat-3: #2f6bea;
+  --heat-4: #5c93ff;
+  --glass: rgba(24, 28, 40, 0.95);
+  --glass-edge: rgba(255, 255, 255, 0.12);
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+input, select { font: inherit; color: inherit; }
+svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+html.still *, html.still *::before, html.still *::after { animation: none !important; transition: none !important; }
