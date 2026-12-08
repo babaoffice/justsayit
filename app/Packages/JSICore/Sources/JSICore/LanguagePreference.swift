@@ -94,6 +94,15 @@ public enum LanguagePreference {
     normalized(defaults.stringArray(forKey: defaultsKey) ?? []).filter { byCode[$0] != nil }
   }
 
+  /// True once the user has chosen (also when they chose Auto, which is saved as an empty list): the first-run
+  /// language step is shown only while this is false.
+  public static func isSet(_ defaults: UserDefaults = .standard) -> Bool {
+    defaults.object(forKey: defaultsKey) != nil
+  }
+
+  /// The Primary language: the first of the saved list (nil = Auto).
+  public static func primary(_ defaults: UserDefaults = .standard) -> String? { stored(defaults).first }
+
   public static func save(_ codes: [String], to defaults: UserDefaults = .standard) {
     defaults.set(normalized(codes).filter { byCode[$0] != nil }, forKey: defaultsKey)
   }

@@ -23,13 +23,17 @@ public func chooseLanguage(probs: [String: Float]) -> String {
 /// Like `chooseLanguage(probs:)`, but only picks from the languages the user speaks.
 ///
 /// - An empty `preferred` means Auto: exactly today's behaviour.
+/// - `preferred` is ordered: the first language is the Primary one and gets a small prior (`primaryPrior`, 0.10)
+///   added to its probability (to the Chinese group's when it is "yue" or "zh") before the comparison below.
 /// - Otherwise only codes in `preferred` can win. "zh" and "yue" are compared as one Chinese group (their
-///   probabilities are added), because Whisper splits Chinese speech between the two. The group wins when it has at
-///   least as much probability as the best other preferred language, or when it reaches 0.25 (as in Auto, so
-///   Cantonese mixed with English still goes to SenseVoice). Inside the group: only "yue" preferred gives "yue",
-///   only "zh" gives "zh", both give "yue" when yue > zh and "zh" otherwise.
+///   probabilities are added). The group wins when it has at least as much (prior included) as the best other
+///   preferred language, or when its probability reaches 0.25 (as in Auto, so Cantonese mixed with English still
+///   goes to SenseVoice). Inside the group: only "yue" preferred gives "yue", only "zh" gives "zh", both give
+///   "yue" when yue > zh and "zh" otherwise.
 /// - Ties between other languages go to the alphabetically first code. If no preferred language has any
 ///   probability (or `probs` is empty), the first preferred language is returned.
+public let primaryPrior: Float = 0.10
+
 public func chooseLanguage(probs: [String: Float], preferred: [String]) -> String {
   let prefs = LanguagePreference.normalized(preferred)
   if prefs.isEmpty { return chooseLanguage(probs: probs) }
@@ -39,18 +43,22 @@ public func chooseLanguage(probs: [String: Float], preferred: [String]) -> Strin
     return hasYue ? "yue" : "zh"
   }
   func resolved(_ code: String) -> String { chineseLanguages.contains(code) ? chinese() : code }
+  let primary = prefs[0]
+  func prior(_ code: String) -> Float { code == primary ? primaryPrior : 0 }
 
-  var best: (code: String, mass: Float)?
+  var best: (code: String, mass: Float, raw: Float)?
   for code in prefs where !chineseLanguages.contains(code) {
-    let m = probs[code] ?? 0
+    let raw = probs[code] ?? 0
+    let m = raw + prior(code)
     if let b = best, !(m > b.mass || (m == b.mass && code < b.code)) { continue }
-    best = (code, m)
+    best = (code, m, raw)
   }
-  guard hasYue || hasZh else { return best.map { $0.mass > 0 ? $0.code : resolved(prefs[0]) } ?? "en" }
-  let chineseMass = (probs["zh"] ?? 0) + (probs["yue"] ?? 0)
+  guard hasYue || hasZh else { return best.map { $0.raw > 0 ? $0.code : resolved(prefs[0]) } ?? "en" }
+  let chineseRaw = (probs["zh"] ?? 0) + (probs["yue"] ?? 0)
+  let chineseMass = chineseRaw + (chineseLanguages.contains(primary) ? primaryPrior : 0)
   guard let b = best else { return chinese() }
-  if chineseMass == 0 && b.mass == 0 { return resolved(prefs[0]) }
-  return chineseMass >= 0.25 || chineseMass >= b.mass ? chinese() : b.code
+  if chineseRaw == 0 && b.raw == 0 { return resolved(prefs[0]) }
+  return chineseRaw >= 0.25 || chineseMass >= b.mass ? chinese() : b.code
 }
 
 /// True only for Chinese ("zh") and Cantonese ("yue"): the languages SenseVoice transcribes.

@@ -35,17 +35,22 @@ pub fn choose_language(lang_probs: &[(String, f32)]) -> String {
     best.map(|(k, _)| k.to_string()).unwrap_or_else(|| "en".to_string())
 }
 
+/// The small prior the Primary (first) preferred language gets, see [`choose_language_preferred`].
+pub const PRIMARY_PRIOR: f32 = 0.10;
+
 /// Like [`choose_language`], but only picks from the languages the user speaks ("Languages you speak").
 /// Port of `chooseLanguage(probs:preferred:)` in `Guard.swift`.
 ///
 /// - An empty `preferred` means Auto: exactly [`choose_language`].
+/// - `preferred` is ordered: the first language is the Primary one and gets [`PRIMARY_PRIOR`] added to its
+///   probability (to the Chinese group's when it is "yue" or "zh") before the comparison below.
 /// - Otherwise only codes in `preferred` can win. "zh" and "yue" are compared as one Chinese group (their
-///   probabilities are added). The group wins when it has at least as much probability as the best other preferred
-///   language, or when it reaches 0.25 (as in Auto, so Cantonese mixed with English still goes to SenseVoice).
-///   Inside the group: only "yue" preferred gives "yue", only "zh" gives "zh", both give "yue" when yue > zh and
-///   "zh" otherwise.
-/// - Ties between other languages go to the alphabetically first code. If no preferred language has any
-///   probability (or `lang_probs` is empty), the first preferred language is returned.
+///   probabilities are added). The group wins when it has at least as much (prior included) as the best other
+///   preferred language, or when its probability reaches 0.25 (as in Auto, so Cantonese mixed with English still
+///   goes to SenseVoice). Inside the group: only "yue" preferred gives "yue", only "zh" gives "zh", both give
+///   "yue" when yue > zh and "zh" otherwise.
+/// - Ties between other languages go to the Primary, else the alphabetically first code. If no preferred
+///   language has any probability (or `lang_probs` is empty), the first preferred language is returned.
 pub fn choose_language_preferred(lang_probs: &[(String, f32)], preferred: &[String]) -> String {
     let prefs = normalize_codes(preferred);
     if prefs.is_empty() {
@@ -65,30 +70,35 @@ pub fn choose_language_preferred(lang_probs: &[(String, f32)], preferred: &[Stri
         }
     };
     let resolved = |c: &str| if crate::is_chinese(c) { chinese() } else { c.to_string() };
+    let primary = prefs[0].as_str();
+    let prior = |c: &str| if c == primary { PRIMARY_PRIOR } else { 0.0 };
 
-    let mut best: Option<(&str, f32)> = None;
+    // (code, probability with prior, raw probability)
+    let mut best: Option<(&str, f32, f32)> = None;
     for code in prefs.iter().filter(|c| !crate::is_chinese(c)) {
-        let m = prob(code);
-        if let Some((bc, bm)) = best {
+        let raw = prob(code);
+        let m = raw + prior(code);
+        if let Some((bc, bm, _)) = best {
             if !(m > bm || (m == bm && code.as_str() < bc)) {
                 continue;
             }
         }
-        best = Some((code.as_str(), m));
+        best = Some((code.as_str(), m, raw));
     }
     if !has_yue && !has_zh {
         return match best {
-            Some((c, m)) if m > 0.0 => c.to_string(),
+            Some((c, _, raw)) if raw > 0.0 => c.to_string(),
             Some(_) => resolved(&prefs[0]),
             None => "en".to_string(),
         };
     }
-    let chinese_mass = prob("zh") + prob("yue");
-    let Some((bc, bm)) = best else { return chinese() };
-    if chinese_mass == 0.0 && bm == 0.0 {
+    let chinese_raw = prob("zh") + prob("yue");
+    let chinese_mass = chinese_raw + if crate::is_chinese(primary) { PRIMARY_PRIOR } else { 0.0 };
+    let Some((bc, bm, braw)) = best else { return chinese() };
+    if chinese_raw == 0.0 && braw == 0.0 {
         return resolved(&prefs[0]);
     }
-    if chinese_mass >= 0.25 || chinese_mass >= bm { chinese() } else { bc.to_string() }
+    if chinese_raw >= 0.25 || chinese_mass >= bm { chinese() } else { bc.to_string() }
 }
 
 /// Lower-cases the codes and drops empty and repeated ones (keeping the first of each).
@@ -142,7 +152,7 @@ mod tests {
     #[test]
     fn indonesian_is_never_chosen_when_not_preferred() {
         // Kenny's case: Whisper puts Indonesian on top, but he only speaks Cantonese and English.
-        let probs = [("id", 0.55), ("en", 0.25), ("yue", 0.1), ("zh", 0.05), ("ms", 0.05)];
+        let probs = [("id", 0.55), ("en", 0.3), ("yue", 0.07), ("zh", 0.03), ("ms", 0.05)];
         assert_eq!(lang_pref(&probs, &["yue", "en"]), "en");
         assert_eq!(lang_pref(&[("id", 0.6), ("en", 0.05), ("yue", 0.2), ("zh", 0.15)], &["yue", "en"]), "yue");
     }
@@ -188,6 +198,19 @@ mod tests {
     }
 
     #[test]
+    fn primary_gets_a_small_prior() {
+        assert_eq!(lang_pref(&[("en", 0.30), ("yue", 0.22), ("id", 0.48)], &["yue", "en"]), "yue");
+        assert_eq!(lang_pref(&[("en", 0.20), ("yue", 0.22), ("id", 0.58)], &["en", "yue"]), "en");
+        assert_eq!(lang_pref(&[("ja", 0.30), ("en", 0.35)], &["ja", "en"]), "ja");
+        assert_eq!(lang_pref(&[("ja", 0.30), ("en", 0.35)], &["en", "ja"]), "en");
+        assert_eq!(lang_pref(&[("ja", 0.15), ("en", 0.60)], &["ja", "en"]), "en");
+        assert_eq!(lang_pref(&[("zh", 0.12), ("yue", 0.08), ("en", 0.28)], &["zh", "yue", "en"]), "zh");
+        assert_eq!(lang_pref(&[("zh", 0.08), ("yue", 0.12), ("en", 0.28)], &["zh", "yue", "en"]), "yue");
+        assert_eq!(lang_pref(&[("fr", 1.0)], &["ja", "en"]), "ja");
+        assert_eq!(lang_pref(&[("en", 0.5), ("fr", 0.5)], &["ja", "en"]), "en");
+    }
+
+    #[test]
     fn only_preferred_codes_can_win() {
         assert_eq!(lang_pref(&[("fr", 0.9), ("de", 0.1)], &["de", "ja"]), "de");
         // nothing preferred has any probability: the first preferred language
@@ -196,7 +219,9 @@ mod tests {
         assert_eq!(lang_pref(&[("fr", 1.0)], &["yue", "en"]), "yue");
         assert_eq!(lang_pref(&[("fr", 1.0)], &["en", "yue"]), "en");
         // ties go to the alphabetically first code; the codes are cleaned
-        assert_eq!(lang_pref(&[("fr", 0.5), ("de", 0.5)], &["fr", "de"]), "de");
+        assert_eq!(lang_pref(&[("fr", 0.5), ("de", 0.5)], &["fr", "de"]), "fr"); // the Primary wins a tie
+        assert_eq!(lang_pref(&[("fr", 0.5), ("de", 0.5)], &["de", "fr"]), "de");
+        assert_eq!(lang_pref(&[("fr", 0.5), ("de", 0.5), ("es", 0.5)], &["it", "fr", "de", "es"]), "de");
         assert_eq!(lang_pref(&[("en", 0.6), ("id", 0.4)], &["", "EN", "en"]), "en");
     }
 

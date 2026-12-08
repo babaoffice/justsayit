@@ -5,7 +5,7 @@ import Testing
 @Suite struct PreferredRoutingTests {
   // Kenny's case: Whisper puts Indonesian on top, but he only speaks Cantonese and English.
   @Test func indonesianIsNeverChosenWhenNotPreferred() {
-    let probs: [String: Float] = ["id": 0.55, "en": 0.25, "yue": 0.1, "zh": 0.05, "ms": 0.05]
+    let probs: [String: Float] = ["id": 0.55, "en": 0.3, "yue": 0.07, "zh": 0.03, "ms": 0.05]
     let r = chooseLanguage(probs: probs, preferred: ["yue", "en"])
     #expect(["yue", "en"].contains(r))
     #expect(r == "en")
@@ -51,6 +51,24 @@ import Testing
     #expect(chooseLanguage(probs: ["en": 0.8, "yue": 0.2], preferred: ["yue", "en"]) == "en")
   }
 
+  @Test func primaryGetsASmallPrior() {
+    // Cantonese primary: 0.22 + 0.10 beats English 0.30 (without the prior English would win)
+    #expect(chooseLanguage(probs: ["en": 0.30, "yue": 0.22, "id": 0.48], preferred: ["yue", "en"]) == "yue")
+    // English primary: 0.20 + 0.10 beats the Chinese group 0.22 (the group is below the 0.25 code-switch line)
+    #expect(chooseLanguage(probs: ["en": 0.20, "yue": 0.22, "id": 0.58], preferred: ["en", "yue"]) == "en")
+    // and the order decides near-ties between other languages
+    #expect(chooseLanguage(probs: ["ja": 0.30, "en": 0.35], preferred: ["ja", "en"]) == "ja")
+    #expect(chooseLanguage(probs: ["ja": 0.30, "en": 0.35], preferred: ["en", "ja"]) == "en")
+    // the prior is small: a clear second language still wins
+    #expect(chooseLanguage(probs: ["ja": 0.15, "en": 0.60], preferred: ["ja", "en"]) == "en")
+    // Chinese primary: the prior goes to the group (zh + yue), not to one of them
+    #expect(chooseLanguage(probs: ["zh": 0.12, "yue": 0.08, "en": 0.28], preferred: ["zh", "yue", "en"]) == "zh")
+    #expect(chooseLanguage(probs: ["zh": 0.08, "yue": 0.12, "en": 0.28], preferred: ["zh", "yue", "en"]) == "yue")
+    // the prior never makes up a language that has no probability at all
+    #expect(chooseLanguage(probs: ["fr": 1.0], preferred: ["ja", "en"]) == "ja")
+    #expect(chooseLanguage(probs: ["en": 0.5, "fr": 0.5], preferred: ["ja", "en"]) == "en")
+  }
+
   @Test func onlyPreferredCodesCanWin() {
     #expect(chooseLanguage(probs: ["fr": 0.9, "de": 0.1], preferred: ["de", "ja"]) == "de")
     // nothing preferred has any mass: the first preferred language
@@ -62,7 +80,9 @@ import Testing
 
   @Test func tiesAreDeterministic() {
     for _ in 0..<20 {
-      #expect(chooseLanguage(probs: ["fr": 0.5, "de": 0.5], preferred: ["fr", "de"]) == "de")
+      #expect(chooseLanguage(probs: ["fr": 0.5, "de": 0.5], preferred: ["fr", "de"]) == "fr")  // the Primary wins a tie
+      #expect(chooseLanguage(probs: ["fr": 0.5, "de": 0.5], preferred: ["de", "fr"]) == "de")
+      #expect(chooseLanguage(probs: ["fr": 0.5, "de": 0.5, "es": 0.5], preferred: ["it", "fr", "de", "es"]) == "de")  // else the alphabetical first
       #expect(chooseLanguage(probs: ["de": 0.5, "fr": 0.5], preferred: ["de", "fr"]) == "de")
     }
   }
@@ -106,6 +126,17 @@ import Testing
     #expect(LanguagePreference.suggestion(fromLocales: ["nb-NO", "ja-JP"]) == ["no", "ja"])
     #expect(LanguagePreference.suggestion(fromLocales: ["xx-YY"]).isEmpty)
     #expect(LanguagePreference.suggestion(fromLocales: []).isEmpty)
+  }
+
+  @Test func isSetOnlyAfterSaving() throws {
+    let d = try #require(UserDefaults(suiteName: "jsi-test-\(UUID().uuidString)"))
+    #expect(!LanguagePreference.isSet(d))
+    #expect(LanguagePreference.primary(d) == nil)
+    LanguagePreference.save([], to: d)   // "Skip (Auto)"
+    #expect(LanguagePreference.isSet(d))
+    #expect(LanguagePreference.primary(d) == nil)
+    LanguagePreference.save(["yue", "en"], to: d)
+    #expect(LanguagePreference.primary(d) == "yue")
   }
 
   @Test func storedRoundTrip() throws {
