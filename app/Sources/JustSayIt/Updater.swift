@@ -24,6 +24,10 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStand
     return !((info["SUFeedURL"] as? String) ?? "").isEmpty && !((info["SUPublicEDKey"] as? String) ?? "").isEmpty
   }()
 
+  /// True from the moment Sparkle is about to install and relaunch: the quit it causes must not ask "Quit JustSayIt?".
+  /// Written from Sparkle's callbacks, read by the app delegate's terminate check (both on the main thread).
+  nonisolated(unsafe) static var isInstallingUpdate = false
+
   private var controller: SPUStandardUpdaterController?
   private var started = false
   private var cancellables = Set<AnyCancellable>()
@@ -81,6 +85,13 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStand
   nonisolated func standardUserDriverWillShowModalAlert() {
     MainActor.assumeIsolated { NSApp.activate(ignoringOtherApps: true) }
   }
+
+  // MARK: an update is being installed: the quit that follows is Sparkle's, not the user's
+
+  nonisolated func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) { Self.isInstallingUpdate = true }
+  nonisolated func updaterWillRelaunchApplication(_ updater: SPUUpdater) { Self.isInstallingUpdate = true }
+  /// If the install is abandoned (an error after "will install"), a later user Quit must ask again.
+  nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: Error) { Self.isInstallingUpdate = false }
 
   // MARK: update test copy only
 

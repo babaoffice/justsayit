@@ -47,6 +47,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationDidFinishLaunching(_ note: Notification) {
     UserDefaults.standard.register(defaults: [Self.showCardKey: true])
+    // Shutdown / restart / logout: no "Quit?" dialog (it would hold the system up).
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willPowerOffNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.systemIsShuttingDown = true }
+    }
     installMainMenu()
     escape.onEscape = { [weak self] in self?.escapePressed() }
     card.onVisibilityChange = { [weak self] in self?.refreshEscapeMonitor() }
@@ -134,10 +138,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     return true
   }
 
-  /// Quit (menu or ⌘Q) is handled by `beginQuit`, which leaves with `exit(0)` once the engine is released.
+  /// The app lives in the menu bar: closing the window (⌘W, the red button) must never end it.
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+  /// The user's own Quit (⌘Q, the menu item, the Dock) asks first; Sparkle's relaunch and logout / restart / shutdown do not
+  /// (see `QuitPolicy`). SIGTERM / SIGHUP / SIGINT never come here: they go straight to `beginQuit`.
+  /// Whatever is confirmed is handled by `beginQuit`, which leaves with `exit(0)` once the engine is released.
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    if quitting { return .terminateCancel }   // already on the way out
+    let reason: QuitReason = systemIsShuttingDown ? .system : Self.currentQuitReason()
+    if QuitPolicy.shouldPrompt(reason: reason, updating: AppUpdater.isInstallingUpdate) {
+      guard !confirmingQuit, confirmQuit() else { return .terminateCancel }
+    }
     beginQuit()
     return .terminateCancel
+  }
+
+  /// Set by NSWorkspace when the Mac is about to power off (shut down, restart, logout with apps closing).
+  private var systemIsShuttingDown = false
+  private var confirmingQuit = false
+
+  /// The reason in the Apple event that triggered this terminate, if the system sent one.
+  private static func currentQuitReason() -> QuitReason {
+    guard let event = NSAppleEventManager.shared().currentAppleEvent,
+          event.eventClass == AEEventClass(kCoreEventClass), event.eventID == AEEventID(kAEQuitApplication) else { return .user }
+    let key = AEKeyword(kAEQuitReason)
+    guard let d = event.paramDescriptor(forKeyword: key) ?? event.attributeDescriptor(forKeyword: key) else { return .user }
+    return QuitReason(appleEventReason: d.enumCodeValue != 0 ? d.enumCodeValue : d.typeCodeValue)
+  }
+
+  /// "Quit JustSayIt?" with Quit (destructive) and Cancel (default, Esc). A second ⌘Q within 1.5 s of the first, while
+  /// the alert is up, also confirms. Brings the app forward first: it is a menu-bar app and the alert would open behind.
+  private func confirmQuit() -> Bool {
+    confirmingQuit = true
+    defer { confirmingQuit = false }
+    NSApp.activate(ignoringOtherApps: true)
+    let alert = NSAlert()
+    alert.alertStyle = .warning
+    alert.messageText = "Quit JustSayIt?"
+    alert.informativeText = "Your dictation key will stop working until you open JustSayIt again."
+    alert.addButton(withTitle: "Cancel")   // the first button is the default (Return); AppKit also gives a "Cancel" button Esc
+    alert.addButton(withTitle: "Quit").hasDestructiveAction = true
+    let firstPress = Date()
+    let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+      let isCmdQ = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command && event.charactersIgnoringModifiers?.lowercased() == "q"
+      guard isCmdQ else { return event }
+      if !event.isARepeat, QuitPolicy.isDoubleQuit(firstPress: firstPress, now: Date()) { NSApp.stopModal(withCode: .alertSecondButtonReturn) }
+      return nil   // the ⌘Q that opened the alert never re-opens it; a late one does nothing
+    }
+    defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+    return alert.runModal() == .alertSecondButtonReturn
   }
 
   /// Quit (menu or ⌘Q) and SIGTERM / SIGHUP / SIGINT (logout, `kill`, Ctrl-C) all end here.
@@ -194,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     submenu("JustSayIt", [
       NSMenuItem(title: "Hide JustSayIt", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
       .separator(),
-      NSMenuItem(title: "Quit JustSayIt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
+      NSMenuItem(title: "Quit JustSayIt…", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
     ])
     submenu("Edit", [
       NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
@@ -475,7 +525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let about = NSMenuItem(title: "About JustSayIt \(Self.version)", action: #selector(showAbout), keyEquivalent: "")
     about.target = self
     menu.addItem(about)
-    menu.addItem(NSMenuItem(title: "Quit JustSayIt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    menu.addItem(NSMenuItem(title: "Quit JustSayIt…", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
   }
 
   @objc private func pickMode(_ sender: NSMenuItem) {
