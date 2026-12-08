@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the self-contained app and wrap it in a disk image for Apple silicon Macs (macOS 14+):
+# Build the app (code only, about 40 MB; the models download on first run) and wrap it in a disk image for Apple silicon Macs (macOS 14+):
 #   tools/build-dmg.sh      -> ~/projects/justsayit/dist/JustSayIt-<version>-arm64.dmg
 # The image holds JustSayIt.app and an /Applications shortcut. It is signed ad hoc (no Developer ID on this Mac),
 # so on another Mac the first launch needs right-click > Open (or System Settings > Privacy & Security > Open Anyway).

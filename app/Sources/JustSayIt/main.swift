@@ -47,11 +47,16 @@ if let i = args.firstIndex(of: "--selftest") {
     sem.signal()
   }
   sem.wait()
-  exit(code)
+  // _exit, not exit: exit() runs llama.cpp's static destructors, and its Metal device asserts (abort, exit code 134)
+  // when the cleanup model is still half loaded, as in raw mode. Nothing is left to flush.
+  fflush(stdout)
+  _exit(code)
 }
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.accessory)
-app.run()
+MainActor.assumeIsolated {
+  let app = NSApplication.shared
+  let delegate = AppDelegate()
+  app.delegate = delegate
+  app.setActivationPolicy(.accessory)
+  app.run()
+}

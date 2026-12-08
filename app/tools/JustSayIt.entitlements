@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <!-- Hardened runtime blocks microphone access unless this is set. Nothing else is requested. -->
+  <!-- Hardened runtime blocks microphone access unless this is set. -->
   <key>com.apple.security.device.audio-input</key><true/>
+  <!-- Tested 2026-12-08: without this the app cannot load its own ad-hoc-signed whisper/llama frameworks
+       ("different Team IDs"). Ad-hoc signing has no Team ID, so library validation can never pass.
+       Only the two frameworks inside the bundle are loaded; DYLD_* injection stays blocked by the hardened runtime.
+       Remove this once the app and frameworks are signed with one Developer ID. -->
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
 </dict></plist>

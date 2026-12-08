@@ -1,24 +1,24 @@
 import AppKit
 import AVFoundation
+import JSICore
+import JSIEngine
 import ServiceManagement
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
   private let hotkey = HotkeyMonitor()
   private let recorder = Recorder()
   private let overlay = Overlay()
-  private let engine = EngineManager()
+  private let engine = EngineController()
 
-  private var health: Health?
   private var recording = false
   private var recordStart = Date()
   private var processing = false
   private var recent: [(text: String, lang: String?)] = []
-  private var mode: EngineManager.Mode = EngineManager.Mode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .spoken
-  private var pollTimer: Timer?
-
-  static let vocabURL = FileManager.default.homeDirectoryForCurrentUser
-    .appendingPathComponent("Library/Application Support/JustSayIt/vocab.txt")
+  private var mode: Mode = Mode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .spoken
+  static let vocabURL = JSIPaths.supportDirectory.appendingPathComponent("vocab.txt")
+  static let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.3.0"
 
   func applicationDidFinishLaunching(_ note: Notification) {
     setIcon(recording: false)
@@ -38,36 +38,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     hotkey.onCancel = { [weak self] in self?.cancelRecording() }
     hotkey.start()
 
-    Task { await pollHealth() }
-    pollTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-      Task { await self?.pollHealth() }
-    }
+    // Models first (check / download), then the in-process engine. The menu and overlay read the status from it.
+    engine.start()
   }
 
-  func applicationWillTerminate(_ note: Notification) { engine.stop() }
-
-  // MARK: engine status
-
-  private func pollHealth() async {
-    let h = await EngineManager.health()
-    await MainActor.run {
-      health = h
-      if h == nil { engine.startIfNeeded() }
-    }
-  }
-
-  private var statusText: String {
-    guard let h = health else { return engine.isChildRunning ? "Starting…" : "Engine not running" }
-    if let why = h.notReadyMessage { return why }
-    if !h.llm && mode != .raw { return "Ready – cleanup loading" }
-    return "Ready"
+  func applicationWillTerminate(_ note: Notification) {
+    // Leave without exit()'s static destructors: llama.cpp's Metal device aborts there if the cleanup model is
+    // still loading (a crash report on Quit). There is nothing else to save.
+    UserDefaults.standard.synchronize()
+    _exit(0)
   }
 
   // MARK: push-to-talk
 
   private func beginRecording() {
     guard !recording, !processing else { return }
-    if let why = health?.notReadyMessage {   // models still downloading / engine still starting
+    if let why = engine.notReadyMessage {   // models still downloading / loading
       overlay.showError(why)
       return
     }
@@ -99,21 +85,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     recording = false
     setIcon(recording: false)
     let held = Date().timeIntervalSince(recordStart)
-    let wav = recorder.stop()
-    if held < 0.3 { overlay.hide(); return }
-    guard health != nil else { overlay.showError("Engine not running – see menu"); return }
+    let samples = recorder.stop()
+    if held < 0.3 || samples.isEmpty { overlay.hide(); return }
     processing = true
     overlay.showProcessing()
     let mode = self.mode
     Task {
       do {
-        let r = try await EngineManager.transcribe(wav: wav, mode: mode)
-        await MainActor.run { self.deliver(r.text, lang: r.lang) }
+        let r = try await engine.transcribe(samples, mode: mode)
+        deliver(r.text, lang: r.lang)
       } catch {
-        await MainActor.run {
-          self.processing = false
-          self.overlay.showError("Failed: \(error.localizedDescription)")
-        }
+        processing = false
+        overlay.showError("Failed: \(error.localizedDescription)")
       }
     }
   }
@@ -121,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func deliver(_ text: String, lang: String?) {
     processing = false
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !clean.isEmpty else { overlay.showError("Didn't catch that"); return }
+    guard !clean.isEmpty else { overlay.showNotice("No speech heard"); return }
     recent.insert((clean, lang), at: 0)   // memory only, never written to disk; gone when the app quits
     if recent.count > 10 { recent.removeLast() }
     if Paster.paste(clean) {
@@ -148,14 +131,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func menuWillOpen(_ menu: NSMenu) {
     menu.removeAllItems()
-    let status = NSMenuItem(title: statusText, action: nil, keyEquivalent: "")
+    let status = NSMenuItem(title: engine.statusText(mode: mode), action: nil, keyEquivalent: "")
     status.isEnabled = false
     menu.addItem(status)
     menu.addItem(.separator())
 
     let modeItem = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
     let sub = NSMenu()
-    for (m, title) in [(EngineManager.Mode.spoken, "Spoken (口語)"), (.written, "Written (書面語)"), (.raw, "Raw (no cleanup)")] {
+    for (m, title) in [(Mode.spoken, "Spoken (口語)"), (.written, "Written (書面語)"), (.raw, "Raw (no cleanup)")] {
       let it = NSMenuItem(title: title, action: #selector(pickMode(_:)), keyEquivalent: "")
       it.target = self
       it.representedObject = m.rawValue
@@ -194,29 +177,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(recentItem)
 
     menu.addItem(.separator())
-    let log = NSMenuItem(title: "Open Engine Log", action: #selector(openLog), keyEquivalent: "")
-    log.target = self
-    menu.addItem(log)
     let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
     login.target = self
     login.state = SMAppService.mainApp.status == .enabled ? .on : .off
     menu.addItem(login)
     menu.addItem(.separator())
+    let about = NSMenuItem(title: "About JustSayIt \(Self.version)", action: #selector(showAbout), keyEquivalent: "")
+    about.target = self
+    menu.addItem(about)
     menu.addItem(NSMenuItem(title: "Quit JustSayIt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
   }
 
   @objc private func pickMode(_ sender: NSMenuItem) {
-    guard let raw = sender.representedObject as? String, let m = EngineManager.Mode(rawValue: raw) else { return }
+    guard let raw = sender.representedObject as? String, let m = Mode(rawValue: raw) else { return }
     mode = m
     UserDefaults.standard.set(raw, forKey: "mode")
   }
 
   @objc private func editVocab() {
-    let fm = FileManager.default
-    EngineManager.makePrivateDir(Self.vocabURL.deletingLastPathComponent())
-    if !fm.fileExists(atPath: Self.vocabURL.path) {
-      fm.createFile(atPath: Self.vocabURL.path, contents: Data(), attributes: [.posixPermissions: 0o600])
-    }
+    _ = try? Vocabulary.load()   // creates the private folder and vocab.txt (with a few starter words) if missing
     let textEdit = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
     NSWorkspace.shared.open([Self.vocabURL], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
   }
@@ -227,9 +206,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     if let t = sender.representedObject as? String { Paster.copy(t) }
   }
 
-  @objc private func openLog() {
-    EngineManager.prepareLog()
-    NSWorkspace.shared.open(EngineManager.logURL)
+  @objc private func showAbout() {
+    NSApp.activate(ignoringOtherApps: true)
+    let credits = NSAttributedString(
+      string: "Hold Right Option, speak, release. Everything runs on this Mac, offline once the models are downloaded.",
+      attributes: [.font: NSFont.systemFont(ofSize: 11)])
+    NSApp.orderFrontStandardAboutPanel(options: [
+      .applicationName: "JustSayIt",
+      .applicationVersion: Self.version,
+      .version: "",
+      .credits: credits,
+    ])
   }
 
   @objc private func toggleLogin() {

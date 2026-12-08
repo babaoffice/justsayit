@@ -49,6 +49,8 @@ final class Overlay {
   func showListening() { show("Listening", meter: true) }
   func showProcessing() { show("Processing…", meter: false) }
   func showError(_ text: String) { show(text, meter: false); hide(after: 3.5) }
+  /// A short, neutral message (not an error), e.g. "No speech heard".
+  func showNotice(_ text: String) { show(text, meter: false); hide(after: 1.5) }
 
   func setLevel(_ level: Float) { meter.push(level) }
 

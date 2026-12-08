@@ -12,7 +12,7 @@ public enum CleanupMode: String, Sendable, CaseIterable {
 public enum Prompts {
   /// The raw template for a prompt file, e.g. `template(named: "spoken_other")`. Throws if the resource is missing.
   public static func template(named name: String) throws -> String {
-    guard let url = Bundle.module.url(forResource: name, withExtension: "txt", subdirectory: "prompts") else {
+    guard let url = JSIResources.bundle.url(forResource: name, withExtension: "txt", subdirectory: "prompts") else {
       throw PromptError.missingResource(name)
     }
     return try String(contentsOf: url, encoding: .utf8)

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# End-to-end check of the installed app: make a Cantonese WAV, run `JustSayIt --selftest <wav>` (the app posts it to
-# the engine it started on 47821 and prints the JSON), and verify the result has a non-empty "text" and "lang".
-# Does not quit, restart or reinstall the app. Needs macOS `say`/`afconvert` and python3.
+# End-to-end check of an app binary: make a Cantonese WAV, run `JustSayIt --selftest <wav>` (the app runs it through
+# its own in-process engine: VAD, language, ASR, cleanup, and prints the JSON), and verify "text" and "lang".
+# Does not quit, restart or reinstall the app. Needs macOS `say`/`afconvert` and python3, and the models downloaded.
+# Point it at a built bundle to prove the embedded frameworks load:
+#   tools/selftest.sh .build/package/JustSayIt.app/Contents/MacOS/JustSayIt
 #   tools/selftest.sh [path/to/JustSayIt]      (default /Applications/JustSayIt.app/Contents/MacOS/JustSayIt)
 set -euo pipefail
 APP_BIN="${1:-/Applications/JustSayIt.app/Contents/MacOS/JustSayIt}"
-PORT="${JUSTSAYIT_PORT:-47821}"
 TIMEOUT="${SELFTEST_TIMEOUT:-90}"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
@@ -20,15 +21,8 @@ say -v Sinji "我哋今日去開會，聽日再傾" -o "$DIR/yue.aiff"
 afconvert -f WAVE -d LEI16@16000 -c 1 "$DIR/yue.aiff" "$DIR/yue.wav"
 [ -s "$DIR/yue.wav" ] || fail "could not make the test WAV"
 
-# 2. the engine the app uses must be up (the app starts it; we never start or stop anything here)
-if ! curl -fsS -m 5 "http://127.0.0.1:$PORT/health" >"$DIR/health.json" 2>/dev/null; then
-  fail "engine not answering on 127.0.0.1:$PORT (is JustSayIt running?)"
-fi
-python3 - "$DIR/health.json" <<'PY' || fail "engine is up but models are not ready yet"
-import json, sys
-h = json.load(open(sys.argv[1]))
-sys.exit(0 if h.get("asr") and h.get("llm") else 1)
-PY
+# 2. (no server to check: the engine runs inside the app binary; the models must already be downloaded once)
+[ -d "$HOME/Library/Application Support/JustSayIt/models" ] || fail "models not downloaded yet: open JustSayIt once and wait for 'Ready'"
 
 # 3. run the app's own --selftest, with a watchdog (macOS has no `timeout`)
 run_selftest() {  # run_selftest <mode> <outfile>
@@ -67,7 +61,7 @@ print(f'  ok  lang={j["lang"]} cleaned={j.get("cleaned")} asr={j.get("asr_ms")}m
 PY
 }
 
-echo "JustSayIt app self-test ($APP_BIN, engine :$PORT)"
+echo "JustSayIt app self-test ($APP_BIN)"
 run_selftest spoken "$DIR/spoken.json"; echo "spoken:"; check "$DIR/spoken.json" true  || fail "spoken result is wrong"
 run_selftest raw "$DIR/raw.json";       echo "raw:";    check "$DIR/raw.json" false   || fail "raw result is wrong"
 echo "PASS"

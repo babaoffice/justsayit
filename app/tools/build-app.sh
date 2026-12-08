@@ -1,30 +1,48 @@
 #!/usr/bin/env bash
-# Build JustSayIt.app (self-contained: Python + engine inside) in .build/package and, by default, install it in
-# ~/Applications. Needs only Apple's Command Line Tools and uv.
+# Build JustSayIt.app (all Swift: no Python, no local server) in .build/package and, by default, install it in
+# ~/Applications. Needs Apple's Command Line Tools and the native libraries from tools/fetch-vendor.sh.
+#   tools/fetch-vendor.sh             # once: sherpa-onnx, whisper.cpp, llama.cpp into Vendor/
 #   tools/build-app.sh                # build + install in ~/Applications (development copy)
 #   tools/build-app.sh --no-install   # build only (build-dmg.sh uses this)
-#   tools/build-app.sh --no-engine    # fast build without the bundled Python; the app then runs the engine from
-#                                     # ~/projects/justsayit/engine with uv (this Mac only)
+# The app holds only code (about 40 MB). The speech models (about 3.3 GB) download on first run.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-INSTALL=1; BUNDLE=1
+INSTALL=1
 for a in "$@"; do
   case "$a" in
     --no-install) INSTALL=0 ;;
-    --no-engine) BUNDLE=0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
-VERSION="0.2.0"
+VERSION="0.3.0"
 BUNDLE_ID="com.kennylim.justsayit"
 OUT=".build/package"
 APP="$OUT/JustSayIt.app"
 DEST="$HOME/Applications/JustSayIt.app"
 
+[ -d Vendor/whisper ] && [ -d Vendor/llama ] && [ -d Vendor/sherpa-onnx ] || { echo "Vendor/ is empty: run tools/fetch-vendor.sh first" >&2; exit 1; }
+
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)"
-rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
 cp "$BIN/JustSayIt" "$APP/Contents/MacOS/JustSayIt"
+
+# whisper.cpp and llama.cpp are dynamic frameworks (each with its own ggml). Take the copies SwiftPM put beside the
+# binary, else the ones in Vendor/. They ship as x86_64+arm64; this app is arm64 only, so thin them (saves ~22 MB).
+for fw in whisper llama; do
+  src="$BIN/$fw.framework"
+  [ -d "$src" ] || src="$(echo Vendor/$fw/build-apple/$fw.xcframework/macos-*/$fw.framework)"
+  [ -d "$src" ] || { echo "$fw.framework not found (run tools/fetch-vendor.sh)" >&2; exit 1; }
+  ditto "$src" "$APP/Contents/Frameworks/$fw.framework"
+  while IFS= read -r -d '' f; do
+    if lipo -info "$f" 2>/dev/null | grep -q "Architectures in the fat file"; then
+      lipo -thin arm64 "$f" -output "$f.arm64" && mv "$f.arm64" "$f"
+    fi
+  done < <(find "$APP/Contents/Frameworks/$fw.framework/Versions" -maxdepth 2 -type f -name "$fw" -print0)
+done
+
+# SwiftPM resource bundle of JSICore (prompts, models.json), read through Bundle.module.
+cp -R "$BIN/JSICore_JSICore.bundle" "$APP/Contents/Resources/JSICore_JSICore.bundle"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -41,20 +59,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>JustSayIt listens while you hold the push-to-talk key, to turn your speech into text.</string>
-  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-$([ "$BUNDLE" = 1 ] || echo '  <key>JustSayItDevEngine</key><true/>')
 </dict></plist>
 PLIST
 plutil -lint "$APP/Contents/Info.plist"
-
-# The engine: relocatable Python with its packages (cached, see bundle-python.sh) + server.py and prompts.
-if [ "$BUNDLE" = 1 ]; then
-  tools/bundle-python.sh
-  ditto .build/pybundle/python "$APP/Contents/Resources/python"
-  mkdir -p "$APP/Contents/Resources/engine"
-  cp ../engine/server.py "$APP/Contents/Resources/engine/server.py"
-  ditto ../engine/prompts "$APP/Contents/Resources/engine/prompts"
-fi
 
 # SIGNING AND WHAT IT MEANS FOR USERS
 # There is no Apple Developer ID on this Mac, so the app is signed ad hoc (like BabaTerm). Consequences:
@@ -64,28 +71,30 @@ fi
 #  - Ad-hoc signing proves nothing about who built the app; it only detects accidental change. Users who want to
 #    check a download compare the SHA-256 that build-dmg.sh writes next to the DMG.
 #  - No notarization. Notarizing needs a paid Apple Developer ID certificate (US$99/year): sign with
-#    `codesign --options runtime --timestamp --sign "Developer ID Application: ..."`, then `xcrun notarytool submit
-#    --wait` and `xcrun stapler staple`. The bundled Python's Mach-O files would need the same Developer ID signature
-#    (bundle-python.sh signs them ad hoc) and the entitlements below.
-#  - Hardened runtime is on for the app itself (blocks DYLD_* injection, debugger attach, unsigned code pages) with
-#    one entitlement: Microphone (a hardened app gets silence without it). It is NOT on for the bundled Python: the
-#    engine loads many separately signed extension modules (numpy, MLX, onnxruntime), so it would need
-#    disable-library-validation (and probably JIT entitlements for numba/ctypes), which cancels most of the
-#    protection. Not tried; the engine only listens on loopback and is guarded by the token (server.py).
+#    `codesign --options runtime --timestamp --sign "Developer ID Application: ..."` (frameworks first, then the app),
+#    then `xcrun notarytool submit --wait` and `xcrun stapler staple`.
+#  - Hardened runtime is on for the app (blocks DYLD_* injection, debugger attach, unsigned code pages) with one
+#    entitlement: Microphone (a hardened app gets silence without it). The two embedded frameworks are signed the same
+#    way first. Ad-hoc frameworks need disable-library-validation as well (reason in tools/JustSayIt.entitlements).
 # An ad-hoc signature normally changes with every build, which makes macOS forget the Microphone / Accessibility
 # permissions. Pinning the designated requirement to the bundle ID keeps them across rebuilds.
-# The Mach-O files in the bundled Python were signed by bundle-python.sh; this seals the app around them.
+for fw in "$APP"/Contents/Frameworks/*.framework; do
+  codesign --force --sign - --options runtime "$fw"
+done
 codesign --force --sign - --options runtime --entitlements tools/JustSayIt.entitlements \
   -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
 codesign --verify --deep --strict "$APP"
-if [ "$BUNDLE" = 1 ]; then
-  # Every Mach-O inside must carry a valid signature of its own (not only be covered by the app's resource seal).
-  bad=0
-  while IFS= read -r -d '' f; do
-    [ "$(head -c 4 "$f" | xxd -p)" = "cffaedfe" ] && { codesign --verify --strict "$f" 2>/dev/null || { echo "unsigned: $f"; bad=1; }; }
-  done < <(find "$APP/Contents/Resources/python" -type f -print0)
-  [ "$bad" = 0 ] || exit 1
-fi
+# Every Mach-O in the app must carry a valid signature of its own, and be arm64 only.
+bad=0
+while IFS= read -r -d '' f; do
+  if [ "$(head -c 4 "$f" | xxd -p)" = "cffaedfe" ]; then
+    codesign --verify --strict "$f" 2>/dev/null || { echo "unsigned: $f"; bad=1; }
+    lipo -info "$f" | grep -q "x86_64" && { echo "not thinned: $f"; bad=1; }
+  fi
+done < <(find "$APP/Contents" -type f -print0)
+[ "$bad" = 0 ] || exit 1
+# The frameworks must be found through @rpath inside the bundle.
+otool -l "$APP/Contents/MacOS/JustSayIt" | grep -q "@executable_path/../Frameworks" || { echo "rpath missing" >&2; exit 1; }
 echo "Built $APP ($(du -sh "$APP" | cut -f1))"
 [ "$INSTALL" = 1 ] || exit 0
 

@@ -1,12 +1,13 @@
 import AVFoundation
 
-/// Records the default microphone as 16 kHz mono 16-bit PCM, in memory. Max 5 minutes.
+/// Records the default microphone as 16 kHz mono Float32 samples, in memory. Max 5 minutes.
+/// The samples go straight to `SpeechEngine.transcribe`; nothing is written to disk.
 final class Recorder {
   static let maxSeconds = 300
   private let engine = AVAudioEngine()
-  private let outFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
+  private let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
   private let lock = NSLock()
-  private var pcm = Data()
+  private var samples: [Float] = []
   private var limitHit = false
   private(set) var isRecording = false
 
@@ -17,12 +18,12 @@ final class Recorder {
 
   var seconds: Double {
     lock.lock(); defer { lock.unlock() }
-    return Double(pcm.count) / 2.0 / 16000.0
+    return Double(samples.count) / 16000.0
   }
 
   func start() throws {
     guard !isRecording else { return }
-    lock.lock(); pcm = Data(); limitHit = false; lock.unlock()
+    lock.lock(); samples = []; samples.reserveCapacity(16000 * 30); limitHit = false; lock.unlock()
     let input = engine.inputNode
     let inFormat = input.outputFormat(forBus: 0)
     guard inFormat.sampleRate > 0, let converter = AVAudioConverter(from: inFormat, to: outFormat) else {
@@ -39,14 +40,14 @@ final class Recorder {
     isRecording = true
   }
 
-  /// Stops and returns the recording as a WAV file (header + PCM).
-  func stop() -> Data {
-    guard isRecording else { return Data() }
+  /// Stops and returns the recording as 16 kHz mono samples (-1...1).
+  func stop() -> [Float] {
+    guard isRecording else { return [] }
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
     isRecording = false
-    lock.lock(); let data = pcm; pcm = Data(); lock.unlock()
-    return Recorder.wav(fromPCM: data)
+    lock.lock(); let data = samples; samples = []; lock.unlock()
+    return data
   }
 
   func cancel() { _ = stop() }
@@ -62,32 +63,21 @@ final class Recorder {
       status.pointee = .haveData
       return buffer
     }
-    guard error == nil, out.frameLength > 0, let ch = out.int16ChannelData?[0] else { return }
+    guard error == nil, out.frameLength > 0, let ch = out.floatChannelData?[0] else { return }
     let n = Int(out.frameLength)
     // Level meter: RMS mapped from about -50 dB...0 dB to 0...1.
     var sum: Float = 0
-    for i in 0..<n { let s = Float(ch[i]) / 32768; sum += s * s }
+    for i in 0..<n { let s = ch[i]; sum += s * s }
     let rms = (sum / Float(n)).squareRoot()
     let db = 20 * log10(max(rms, 0.00001))
     onLevel(max(0, min(1, (db + 50) / 50)))
 
     lock.lock()
-    let room = Recorder.maxSeconds * 16000 * 2 - pcm.count
-    if room > 0 { pcm.append(UnsafeBufferPointer(start: UnsafeRawPointer(ch).assumingMemoryBound(to: UInt8.self), count: min(n * 2, room))) }
-    let hit = room <= n * 2 && !limitHit
+    let room = Recorder.maxSeconds * 16000 - samples.count
+    if room > 0 { samples.append(contentsOf: UnsafeBufferPointer(start: ch, count: min(n, room))) }
+    let hit = room <= n && !limitHit
     if hit { limitHit = true }
     lock.unlock()
     if hit { onLimit() }
-  }
-
-  static func wav(fromPCM pcm: Data) -> Data {
-    var h = Data()
-    func u32(_ v: UInt32) { var x = v.littleEndian; h.append(Data(bytes: &x, count: 4)) }
-    func u16(_ v: UInt16) { var x = v.littleEndian; h.append(Data(bytes: &x, count: 2)) }
-    h.append("RIFF".data(using: .ascii)!); u32(UInt32(36 + pcm.count))
-    h.append("WAVE".data(using: .ascii)!)
-    h.append("fmt ".data(using: .ascii)!); u32(16); u16(1); u16(1); u32(16000); u32(32000); u16(2); u16(16)
-    h.append("data".data(using: .ascii)!); u32(UInt32(pcm.count))
-    return h + pcm
   }
 }
