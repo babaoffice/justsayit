@@ -35,6 +35,74 @@ pub fn choose_language(lang_probs: &[(String, f32)]) -> String {
     best.map(|(k, _)| k.to_string()).unwrap_or_else(|| "en".to_string())
 }
 
+/// Like [`choose_language`], but only picks from the languages the user speaks ("Languages you speak").
+/// Port of `chooseLanguage(probs:preferred:)` in `Guard.swift`.
+///
+/// - An empty `preferred` means Auto: exactly [`choose_language`].
+/// - Otherwise only codes in `preferred` can win. "zh" and "yue" are compared as one Chinese group (their
+///   probabilities are added). The group wins when it has at least as much probability as the best other preferred
+///   language, or when it reaches 0.25 (as in Auto, so Cantonese mixed with English still goes to SenseVoice).
+///   Inside the group: only "yue" preferred gives "yue", only "zh" gives "zh", both give "yue" when yue > zh and
+///   "zh" otherwise.
+/// - Ties between other languages go to the alphabetically first code. If no preferred language has any
+///   probability (or `lang_probs` is empty), the first preferred language is returned.
+pub fn choose_language_preferred(lang_probs: &[(String, f32)], preferred: &[String]) -> String {
+    let prefs = normalize_codes(preferred);
+    if prefs.is_empty() {
+        return choose_language(lang_probs);
+    }
+    let probs: BTreeMap<&str, f32> = lang_probs.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    let prob = |c: &str| probs.get(c).copied().unwrap_or(0.0);
+    let has_yue = prefs.iter().any(|c| c == "yue");
+    let has_zh = prefs.iter().any(|c| c == "zh");
+    let chinese = || -> String {
+        if has_yue && has_zh {
+            if prob("yue") > prob("zh") { "yue" } else { "zh" }.to_string()
+        } else if has_yue {
+            "yue".to_string()
+        } else {
+            "zh".to_string()
+        }
+    };
+    let resolved = |c: &str| if crate::is_chinese(c) { chinese() } else { c.to_string() };
+
+    let mut best: Option<(&str, f32)> = None;
+    for code in prefs.iter().filter(|c| !crate::is_chinese(c)) {
+        let m = prob(code);
+        if let Some((bc, bm)) = best {
+            if !(m > bm || (m == bm && code.as_str() < bc)) {
+                continue;
+            }
+        }
+        best = Some((code.as_str(), m));
+    }
+    if !has_yue && !has_zh {
+        return match best {
+            Some((c, m)) if m > 0.0 => c.to_string(),
+            Some(_) => resolved(&prefs[0]),
+            None => "en".to_string(),
+        };
+    }
+    let chinese_mass = prob("zh") + prob("yue");
+    let Some((bc, bm)) = best else { return chinese() };
+    if chinese_mass == 0.0 && bm == 0.0 {
+        return resolved(&prefs[0]);
+    }
+    if chinese_mass >= 0.25 || chinese_mass >= bm { chinese() } else { bc.to_string() }
+}
+
+/// Lower-cases the codes and drops empty and repeated ones (keeping the first of each).
+fn normalize_codes(codes: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in codes {
+        let code = c.to_lowercase();
+        if !code.is_empty() && !out.contains(&code) {
+            out.push(code);
+        }
+    }
+    out
+}
+
 /// True only for Chinese ("zh") and Cantonese ("yue"): the languages SenseVoice transcribes.
 /// Everything else goes to Whisper.
 pub fn uses_sense_voice(lang: &str) -> bool {
@@ -60,6 +128,76 @@ mod tests {
     }
     fn lang(items: &[(&str, f32)]) -> String {
         choose_language(&p(items))
+    }
+
+    // --- "Languages you speak" (port of PreferredRoutingTests) ---
+
+    fn pref(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+    fn lang_pref(items: &[(&str, f32)], preferred: &[&str]) -> String {
+        choose_language_preferred(&p(items), &pref(preferred))
+    }
+
+    #[test]
+    fn indonesian_is_never_chosen_when_not_preferred() {
+        // Kenny's case: Whisper puts Indonesian on top, but he only speaks Cantonese and English.
+        let probs = [("id", 0.55), ("en", 0.25), ("yue", 0.1), ("zh", 0.05), ("ms", 0.05)];
+        assert_eq!(lang_pref(&probs, &["yue", "en"]), "en");
+        assert_eq!(lang_pref(&[("id", 0.6), ("en", 0.05), ("yue", 0.2), ("zh", 0.15)], &["yue", "en"]), "yue");
+    }
+
+    #[test]
+    fn empty_preferred_is_auto() {
+        let cases: Vec<Vec<(&str, f32)>> = vec![
+            vec![("id", 0.55), ("en", 0.25), ("yue", 0.1)],
+            vec![("zh", 0.2), ("yue", 0.1), ("en", 0.5), ("fr", 0.2)],
+            vec![("en", 0.7), ("yue", 0.3)],
+            vec![("fr", 0.5), ("de", 0.5)],
+            vec![],
+            vec![("ja", 0.8), ("zh", 0.1), ("ko", 0.1)],
+        ];
+        for c in cases {
+            assert_eq!(lang_pref(&c, &[]), lang(&c));
+        }
+    }
+
+    #[test]
+    fn one_language_only() {
+        assert_eq!(lang_pref(&[("id", 0.9), ("en", 0.05), ("yue", 0.05)], &["en"]), "en");
+        assert_eq!(lang_pref(&[("yue", 0.9), ("en", 0.1)], &["en"]), "en");
+        assert_eq!(lang_pref(&[], &["en"]), "en");
+        // Whisper says Mandarin: still Cantonese, because it is the only Chinese the user picked
+        assert_eq!(lang_pref(&[("zh", 0.7), ("id", 0.2), ("yue", 0.1)], &["yue"]), "yue");
+        assert_eq!(lang_pref(&[("id", 0.9), ("en", 0.1)], &["yue"]), "yue");
+        assert_eq!(lang_pref(&[("yue", 0.8), ("en", 0.2)], &["zh"]), "zh");
+    }
+
+    #[test]
+    fn both_chinese_languages() {
+        assert_eq!(lang_pref(&[("yue", 0.5), ("zh", 0.2), ("id", 0.3)], &["zh", "yue"]), "yue");
+        assert_eq!(lang_pref(&[("yue", 0.2), ("zh", 0.5), ("id", 0.3)], &["zh", "yue"]), "zh");
+        assert_eq!(lang_pref(&[("yue", 0.25), ("zh", 0.25), ("id", 0.5)], &["zh", "yue"]), "zh"); // tie -> zh
+    }
+
+    #[test]
+    fn chinese_group_mass_is_summed_and_code_switching_keeps_chinese() {
+        assert_eq!(lang_pref(&[("en", 0.4), ("zh", 0.3), ("yue", 0.3)], &["yue", "en"]), "yue");
+        assert_eq!(lang_pref(&[("en", 0.7), ("yue", 0.3)], &["yue", "en"]), "yue"); // same 0.25 rule as Auto
+        assert_eq!(lang_pref(&[("en", 0.8), ("yue", 0.2)], &["yue", "en"]), "en");
+    }
+
+    #[test]
+    fn only_preferred_codes_can_win() {
+        assert_eq!(lang_pref(&[("fr", 0.9), ("de", 0.1)], &["de", "ja"]), "de");
+        // nothing preferred has any probability: the first preferred language
+        assert_eq!(lang_pref(&[("fr", 1.0)], &["ja", "ko"]), "ja");
+        assert_eq!(lang_pref(&[], &["ko", "ja"]), "ko");
+        assert_eq!(lang_pref(&[("fr", 1.0)], &["yue", "en"]), "yue");
+        assert_eq!(lang_pref(&[("fr", 1.0)], &["en", "yue"]), "en");
+        // ties go to the alphabetically first code; the codes are cleaned
+        assert_eq!(lang_pref(&[("fr", 0.5), ("de", 0.5)], &["fr", "de"]), "de");
+        assert_eq!(lang_pref(&[("en", 0.6), ("id", 0.4)], &["", "EN", "en"]), "en");
     }
 
     #[test]
