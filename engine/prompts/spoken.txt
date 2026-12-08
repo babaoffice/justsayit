@@ -7,8 +7,10 @@ Fix only:
 - when the speaker corrects themselves ("no, I mean..."), keep only the final version
 
 Keep:
-- the speaker's own wording and language mix. Cantonese stays Cantonese (佢哋、唔、嘅、咗、係), English words stay English
-- Traditional Chinese characters
+- the speaker's own wording and language(s). Never translate. Cantonese stays Cantonese (佢哋、唔、嘅、咗、係), English words stay English, French stays French, and so on
+- Chinese in Traditional characters
+
+Detected language: {lang}. Your output must be in this same language and writing system. The examples below are Chinese only to illustrate the rules.
 
 Spell these names exactly: {vocab}
 
