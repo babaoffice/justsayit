@@ -4,17 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JustSayIt: say it, skip the typing. Voice typing for Mac</title>
-<meta name="description" content="Hold Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. JustSayIt Desktop for Mac is US$19, one time.">
+<meta name="description" content="Tap Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. JustSayIt Desktop for Mac is US$12, one time.">
 <meta name="theme-color" content="#E7EAEE">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='1' width='22' height='30' rx='11' fill='%23101C36'/%3E%3Crect x='10.2' y='12' width='2.8' height='8' rx='1.4' fill='%23fff'/%3E%3Crect x='14.6' y='8.5' width='2.8' height='15' rx='1.4' fill='%23FFB347'/%3E%3Crect x='19' y='11' width='2.8' height='10' rx='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Instrument+Sans:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --cabin:#E7EAEE; --cabin-2:#DADFE5; --paper:#F7F8FA;
-  --ink:#101C36; --ink-2:#3B4863; --ink-3:#6C7890;
-  --dusk:#1E3A6E; --amber:#FFB347; --amber-d:#B26A00; --err:#D4493F;
+  --cabin:#E7EAEE; --cabin-2:#DADFE5; --paper:#F7F7F7;
+  --ink:#101827; --ink-2:#3B4863; --ink-3:#6C7890;
+  --dusk:#1E3A6E; --blue:#0F5BFF; --blue-d:#0740FA; --blue-l:#7FAAFF; --green:#07CB6E; --green-d:#036839; --err:#D4493F;
   --lilac:#C9B8F2; --lilac-d:#4D3B99;
   --display:"Bricolage Grotesque","Noto Sans TC",system-ui,sans-serif;
   --body:"Instrument Sans","Noto Sans TC",system-ui,sans-serif;
@@ -30,7 +31,7 @@ body{font-family:var(--body);font-size:1.0625rem;line-height:1.55;color:var(--in
 a{color:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--dusk);outline-offset:3px;border-radius:6px}
-.dark :focus-visible,.cta :focus-visible,.plan.local :focus-visible{outline-color:var(--amber)}
+.dark :focus-visible,.cta :focus-visible,.plan.local :focus-visible{outline-color:var(--blue-l)}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
 h1,h2,h3{font-family:var(--display);font-stretch:85%;letter-spacing:-.02em;line-height:1}
 h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
@@ -40,10 +41,10 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 
 /* icons: one stroke style everywhere */
 .ic{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.ico{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--ink);color:var(--amber);flex:none;transition:transform .35s var(--pop)}
+.ico{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--ink);color:var(--blue-l);flex:none;transition:transform .35s var(--pop)}
 .ico .ic{width:24px;height:24px}
 .ico.lt{background:var(--paper);color:var(--ink);box-shadow:0 8px 18px -10px rgba(16,28,54,.5)}
-.ico.gl{background:rgba(255,255,255,.1);color:var(--amber);border:1px solid rgba(255,255,255,.22)}
+.ico.gl{background:rgba(255,255,255,.1);color:var(--blue-l);border:1px solid rgba(255,255,255,.22)}
 .ico.sm{width:36px;height:36px;border-radius:11px}
 .ico.sm .ic{width:19px;height:19px}
 .hv:hover .ico,.hv:focus-within .ico{transform:rotate(-8deg) scale(1.1)}
@@ -63,8 +64,8 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .btn svg{width:18px;height:18px;transition:transform .25s var(--pop)}
 .btn:hover svg.dl{transform:translateY(3px)}
 .btn.sm{padding:9px 16px;font-size:.9rem}
-.btn.amber{background:var(--amber);color:var(--ink)}
-.btn.amber:hover{background:#ffc16b;box-shadow:0 14px 28px -12px rgba(255,179,71,.9)}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.blue:hover{background:var(--blue-d);box-shadow:0 14px 28px -12px rgba(15,91,255,.8)}
 .btn.lilac{background:var(--lilac-d)}
 .btn.lilac:hover{background:#5d49b3}
 .btn.wide{justify-content:center;width:100%}
@@ -79,44 +80,45 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 
 /* hero */
 .hero{position:relative;padding:132px 0 88px}
-.hero .wrap{display:grid;grid-template-columns:.98fr 1.02fr;gap:48px;align-items:center}
+.hero .wrap{display:grid;grid-template-columns:.74fr 1.26fr;gap:44px;align-items:center}
 h1{font-size:clamp(3rem,7.6vw,6.2rem);font-weight:800;font-stretch:88%;line-height:.94;letter-spacing:-.02em}
 h1 .line{display:block}
 .hero .lead{margin:28px 0 22px}
 .pills{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px}
 .pills li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:99px;background:var(--paper);font-size:.92rem;font-weight:600;box-shadow:0 8px 18px -12px rgba(16,28,54,.5);transition:transform .25s var(--pop)}
 .pills li:hover{transform:translateY(-3px) rotate(-1.5deg)}
-.pills .ic{width:20px;height:20px;color:var(--amber-d)}
+.pills .ic{width:20px;height:20px;color:var(--blue-d)}
 .pills .fl{font-size:1.05rem;letter-spacing:0}
 .cta-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 22px}
 .cta-row .link{align-self:flex-start;margin-top:3px}
 .fine{margin-top:22px;font-size:.92rem;color:var(--ink-3);max-width:44ch}
 .micring{position:relative;display:inline-grid;place-items:center}
-.micring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--amber-d);opacity:0;animation:ring 2.4s var(--ease) infinite}
+.micring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--blue-d);opacity:0;animation:ring 2.4s var(--ease) infinite}
 @keyframes ring{0%{transform:scale(.7);opacity:.7}100%{transform:scale(1.6);opacity:0}}
 
 @keyframes caret{50%{opacity:0}}
 .key{display:inline-grid;place-items:center;min-width:42px;height:34px;padding:0 9px;border-radius:8px;background:linear-gradient(#fff,#e3e6eb);box-shadow:0 3px 0 #aeb5c1,0 4px 6px rgba(0,0,0,.18);font-weight:600;font-size:1.05rem;line-height:1;gap:1px;transition:transform .08s,box-shadow .08s,background .15s;position:relative;color:var(--ink)}
 .key small{display:block;font-size:.55rem;font-weight:500;letter-spacing:.02em;color:var(--ink-3);margin-top:-1px}
-.key.down{transform:translateY(3px);box-shadow:0 0 0 #aeb5c1,0 1px 2px rgba(0,0,0,.2);background:linear-gradient(#ffd691,var(--amber))}
+.key.down{transform:translateY(3px);box-shadow:0 0 0 #aeb5c1,0 1px 2px rgba(0,0,0,.2);background:linear-gradient(#5b93ff,var(--blue));color:#fff}
+.key.down small{color:rgba(255,255,255,.85)}
 .wave{display:flex;align-items:center;gap:3px;height:22px}
 .wave i{display:block;width:3px;height:100%;border-radius:2px;background:var(--ink-3);opacity:.45;transform:scaleY(.18);transform-origin:center}
-.wave.on i{background:var(--amber-d);opacity:1;animation:bar .7s ease-in-out infinite}
+.wave.on i{background:var(--blue-d);opacity:1;animation:bar .7s ease-in-out infinite}
 .wave i:nth-child(2n){animation-duration:.55s}.wave i:nth-child(3n){animation-duration:.85s}.wave i:nth-child(1){animation-delay:-.1s}.wave i:nth-child(2){animation-delay:-.4s}.wave i:nth-child(3){animation-delay:-.2s}.wave i:nth-child(4){animation-delay:-.5s}.wave i:nth-child(5){animation-delay:-.3s}.wave i:nth-child(6){animation-delay:-.6s}.wave i:nth-child(7){animation-delay:-.15s}
 @keyframes bar{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}
 
 
 /* race: typing vs JustSayIt */
 .race-col{display:flex;flex-direction:column;align-items:center;gap:14px}
-.race{width:100%;max-width:560px;background:var(--paper);border-radius:28px;padding:20px;box-shadow:0 30px 60px -34px rgba(16,28,54,.45);display:flex;flex-direction:column;gap:12px}
+.race{width:100%;max-width:740px;background:var(--paper);border-radius:28px;padding:20px;box-shadow:0 30px 60px -34px rgba(16,28,54,.45);display:flex;flex-direction:column;gap:12px}
 .race-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;font-size:.88rem;font-weight:600;color:var(--ink-2)}
-.race-head .ex{white-space:nowrap;background:var(--cabin);padding:3px 11px;border-radius:99px;color:var(--ink-3);font-weight:500;font-size:.8rem}
+.race-head .ex{white-space:nowrap;background:var(--blue);padding:5px 14px;border-radius:99px;color:#fff;font-weight:700;font-size:.9rem;letter-spacing:.01em;box-shadow:0 8px 16px -10px rgba(15,91,255,.7)}
 .lane{border-radius:18px;padding:13px 16px 16px;background:var(--cabin)}
 .lane.say{background:var(--ink);color:#fff}
 .lane-top{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
 .lane-n{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-family:var(--display);font-stretch:85%;font-weight:760;font-size:1.25rem;letter-spacing:-.01em}
 .lane-n .ic{color:var(--ink-3)}
-.say .lane-n .ic{color:var(--amber)}
+.say .lane-n .ic{color:var(--blue-l)}
 .m{display:inline-flex;align-items:baseline;gap:5px;font-size:.8rem;font-weight:500;color:var(--ink-3)}
 .say .m{color:#aab6d3}
 .m b{font-family:var(--display);font-stretch:80%;font-weight:800;font-size:1.6rem;line-height:1;letter-spacing:-.01em;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -125,7 +127,7 @@ h1 .line{display:block}
 .lane .bar{height:6px;border-radius:9px;background:rgba(16,28,54,.12);margin:11px 0 12px;overflow:hidden}
 .lane.say .bar{background:rgba(255,255,255,.16)}
 .lane .bar i{display:block;height:100%;border-radius:inherit;background:var(--ink-3);transform-origin:left;transform:scaleX(var(--p,1))}
-.lane.say .bar i{background:var(--amber)}
+.lane.say .bar i{background:var(--blue-l)}
 .lbox{min-height:4.65em;font-family:"Noto Sans TC",var(--body);font-size:1rem;line-height:1.55}
 .lbox .caret{display:inline-block;width:2px;height:1.1em;background:var(--ink-3);vertical-align:-.18em;margin-left:1px;animation:caret 1s steps(1) infinite}
 .say .lbox{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start}
@@ -135,12 +137,12 @@ h1 .line{display:block}
 .sbody.busy .stat-l{opacity:1}
 .sbody.busy .stxt{opacity:0}
 .stxt{transition:opacity .25s}
-.say .wave i{background:var(--amber)}
-.say .wave.on i{background:var(--amber)}
-.done{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--amber)}
+.say .wave i{background:var(--blue-l)}
+.say .wave.on i{background:var(--blue-l)}
+.done{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:600;color:var(--blue-l)}
 .done .ic{width:16px;height:16px}
-.saved{display:grid;grid-template-columns:1.15fr 1fr 1fr;background:var(--amber);color:var(--ink);border-radius:18px;padding:12px 6px 12px 0;box-shadow:0 14px 28px -16px rgba(178,106,0,.8)}
-.saved>div{padding:0 14px;border-left:1px solid rgba(16,28,54,.22)}
+.saved{display:grid;grid-template-columns:1.15fr 1fr 1fr;background:var(--blue);color:#fff;border-radius:18px;padding:12px 6px 12px 0;box-shadow:0 14px 28px -16px rgba(15,91,255,.7)}
+.saved>div{padding:0 14px;border-left:1px solid rgba(255,255,255,.3)}
 .saved>div:first-child{border-left:0}
 .saved b{display:block;font-family:var(--display);font-stretch:80%;font-weight:800;font-size:2.1rem;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .saved .u{font-size:1rem;font-weight:700;margin-left:3px}
@@ -158,8 +160,23 @@ h1 .line{display:block}
 .rawt .w.hide{opacity:0}
 .rawt .w.x{background:linear-gradient(var(--err),var(--err)) no-repeat 0 58%/100% 2px;color:var(--ink-3);transition:background-size .3s var(--ease),color .3s,opacity .15s}
 .rawt .w.x.fresh{background-size:0 2px;color:var(--ink-2)}
-.race-fine{display:flex;gap:9px;align-items:flex-start;max-width:560px;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
-.race-fine .ic{width:16px;height:16px;margin-top:1px;color:var(--amber-d)}
+/* side by side: typing on the left, JustSayIt on the right, when the card is wide enough */
+.race-col{container-type:inline-size}
+@container (min-width:600px){
+  .race{display:grid;grid-template-columns:1fr 1fr;gap:14px 14px}
+  .race-head,.saved,.shrink{grid-column:1/-1}
+  .lane{display:flex;flex-direction:column;padding:16px 16px 18px}
+  .lane .lbox{flex:1;min-height:11em;font-size:.98rem}
+  .lane-top{flex-direction:column;align-items:flex-start;gap:6px}
+  .lane-n{font-size:1.5rem;margin-right:0}
+  .lane.type{box-shadow:inset 0 0 0 2px rgba(16,28,54,.1)}
+  .lane.say{position:relative;box-shadow:0 18px 34px -18px rgba(16,28,54,.7),inset 0 0 0 2px var(--blue)}
+  .lane.say::before{content:"VS";position:absolute;left:-21px;top:50%;transform:translateY(-50%);z-index:2;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;font-size:.68rem;letter-spacing:.02em;box-shadow:0 0 0 4px var(--paper)}
+  .lane.say .lbox{grid-template-columns:1fr}
+  .lane.say .key{justify-self:start}
+}
+.race-fine{display:flex;gap:9px;align-items:flex-start;max-width:740px;font-size:.82rem;line-height:1.45;color:var(--ink-3)}
+.race-fine .ic{width:16px;height:16px;margin-top:1px;color:var(--blue-d)}
 .race-fine a{color:var(--ink-2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -177,13 +194,13 @@ section{position:relative}
 .tab{text-align:left;background:none;border:0;border-bottom:1px solid rgba(16,28,54,.2);padding:20px 18px 20px 0;position:relative;transition:padding .25s var(--ease);display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
 .tab .ico{background:transparent;color:var(--ink-3);box-shadow:inset 0 0 0 1.5px rgba(16,28,54,.22);transition:all .3s var(--pop)}
 .tab:hover .ico{transform:rotate(-8deg) scale(1.08)}
-.tab[aria-selected=true] .ico{background:var(--ink);color:var(--amber);box-shadow:none}
+.tab[aria-selected=true] .ico{background:var(--ink);color:var(--blue-l);box-shadow:none}
 .tab .t-name{display:block;font-family:var(--display);font-stretch:80%;font-weight:760;font-size:1.9rem;letter-spacing:-.02em;line-height:1.1;color:var(--ink-3);transition:color .2s}
 .tab .t-desc{display:block;color:var(--ink-3);margin-top:4px;max-width:34ch}
 .tab[aria-selected=true]{padding-left:22px}
 .tab[aria-selected=true] .t-name{color:var(--ink)}
 .tab[aria-selected=true] .t-desc{color:var(--ink-2)}
-.tab[aria-selected=true]::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:6px;border-radius:3px;background:var(--amber)}
+.tab[aria-selected=true]::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:6px;border-radius:3px;background:var(--blue)}
 .stage{background:var(--paper);border-radius:28px;padding:34px 34px 28px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4);display:flex;flex-direction:column;gap:22px}
 .seg{display:inline-flex;align-self:flex-start;background:var(--cabin);border-radius:99px;padding:4px}
 .seg button{border:0;background:none;padding:7px 16px;border-radius:99px;font-size:.9rem;font-weight:500;color:var(--ink-2);transition:background .2s,color .2s,transform .15s}
@@ -213,20 +230,20 @@ section{position:relative}
 .paths{display:flex;flex-direction:column;gap:20px;position:relative}
 .path{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0}
 .path .node{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;font-weight:600;font-size:.9rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap;position:relative;z-index:1}
-.path .node .ic{width:18px;height:18px;color:var(--amber)}
+.path .node .ic{width:18px;height:18px;color:var(--blue-l)}
 .path .mid{position:relative;display:flex;align-items:center;justify-content:center;padding:0 6px}
 .path .mid::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(255,255,255,.3)}
 .path .mid span{position:relative;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:14px;background:#122859;border:1px dashed rgba(255,255,255,.35);font-size:.9rem;color:#aab6d3;text-align:center;z-index:1}
 .path .mid span .ic{width:17px;height:17px}
-.path.local .mid::before{border-top:3px solid var(--amber)}
-.path.local .mid span{background:var(--amber);color:var(--ink);font-weight:700;border:0;box-shadow:0 0 28px rgba(255,179,71,.55)}
-.path .mid .dot{position:absolute;left:0;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px 3px rgba(255,179,71,.8);opacity:0;animation:run 2.2s linear infinite}
+.path.local .mid::before{border-top:3px solid var(--blue-l)}
+.path.local .mid span{background:var(--blue);color:#fff;font-weight:700;border:0;box-shadow:0 0 28px rgba(60,132,255,.6)}
+.path .mid .dot{position:absolute;left:0;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--blue-l);box-shadow:0 0 12px 3px rgba(127,170,255,.8);opacity:0;animation:run 2.2s linear infinite}
 .path .mid .dot.b{animation-delay:-1.1s}
 .path:not(.local) .mid .dot{background:#9fb0d6;box-shadow:none;animation-duration:4.2s}
 .path:not(.local) .mid .dot.b{animation-delay:-2.1s}
 @keyframes run{0%{transform:translateX(0);opacity:0}10%,90%{opacity:1}100%{transform:translateX(var(--run,240px));opacity:0}}
 .path-cap{font-size:.85rem;color:#aab6d3;margin-top:6px}
-.path.local+.path-cap{color:var(--amber)}
+.path.local+.path-cap{color:var(--blue-l)}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;position:relative}
 .fact{border-top:1px solid rgba(255,255,255,.3);padding-top:16px}
 .fact .ico{margin-bottom:12px}
@@ -238,12 +255,12 @@ section{position:relative}
 .step{padding:30px 30px 6px 0}
 .step+.step{padding-left:30px;border-left:1px solid rgba(16,28,54,.2)}
 .step .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.step .n{font-family:var(--display);font-weight:800;font-stretch:75%;font-size:3.2rem;line-height:1;color:var(--amber-d);display:block}
+.step .n{font-family:var(--display);font-weight:800;font-stretch:75%;font-size:3.2rem;line-height:1;color:var(--blue-d);display:block}
 .step h3{font-size:1.9rem;font-weight:760;margin-bottom:10px}
 .step p{color:var(--ink-2);max-width:30ch}
 .step .viz{height:76px;display:flex;align-items:center;margin:22px 0 4px}
 .viz .wave{height:46px}
-.viz .wave i{width:4px;background:var(--amber-d);opacity:1;transform:scaleY(.2)}
+.viz .wave i{width:4px;background:var(--blue-d);opacity:1;transform:scaleY(.2)}
 .viz .wave.on i{animation:bar .7s ease-in-out infinite}
 .viz .typed{font-family:"Noto Sans TC",var(--body);font-size:1rem;white-space:nowrap;background:var(--paper);padding:12px 16px;border-radius:12px;box-shadow:0 10px 24px -14px rgba(16,28,54,.4)}
 .pipe{margin-top:56px;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:18px;background:var(--paper);border-radius:24px;padding:28px 32px}
@@ -252,11 +269,11 @@ section{position:relative}
 .pipe p{color:var(--ink-2);font-size:1rem}
 .pipe .sep{align-self:center;width:54px;height:2px;background:var(--ink);position:relative}
 .pipe .sep::after{content:"";position:absolute;right:-1px;top:-5px;border-left:10px solid var(--ink);border-top:6px solid transparent;border-bottom:6px solid transparent}
-.pipe .sep i{position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--amber);animation:sepdot 1.8s var(--ease) infinite}
+.pipe .sep i{position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--blue);animation:sepdot 1.8s var(--ease) infinite}
 @keyframes sepdot{0%{transform:translateX(0);opacity:0}20%{opacity:1}100%{transform:translateX(46px);opacity:0}}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .pipe .tag{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;font-weight:600;background:var(--cabin);padding:4px 11px 4px 8px;border-radius:99px}
-.pipe .tag .ic{width:15px;height:15px;color:var(--amber-d)}
+.pipe .tag .ic{width:15px;height:15px;color:var(--blue-d)}
 
 /* languages */
 .lang{background:var(--cabin-2);overflow:hidden}
@@ -265,7 +282,7 @@ section{position:relative}
 .mixcard{background:var(--paper);border-radius:24px;padding:22px 24px;box-shadow:0 24px 50px -30px rgba(16,28,54,.5);max-width:340px;transition:transform .3s var(--pop)}
 .mixcard:hover{transform:rotate(-1.5deg) translateY(-3px)}
 .mixcard .flags{display:flex;align-items:center;gap:8px;font-size:1.9rem;line-height:1;margin-bottom:12px}
-.mixcard .flags .pl{font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--amber-d)}
+.mixcard .flags .pl{font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--blue-d)}
 .mixcard .flags .fl{display:inline-block;animation:bob 3s ease-in-out infinite}
 .mixcard .flags .fl+.pl+.fl{animation-delay:-1.5s}
 @keyframes bob{50%{transform:translateY(-5px) rotate(6deg)}}
@@ -284,13 +301,13 @@ section{position:relative}
 .lg{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;padding:10px 20px 10px 14px;border-radius:99px;background:var(--paper);font-weight:600;font-size:1.02rem;box-shadow:0 8px 18px -14px rgba(16,28,54,.6);transition:transform .25s var(--pop),background .2s}
 .lg .fl{font-size:1.55rem;line-height:1}
 .lg:hover{transform:translateY(-4px) scale(1.04);background:#fff}
-.lg.fast{box-shadow:inset 0 0 0 2px var(--amber),0 8px 18px -14px rgba(16,28,54,.6)}
+.lg.fast{box-shadow:inset 0 0 0 2px var(--blue),0 8px 18px -14px rgba(16,28,54,.6)}
 .lang-foot{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-top:40px}
 .legend{display:flex;align-items:center;gap:9px;font-size:.92rem;color:var(--ink-2)}
-.legend i{width:18px;height:18px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--amber);flex:none}
+.legend i{width:18px;height:18px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--blue);flex:none}
 .legend i.w{box-shadow:none}
 .honest{display:flex;gap:12px;align-items:flex-start;margin-top:26px;padding:16px 18px;border-radius:16px;background:rgba(247,248,250,.6);max-width:68ch;font-size:.97rem;color:var(--ink-2)}
-.honest .ic{color:var(--amber-d);margin-top:2px}
+.honest .ic{color:var(--blue-d);margin-top:2px}
 
 /* vocab */
 .vocab .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
@@ -301,7 +318,7 @@ section{position:relative}
 .sw{display:flex;align-items:center;gap:10px;background:none;border:0;font-weight:500;font-size:.92rem;color:var(--ink-2)}
 .sw .track{width:46px;height:26px;border-radius:99px;background:#b8c0cc;position:relative;transition:background .2s}
 .sw .track::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .3s var(--pop);box-shadow:0 1px 3px rgba(0,0,0,.3)}
-.sw[aria-checked=true] .track{background:var(--amber)}
+.sw[aria-checked=true] .track{background:var(--blue)}
 .sw[aria-checked=true] .track::after{transform:translateX(20px)}
 .vchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;transition:opacity .2s}
 .vchips span{padding:6px 14px;border-radius:99px;background:var(--cabin);font-weight:500;font-size:.95rem;transition:transform .2s var(--pop)}
@@ -310,7 +327,7 @@ section{position:relative}
 .vout{border-top:1px dashed rgba(16,28,54,.25);padding-top:20px}
 .vout p{font-family:"Noto Sans TC",var(--body);font-size:1.5rem;font-weight:500;line-height:1.4;letter-spacing:-.01em}
 .vout mark{background:none;color:inherit;border-radius:6px;padding:0 4px;margin:0 3px}
-.vout mark.good{background:#ffe1ad;box-shadow:0 0 0 2px #ffe1ad}
+.vout mark.good{background:#d9e5ff;box-shadow:0 0 0 2px #d9e5ff}
 .vout mark.badw{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:5px}
 .vnote{font-size:.85rem;color:var(--ink-3);margin-top:14px}
 
@@ -327,7 +344,7 @@ section{position:relative}
 .badge{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:99px;white-space:nowrap}
 .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.7);opacity:.4}}
-.plan.local .badge{background:rgba(255,179,71,.16);color:var(--amber)}
+.plan.local .badge{background:rgba(127,170,255,.18);color:var(--blue-l)}
 .plan.remote .badge{background:#ede7ff;color:var(--lilac-d)}
 .pbox{display:flex;flex-direction:column;gap:12px}
 .plan-sub{font-size:1rem;font-weight:500;color:#c3cde4}
@@ -343,7 +360,7 @@ section{position:relative}
 .ticks li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.14)}
 .plan.remote .ticks li{border-top-color:rgba(16,28,54,.12)}
 .ticks .ic{width:22px;height:22px;margin-top:1px;padding:3px;border-radius:50%}
-.plan.local .ticks .ic{background:var(--amber);color:var(--ink)}
+.plan.local .ticks .ic{background:var(--green);color:var(--ink)}
 .plan.remote .ticks .ic{background:#ede7ff;color:var(--lilac-d)}
 .plan .btn{margin-top:auto}
 .plan .foot{margin-top:auto}
@@ -352,21 +369,21 @@ section{position:relative}
 .arch h3{font-size:1.5rem;font-weight:740}
 .keyl{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:#c3cde4}
 .keyl span{display:inline-flex;align-items:center;gap:8px}
-.keyl i{width:10px;height:10px;border-radius:50%;background:var(--amber)}
+.keyl i{width:10px;height:10px;border-radius:50%;background:var(--blue-l)}
 .keyl i.c{background:var(--lilac)}
 .arch svg.a{display:block;width:100%;height:auto}
 .arch .av{display:none}
 .bnd{fill:rgba(255,255,255,.03);stroke-width:1.5;stroke-dasharray:6 6}
-.bnd.l{stroke:rgba(255,179,71,.6)}.bnd.c{stroke:rgba(201,184,242,.55)}
+.bnd.l{stroke:rgba(127,170,255,.6)}.bnd.c{stroke:rgba(201,184,242,.55)}
 .lt{font:600 14px var(--body);fill:#c3cde4}
-.lt.l{fill:var(--amber)}.lt.c{fill:var(--lilac)}
+.lt.l{fill:var(--blue-l)}.lt.c{fill:var(--lilac)}
 .ln{stroke-width:2.5;fill:none;stroke-linecap:round}
-.ln.l{stroke:rgba(255,179,71,.4)}.ln.c{stroke:rgba(201,184,242,.4)}
+.ln.l{stroke:rgba(127,170,255,.4)}.ln.c{stroke:rgba(201,184,242,.4)}
 .chev{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.chev.l{stroke:var(--amber)}.chev.c{stroke:var(--lilac)}
+.chev.l{stroke:var(--blue-l)}.chev.c{stroke:var(--lilac)}
 .nd rect{fill:#162f66;stroke:rgba(255,255,255,.24);stroke-width:1.2}
 .nd.cl rect{fill:#2c2a70;stroke:rgba(201,184,242,.7)}
-.nd use{color:var(--amber);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.nd use{color:var(--blue-l);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .nd.cl use{color:var(--lilac)}
 .nd .t{font:700 16px var(--display);font-stretch:88%;fill:#fff}
 .nd .s{font:500 12.5px var(--body);fill:#aab6d3}
@@ -375,7 +392,7 @@ section{position:relative}
 .lk text{font:600 12.5px var(--body);fill:#d9cffa;text-anchor:middle}
 .dot{opacity:0;animation:flow 3.4s linear infinite}
 .dot .h{opacity:.25}
-.dot circle{fill:var(--amber)}
+.dot circle{fill:var(--blue-l)}
 .dot.c circle{fill:#dcd2ff}
 .dot.v{animation-name:flowy}
 @keyframes flow{0%{transform:translateX(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateX(var(--d));opacity:0}}
@@ -388,29 +405,34 @@ section{position:relative}
 .cmp-head .lead{max-width:40ch;color:var(--ink)}
 .tbl-wrap{background:var(--paper);border-radius:28px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4);overflow-x:auto;-webkit-overflow-scrolling:touch}
 .cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:.98rem;line-height:1.35}
-.cmp th,.cmp td{padding:17px 20px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(16,28,54,.1)}
+.cmp th,.cmp td{padding:17px 16px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(16,28,54,.1)}
 .cmp tbody tr:last-child th,.cmp tbody tr:last-child td{border-bottom:0}
 .cmp thead th{font-family:var(--display);font-stretch:85%;font-weight:760;font-size:1.25rem;letter-spacing:-.01em;padding-top:22px;padding-bottom:18px;vertical-align:bottom;white-space:nowrap}
 .cmp thead th:first-child{font-family:var(--body);font-stretch:100%;font-size:.85rem;font-weight:600;color:var(--ink-3);letter-spacing:0}
-.cmp tbody th{font-weight:600;color:var(--ink-2);width:21%;min-width:150px}
+.cmp tbody th{font-weight:600;color:var(--ink-2);width:20%;min-width:150px}
 .cmp th:first-child{position:sticky;left:0;z-index:2;background:var(--paper)}
 .cmp td{width:19.75%;min-width:170px}
-.cmp .us{background:rgba(255,179,71,.16);font-weight:600}
+.cmp .us{background:rgba(15,91,255,.07);font-weight:600}
 .cmp thead th.us{background:var(--ink);color:#fff;display:table-cell}
+.cmp thead th .cmpb{display:inline-flex;align-items:center;gap:8px}
+.cmp thead th .cmpb img{width:26px;height:26px;border-radius:7px;flex:none;display:block}
+.cmp thead th .cmpb img.plain{width:22px;height:22px;border-radius:0;margin:0 3px}
+.cmp tbody th .rh{display:flex;align-items:flex-start;gap:9px}
+.cmp tbody th .rh .ic{width:20px;height:20px;flex:none;color:var(--blue-d);margin-top:1px}
 .cmp thead th.us span{display:inline-flex;align-items:center;gap:9px}
 .cmp thead th.us svg{width:22px;height:22px}
-.cmp tbody tr:last-child td.us{box-shadow:inset 0 -4px 0 var(--amber)}
+.cmp tbody tr:last-child td.us{box-shadow:inset 0 -4px 0 var(--blue)}
 .st{display:flex;gap:10px;align-items:flex-start}
 .st>.ic{width:22px;height:22px;padding:3px;border-radius:50%;margin-top:0;flex:none}
 .st small{display:block;font-size:.85rem;font-weight:500;color:var(--ink-3);margin-top:1px}
 .us .st small{color:var(--ink-2)}
-.s-yes{background:var(--amber);color:var(--ink)}
+.s-yes{background:var(--green);color:var(--ink)}
 .s-no{background:#fbe3e0;color:var(--err)}
-.s-part{background:#ffe9c7;color:var(--amber-d)}
+.s-part{background:rgba(15,91,255,.12);color:var(--blue-d)}
 .s-unk{background:var(--cabin);color:var(--ink-3)}
 .cmp sup{font-size:.7em;font-weight:600;margin-left:2px;color:var(--ink-3)}
 .cmp tbody tr:hover td,.cmp tbody tr:hover th{background-color:rgba(16,28,54,.025)}
-.cmp tbody tr:hover td.us{background-color:rgba(255,179,71,.24)}
+.cmp tbody tr:hover td.us{background-color:rgba(15,91,255,.13)}
 .cmp-hint{display:none;align-items:center;gap:8px;margin-bottom:12px;font-size:.88rem;color:var(--ink-3)}
 .cmp-hint .ic{width:16px;height:16px}
 .cmp-notes{margin-top:18px;display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--ink-3);max-width:80ch}
@@ -423,6 +445,7 @@ section{position:relative}
   .cmp-hint{display:flex}
   .cmp th:first-child{box-shadow:1px 0 0 rgba(16,28,54,.14)}
   .cmp tbody th{width:116px;min-width:116px;max-width:116px;padding:15px 12px 15px 16px;font-size:.88rem}
+  .cmp tbody th .rh{flex-direction:column;gap:6px}
   .cmp thead th:first-child{width:116px;min-width:116px;padding-left:16px;padding-right:12px}
   .cmp th,.cmp td{padding:15px 16px}
   .cmp td{min-width:176px}
@@ -433,7 +456,7 @@ section{position:relative}
 .req{margin-top:34px;border-top:2px solid var(--ink)}
 .req div{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid rgba(16,28,54,.2)}
 .req dt{color:var(--ink-2);display:flex;align-items:center;gap:12px;white-space:nowrap}
-.req dt .ic{color:var(--amber-d);width:22px;height:22px;transition:transform .3s var(--pop)}
+.req dt .ic{color:var(--blue-d);width:22px;height:22px;transition:transform .3s var(--pop)}
 .req div:hover dt .ic{transform:scale(1.2) rotate(-8deg)}
 .req dd{font-weight:600;text-align:right;margin-left:auto}
 .faq{border-top:2px solid var(--ink)}
@@ -441,18 +464,25 @@ section{position:relative}
 .faq summary{list-style:none;cursor:pointer;display:flex;gap:16px;align-items:center;padding:20px 0;font-family:var(--display);font-stretch:85%;font-weight:700;font-size:1.4rem;letter-spacing:-.015em;line-height:1.2}
 .faq summary .qt{flex:1}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary .ico{background:transparent;color:var(--amber-d);box-shadow:inset 0 0 0 1.5px rgba(16,28,54,.2)}
-.faq summary:hover .ico,.faq details[open] .ico{background:var(--ink);color:var(--amber);box-shadow:none;transform:rotate(-8deg) scale(1.06)}
+.faq summary .ico{background:transparent;color:var(--blue-d);box-shadow:inset 0 0 0 1.5px rgba(16,28,54,.2)}
+.faq summary:hover .ico,.faq details[open] .ico{background:var(--ink);color:var(--blue-l);box-shadow:none;transform:rotate(-8deg) scale(1.06)}
 .faq summary::after{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8 14h12M14 8v12' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");transition:transform .3s var(--pop),background-color .2s}
-.faq details[open] summary::after{transform:rotate(45deg);background-color:var(--amber-d)}
+.faq details[open] summary::after{transform:rotate(45deg);background-color:var(--blue-d)}
 .faq details p{padding:0 48px 24px 62px;color:var(--ink-2);max-width:62ch}
 .faq details[open] p{animation:fade .35s var(--ease)}
 @keyframes fade{from{opacity:0;transform:translateY(-6px)}}
 
 /* cta */
-.cta{background:linear-gradient(180deg,#1f3d7c 0%,#7b6aa0 40%,#e98f6c 75%,#ffd49a 100%);color:#fff;text-align:center;padding:120px 0 110px;overflow:hidden}
+.cta{background:linear-gradient(180deg,#0b1736 0%,#13285a 40%,#0740FA 78%,#0F5BFF 100%);color:#fff;text-align:center;padding:120px 0 110px;overflow:hidden}
 .cta h2{max-width:none;margin:0 auto 30px;font-size:clamp(2.4rem,7vw,5.6rem);font-weight:800;font-stretch:88%;line-height:.95;letter-spacing:-.02em;text-shadow:0 2px 30px rgba(16,28,54,.3)}
 .cta .btn{font-size:1.1rem;padding:18px 30px}
+.cta .life{display:inline-flex;align-items:center;gap:9px;margin:0 auto 18px;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.7);color:#fff;font-weight:700;font-size:1.05rem;text-shadow:0 1px 10px rgba(16,28,54,.35);backdrop-filter:blur(6px)}
+.cta .life .ic{width:20px;height:20px;color:#fff}
+.cta .btn.big{display:flex;width:fit-content;margin:0 auto;font-size:1.3rem;padding:22px 38px;font-weight:700;box-shadow:0 18px 40px -14px rgba(4,18,61,.7),0 0 0 6px rgba(255,255,255,.28)}
+.cta .btn.blue.big{background:#fff;color:var(--blue-d)}
+.cta .btn.blue.big:hover{background:#eaf0ff;color:var(--blue-d)}
+.cta .btn.big svg{width:22px;height:22px}
+.cta p.sub b{font-weight:800}
 .cta p.sub{margin-top:14px;color:#fff;font-weight:500;text-shadow:0 1px 14px rgba(16,28,54,.4)}
 .cta .key{vertical-align:middle;margin:0 .12em;font-size:.75em;height:.95em;min-width:1.35em;color:var(--ink)}
 .bars{display:flex;align-items:center;justify-content:center;gap:6px;height:86px;margin:0 auto 34px;max-width:720px}
@@ -529,7 +559,7 @@ footer .brand svg{width:22px;height:22px}
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="mark" viewBox="0 0 32 32"><rect x="5" y="1" width="22" height="30" rx="11" fill="#101C36"/><rect x="10.2" y="12" width="2.8" height="8" rx="1.4" fill="#fff"/><rect x="14.6" y="8.5" width="2.8" height="15" rx="1.4" fill="#FFB347"/><rect x="19" y="11" width="2.8" height="10" rx="1.4" fill="#fff"/></symbol>
+  <symbol id="mark" viewBox="0 0 32 32"><defs><linearGradient id="jsiBg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#3C84FF"/><stop offset=".55" stop-color="#0F5BFF"/><stop offset="1" stop-color="#0636E0"/></linearGradient></defs><rect width="32" height="32" rx="7.4" fill="url(#jsiBg)"/><rect x="5.4" y="12.7" width="2.8" height="6.6" rx="1.4" fill="#fff"/><rect x="9.8" y="9.6" width="2.8" height="12.8" rx="1.4" fill="#fff"/><rect x="14.2" y="6.5" width="2.8" height="19" rx="1.4" fill="#fff"/><rect x="18.6" y="10.4" width="2.8" height="11.3" rx="1.4" fill="#fff"/><g fill="#07CB6E"><rect x="23.9" y="7.8" width="1.8" height="16.4" rx=".5"/><rect x="22.3" y="7.4" width="5" height="1.6" rx=".8"/><rect x="22.3" y="23" width="5" height="1.6" rx=".8"/></g></symbol>
 
   <!-- icon set: 24px grid, stroke only, round caps -->
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
@@ -591,25 +621,25 @@ footer .brand svg{width:22px;height:22px}
   <div class="wrap">
     <div>
       <h1><span class="line">Say it.</span><span class="line">Skip the</span><span class="line">typing.</span></h1>
-      <p class="lead">Hold <b>Right Option</b> and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter.</p>
+      <p class="lead">Tap <b>Right Option</b> and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter.</p>
       <ul class="pills">
         <li><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Faster than typing</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Fewer words</li>
         <li><span class="fl" aria-hidden="true">🇭🇰🇬🇧🇯🇵</span>99 languages</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>US$19 once, no subscription</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>US$12 once, no subscription</li>
       </ul>
       <div class="cta-row">
         <div class="dl-col">
-          <a class="btn" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get it for Mac — US$19</a>
+          <a class="btn" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get it for Mac — US$12</a>
           <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
         </div>
         <a class="link" href="#how">How it works</a>
       </div>
-      <p class="fine">One-time purchase, no subscription. Checkout coming soon. Cloud is coming later. Early version, v0.1.</p>
+      <p class="fine">One-time purchase, no subscription. Checkout coming soon. Cloud is coming later. Early version, v0.4.</p>
     </div>
 
     <div class="race-col">
-      <div class="race" id="race" role="img" aria-label="Example: a 26-word message takes about 39 seconds and 145 keystrokes to type. With JustSayIt it takes about 19 seconds and one held key, and 15 filler words are cut.">
+      <div class="race" id="race" role="img" aria-label="Example: a 26-word message takes about 39 seconds and 145 keystrokes to type. With JustSayIt it takes about 19 seconds and one key tap, and 15 filler words are cut.">
         <div aria-hidden="true" style="display:contents">
         <div class="race-head"><span>One message, two ways</span><span class="ex">Example · 4× speed</span></div>
 
@@ -628,7 +658,7 @@ footer .brand svg{width:22px;height:22px}
             <span class="lane-n"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>JustSayIt</span>
             <span class="done" id="sDone"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Done</span>
             <span class="m"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="sTime">18.6</b><span class="u">s</span></span>
-            <span class="m"><b id="sKeys">1</b>key held</span>
+            <span class="m"><b id="sKeys">1</b>key tap</span>
           </div>
           <div class="bar"><i id="sBar"></i></div>
           <div class="lbox">
@@ -698,49 +728,49 @@ footer .brand svg{width:22px;height:22px}
           <tr>
             <th scope="col">Feature</th>
             <th scope="col" class="us"><span><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</span></th>
-            <th scope="col">Typeless</th>
-            <th scope="col">Wispr Flow</th>
-            <th scope="col">Apple Dictation</th>
+            <th scope="col"><span class="cmpb"><img src="logos/typeless.png" alt="" width="28" height="28">Typeless</span></th>
+            <th scope="col"><span class="cmpb"><img src="logos/wispr-flow.png" alt="" width="28" height="28">Wispr Flow</span></th>
+            <th scope="col"><span class="cmpb"><img class="plain" src="logos/apple.svg" alt="" width="22" height="22">Apple Dictation</span></th>
           </tr>
         </thead>
         <tbody>
           <tr style="--r:0">
-            <th scope="row">Price</th>
-            <td class="us">US$19 once</td>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span>Price</span></span></th>
+            <td class="us">US$12 once</td>
             <td>Free tier, then from US$12/mo<sup>1</sup></td>
             <td>Free tier, then from US$12/mo<sup>1</sup></td>
             <td>Built into macOS</td>
           </tr>
           <tr style="--r:1">
-            <th scope="row">Platforms</th>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span>Platforms</span></span></th>
             <td class="us"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Mac now<small>Windows, Linux coming</small></span></div></td>
             <td><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
             <td><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
             <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Mac, iPhone, iPad<small>Apple devices only</small></span></div></td>
           </tr>
           <tr style="--r:2">
-            <th scope="row">Works offline</th>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg><span>Works offline</span></span></th>
             <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes, fully</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
             <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Partly<small>on-device languages</small></span></div></td>
           </tr>
           <tr style="--r:3">
-            <th scope="row">Audio stays on your computer</th>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Audio stays on your computer</span></span></th>
             <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Always</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
             <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>When on-device</span></div></td>
           </tr>
           <tr style="--r:4">
-            <th scope="row">Cantonese + English in one sentence</th>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>Cantonese + English in one sentence</span></span></th>
             <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes</span></div></td>
             <td><div class="st"><svg class="ic s-unk" aria-hidden="true"><use href="#i-dash"/></svg><span>Not stated</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Not reliable<small>one language per dictation</small></span></div></td>
             <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Switch by hand</span></div></td>
           </tr>
           <tr style="--r:5">
-            <th scope="row">AI cleanup on device</th>
+            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span>AI cleanup on device</span></span></th>
             <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes<small>Spoken / Written / Raw</small></span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
             <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
@@ -759,12 +789,12 @@ footer .brand svg{width:22px;height:22px}
 <!-- HOW -->
 <section class="sec" id="how">
   <div class="wrap">
-    <h2>Hold. Speak. Let go.</h2>
+    <h2>Tap. Speak. Tap.</h2>
     <div class="steps">
       <div class="step hv">
         <div class="head"><span class="n">1</span><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span></div>
-        <h3>Hold ⌥</h3>
-        <p>Press and hold the Right Option key, in any app.</p>
+        <h3>Tap ⌥</h3>
+        <p>Tap the Right Option key, in any app. Hold-to-talk is optional.</p>
         <div class="viz"><span class="key down">⌥<small>option</small></span></div>
       </div>
       <div class="step hv">
@@ -775,7 +805,7 @@ footer .brand svg{width:22px;height:22px}
       </div>
       <div class="step hv">
         <div class="head"><span class="n">3</span><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg></span></div>
-        <h3>Release</h3>
+        <h3>Tap again</h3>
         <p>Clean text lands at your cursor: Mail, WhatsApp, Slack, Notes, Claude Code.</p>
         <div class="viz"><span class="typed">我後日要 present 個 proposal 俾客。</span></div>
       </div>
@@ -893,13 +923,13 @@ footer .brand svg{width:22px;height:22px}
   <div class="wrap">
     <div class="price-head">
       <h2>Buy it once. Cloud is next.</h2>
-      <p class="lead">Desktop runs on your computer for a one-time US$19. Cloud adds sync and a phone app for US$5 a month, coming soon.</p>
+      <p class="lead">Desktop runs on your computer for a one-time US$12. Cloud adds sync and a phone app for US$5 a month, coming soon.</p>
     </div>
     <div class="plans">
       <article class="plan local hv" id="buy">
         <div class="plan-h"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><h3>Desktop</h3><span class="badge">Mac now</span></div>
         <div class="pbox">
-          <div class="price">US$19<small>one-time purchase</small></div>
+          <div class="price">US$12<small>one-time purchase</small></div>
           <p class="plan-sub">Buy once, yours forever. Free updates for v1.</p>
         </div>
         <ul class="ticks">
@@ -912,7 +942,7 @@ footer .brand svg{width:22px;height:22px}
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Mac now (Apple silicon, macOS 14+). Windows and Linux coming.</li>
         </ul>
         <div class="foot">
-          <a class="btn amber wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Buy for Mac — US$19</a>
+          <a class="btn blue wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Buy for Mac — US$12</a>
           <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Checkout coming soon</span>
           <span class="dl-note soon"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
         </div>
@@ -956,8 +986,8 @@ footer .brand svg{width:22px;height:22px}
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg>Windows, Linux</dt><dd>Coming</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Disk space</dt><dd>About 4 GB for the models</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Download</dt><dd>DMG</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>US$19, one time</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Status</dt><dd>Early version, v0.1</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>US$12, one time</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Status</dt><dd>Early version, v0.4</dd></div>
       </dl>
     </div>
     <div>
@@ -968,7 +998,7 @@ footer .brand svg{width:22px;height:22px}
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg></span><span class="qt">How much does it cost?</span></summary>
-          <p>JustSayIt Desktop is US$19, one time: buy once, it is yours forever, and v1 updates are free. It runs on your computer, with no account and no subscription. Cloud is coming soon at US$5 a month, or US$48 a year, and adds cloud speech on any device, sync and an Android app. Checkout is not open yet. v0.1 is an early version, so expect rough edges and quick changes.</p>
+          <p>JustSayIt Desktop is US$12, one time: buy once, it is yours forever, and v1 updates are free. It runs on your computer, with no account and no subscription. Cloud is coming soon at US$5 a month, or US$48 a year, and adds cloud speech on any device, sync and an Android app. Checkout is not open yet. v0.1 is an early version, so expect rough edges and quick changes.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="qt">Which languages?</span></summary>
@@ -1003,10 +1033,11 @@ footer .brand svg{width:22px;height:22px}
 <section class="cta" id="download">
   <div class="wrap">
     <div class="bars" id="bars" aria-hidden="true"></div>
-    <h2>Hold <span class="key">⌥</span> and start talking.</h2>
-    <a class="btn amber" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get it for Mac — US$19</a>
+    <h2>Tap <span class="key">⌥</span> and start talking.</h2>
+    <span class="life"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Lifetime purchase for Mac · pay once, yours forever</span>
+    <a class="btn blue big" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get it for Mac — US$12 lifetime</a>
     <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
-    <p class="sub">One-time purchase, no subscription. Checkout coming soon. About 4 GB of disk.</p>
+    <p class="sub"><b>Lifetime license. No subscription, ever.</b> v1 updates are free. Checkout coming soon. About 4 GB of disk.</p>
   </div>
 </section>
 
@@ -1015,7 +1046,7 @@ footer .brand svg{width:22px;height:22px}
 <footer>
   <div class="wrap">
     <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</a>
-    <span>Made in Hong Kong. Version 0.1.</span>
+    <span>Made in Hong Kong. Version 0.4.</span>
   </div>
 </footer>
 
