@@ -6,7 +6,20 @@ import Foundation
 /// Text with no Simplified characters (English, already-Traditional Chinese, empty) comes back unchanged.
 public func toTraditional(_ text: String) -> String {
   let converted = text.applyingTransform(StringTransform("Hans-Hant"), reverse: false) ?? text
-  return fixHai(converted)
+  return fixReply(fixHai(converted))
+}
+
+/// ICU turns 回复 into 回復 (recover). For "reply", Hong Kong and Taiwan write 回覆, so fix the clear reply phrases.
+/// 回復正常 / 回復健康 (recover) stay as they are.
+public func fixReply(_ text: String) -> String {
+  var t = text
+  for (a, b) in [("自動回復", "自動回覆"), ("快速回復", "快速回覆"), ("盡快回復", "盡快回覆"), ("回復訊息", "回覆訊息"),
+                 ("回復信息", "回覆信息"), ("回復郵件", "回覆郵件"), ("回復客", "回覆客"), ("回復你", "回覆你"),
+                 ("回復佢", "回覆佢"), ("回復我", "回覆我"), ("回復他", "回覆他"), ("回復她", "回覆她"), ("回復email", "回覆email"),
+                 ("回復 email", "回覆 email")] {
+    t = t.replacingOccurrences(of: a, with: b)
+  }
+  return t
 }
 
 /// SenseVoice often writes the Cantonese 係 as 系. Rewrites 系 to 係 where that is unambiguous:

@@ -7,8 +7,6 @@ Turn it into clean written text with the same meaning, in the same language. Nev
 - when the speaker corrects themselves, keep only the final version
 - do not add new information, and never take words from these examples
 
-Detected language: {lang}. Your output must be in this same language and writing system. The examples below are Chinese only to illustrate the rules.
-
 Spell these names exactly: {vocab}
 
 Examples:
@@ -24,3 +22,5 @@ Examples:
 Note the last example: a question is still only corrected, never answered.
 
 Output only the corrected text, nothing else.
+
+Detected language: {lang}. Your output must be in this same language and writing system. The examples above are Chinese only to illustrate the rules.

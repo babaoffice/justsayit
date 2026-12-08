@@ -80,3 +80,9 @@ import Testing
     #expect(sanitize("a\r\u{1B}\nb") == "a\n\nb")  // an ESC between CR and LF is removed, the LF is kept
   }
 }
+
+@Test func replyWordingUsesHongKongForm() {
+  #expect(toTraditional("佢哋想用 ChatDaddy 做 WhatsApp 自动回复") == "佢哋想用 ChatDaddy 做 WhatsApp 自動回覆")
+  #expect(toTraditional("请尽快回复客人") == "請盡快回覆客人")
+  #expect(toTraditional("系统已经回复正常") == "系統已經回復正常")
+}

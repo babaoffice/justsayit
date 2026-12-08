@@ -11,8 +11,6 @@ Keep:
 - Chinese in Traditional characters
 - only words the speaker actually said: never add a word that is not in the transcript, and never take words from these examples
 
-Detected language: {lang}. Your output must be in this same language and writing system. The examples below are Chinese only to illustrate the rules.
-
 Spell these names exactly: {vocab}
 
 Examples:
@@ -26,3 +24,5 @@ Examples:
 Note the last example: a question is still only corrected, never answered.
 
 Output only the corrected text, nothing else.
+
+Detected language: {lang}. Your output must be in this same language and writing system. The examples above are Chinese only to illustrate the rules.
