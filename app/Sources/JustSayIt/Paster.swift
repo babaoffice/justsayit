@@ -3,35 +3,47 @@ import ApplicationServices
 
 /// Puts text on the pasteboard, presses ⌘V in the frontmost app, then restores the old pasteboard.
 ///
-/// Our temporary pasteboard item carries the two marker types that clipboard managers and Universal Clipboard
-/// style tools look for (nspasteboard.org): `TransientType` ("this is a temporary copy, don't record it") and
-/// `ConcealedType` ("this is sensitive, don't show or keep it"). Dictated text can be private, and without the
-/// markers a clipboard history app would store every sentence.
+/// Our temporary pasteboard item carries the two marker types that clipboard managers look for (nspasteboard.org):
+/// `TransientType` ("this is a temporary copy, don't record it") and `ConcealedType` ("this is sensitive, don't show
+/// or keep it"). It is also written "this Mac only" (`.currentHostOnly`), so Universal Clipboard never sends a
+/// dictated sentence to the phone or iPad. Dictated text can be private, and without these a clipboard history app
+/// or another device would store every sentence.
+///
+/// The restore of the old pasteboard is pending for 0.6 s after each paste. Quit and SIGTERM / SIGHUP / SIGINT run it
+/// at once (`restorePending`), so leaving the app mid-paste never leaves the dictated text on the clipboard. (A crash
+/// still can: nothing runs after a crash.)
+@MainActor
 enum Paster {
   static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
   static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+
+  /// What puts the old pasteboard back, and the timer that calls it. Both nil when nothing is pending.
+  private static var restoreAction: (() -> Void)?
+  private static var restoreTimer: DispatchWorkItem?
 
   static func isTrusted(prompt: Bool) -> Bool {
     let opts = ["AXTrustedCheckOptionPrompt": prompt] as CFDictionary
     return AXIsProcessTrustedWithOptions(opts)
   }
 
-  /// Only plain text may go to the focused app: no control characters (escape sequences, NUL) and no invisible
-  /// right-to-left overrides that make text read differently from what it is. Newlines and tabs stay.
-  static func plain(_ text: String) -> String {
-    String(String.UnicodeScalarView(text.unicodeScalars.filter { u in
-      switch u.value {
-      case 0x09, 0x0A: return true
-      case 0x00...0x1F, 0x7F...0x9F, 0x2028, 0x2029, 0x202A...0x202E, 0x2066...0x2069, 0xFEFF, 0xFFF9...0xFFFB: return false
-      default: return true
-      }
-    }))
+  /// Runs the pending pasteboard restore now, if there is one. Safe to call any time.
+  static func restorePending() {
+    restoreTimer?.cancel()
+    restoreTimer = nil
+    let action = restoreAction
+    restoreAction = nil
+    action?()
   }
 
-  /// A pasteboard item holding the text plus the "temporary, sensitive" markers.
+  /// True when the app in front is a terminal (see `PasteText`).
+  private static var frontmostIsTerminal: Bool {
+    PasteText.isTerminal(bundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+  }
+
+  /// A pasteboard item holding the (already safe) text plus the "temporary, sensitive" markers.
   private static func tempItem(_ text: String) -> NSPasteboardItem {
     let item = NSPasteboardItem()
-    item.setString(plain(text), forType: .string)
+    item.setString(text, forType: .string)
     item.setData(Data(), forType: transientType)
     item.setData(Data(), forType: concealedType)
     return item
@@ -40,14 +52,20 @@ enum Paster {
   /// Returns false if Accessibility is missing (text is then left on the clipboard).
   @discardableResult
   static func paste(_ text: String) -> Bool {
+    // A restore from the previous paste must be finished first, or our own old text would be saved as "the user's
+    // clipboard" and put back for good.
+    restorePending()
+    let out = PasteText.forTarget(text, terminal: frontmostIsTerminal)
+    guard !out.isEmpty else { return true }
+
     let pb = NSPasteboard.general
     // Keep every type of every item (images, files, rich text, and the markers a password manager set), so the
     // restore below puts back exactly what was there.
     let saved: [[(NSPasteboard.PasteboardType, Data)]] = (pb.pasteboardItems ?? []).map { item in
       item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
     }
-    pb.clearContents()
-    pb.writeObjects([tempItem(text)])
+    _ = pb.prepareForNewContents(with: [.currentHostOnly])
+    pb.writeObjects([tempItem(out)])
     let ours = pb.changeCount
 
     guard isTrusted(prompt: true) else { return false }
@@ -60,7 +78,7 @@ enum Paster {
     down?.post(tap: .cghidEventTap)
     up?.post(tap: .cghidEventTap)
 
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+    restoreAction = {
       guard pb.changeCount == ours else { return }   // something else copied meanwhile: leave it
       pb.clearContents()                             // our dictated text must not stay behind
       guard !saved.isEmpty else { return }
@@ -71,12 +89,20 @@ enum Paster {
       }
       pb.writeObjects(items)
     }
+    let timer = DispatchWorkItem { Paster.restorePending() }
+    restoreTimer = timer
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: timer)
     return true
   }
 
-  /// "Recent" menu: put the text on the clipboard for a manual paste (still marked, so history tools skip it).
+  /// "Recent" menu: put the text on the clipboard for a manual paste (still marked and this-Mac-only, so history
+  /// tools and other devices skip it). Same line-break rules as a paste into the app in front.
   static func copy(_ text: String) {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects([tempItem(text)])
+    restorePending()
+    let out = PasteText.forTarget(text, terminal: frontmostIsTerminal)
+    guard !out.isEmpty else { return }
+    let pb = NSPasteboard.general
+    _ = pb.prepareForNewContents(with: [.currentHostOnly])
+    pb.writeObjects([tempItem(out)])
   }
 }

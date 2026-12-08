@@ -3,9 +3,17 @@
 <plist version="1.0"><dict>
   <!-- Hardened runtime blocks microphone access unless this is set. -->
   <key>com.apple.security.device.audio-input</key><true/>
-  <!-- Tested 2026-12-08: without this the app cannot load its own ad-hoc-signed whisper/llama frameworks
-       ("different Team IDs"). Ad-hoc signing has no Team ID, so library validation can never pass.
-       Only the two frameworks inside the bundle are loaded; DYLD_* injection stays blocked by the hardened runtime.
-       Remove this once the app and frameworks are signed with one Developer ID. -->
+  <!-- Needed ONLY for ad-hoc / self-signed builds. Tested 2026-12-08: without it the app cannot load its own
+       whisper/llama frameworks ("different Team IDs"), and a self-signed certificate fails the same way, because
+       neither has a Team ID. What it opens: this process may load libraries signed by anyone (not only by Apple or
+       by our Team ID). What still holds: the hardened runtime ignores DYLD_INSERT_LIBRARIES / DYLD_*_PATH (tested:
+       an injected dylib is not loaded), the only @rpaths are inside the bundle (build-app.sh checks every Mach-O),
+       and the app has no plug-in mechanism (the dlopen in sherpa-onnx / onnxruntime is for GPU providers it is not configured to use; GGML_BACKEND_PATH is not read, tested).
+       build-app.sh REMOVES this entitlement when signing with an Apple Team ID (Developer ID): app and frameworks then
+       share one Team ID and library validation stays on. See docs/release-signing.md.
+       Deliberately absent (build-app.sh fails the build if one appears): allow-dyld-environment-variables,
+       allow-unsigned-executable-memory, allow-jit, disable-executable-page-protection, get-task-allow.
+       Metal needs none of them: llama.cpp / whisper.cpp compile their shaders through the system Metal compiler
+       service, not by generating machine code inside this process. -->
   <key>com.apple.security.cs.disable-library-validation</key><true/>
 </dict></plist>

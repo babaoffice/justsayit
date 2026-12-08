@@ -20,7 +20,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   static let vocabURL = JSIPaths.supportDirectory.appendingPathComponent("vocab.txt")
   static let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.3.0"
 
+  /// Termination signals the app handles itself (see `installSignalHandlers`); kept so the sources stay alive.
+  private var signalSources: [DispatchSourceSignal] = []
+
+  func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
   func applicationDidFinishLaunching(_ note: Notification) {
+    PrivateFiles.tighten()
+    installSignalHandlers()
     setIcon(recording: false)
     let menu = NSMenu()
     menu.delegate = self
@@ -43,10 +50,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   func applicationWillTerminate(_ note: Notification) {
-    // Leave without exit()'s static destructors: llama.cpp's Metal device aborts there if the cleanup model is
-    // still loading (a crash report on Quit). There is nothing else to save.
+    quit()
+  }
+
+  /// Quit (menu or ⌘Q) and SIGTERM / SIGHUP / SIGINT (logout, `kill`, Ctrl-C) all end here.
+  /// First the pasteboard: if Quit lands in the 0.6 s between a paste and its restore, the dictated text must not
+  /// stay on the clipboard, and the user's old clipboard must come back. Then stop listening and leave without
+  /// exit()'s static destructors: llama.cpp's Metal device aborts there if the cleanup model is still loading (a
+  /// crash report on Quit). Nothing else is on disk to flush: audio and transcripts exist only in memory, and the
+  /// only setting (the mode) goes through UserDefaults.
+  private func quit() -> Never {
+    Paster.restorePending()
+    hotkey.stop()
     UserDefaults.standard.synchronize()
     _exit(0)
+  }
+
+  private func installSignalHandlers() {
+    for sig in [SIGTERM, SIGHUP, SIGINT] {
+      signal(sig, SIG_IGN)   // hand the signal to the dispatch source instead of the default "die now"
+      let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+      src.setEventHandler { [weak self] in
+        MainActor.assumeIsolated { self?.quit() ?? _exit(0) }
+      }
+      src.resume()
+      signalSources.append(src)
+    }
   }
 
   // MARK: push-to-talk

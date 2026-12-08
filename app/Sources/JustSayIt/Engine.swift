@@ -41,6 +41,7 @@ final class EngineController {
       guard let self else { return }
       guard let mm = self.modelManager else { return }
       let ok = await mm.ensureAll()
+      PrivateFiles.tighten()   // ensureAll rewrites .verified.json (new file, default mode): back to 0600
       guard ok else { return }
       self.modelsReady = true
       await self.speech.start()
