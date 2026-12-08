@@ -95,6 +95,15 @@ jobs:
           cache: true
           stripdown: true
 
+      - name: SPIRV-Headers CMake package (llama.cpp's ggml-vulkan needs it; the stripped SDK lacks it, run 48040851905)
+        if: matrix.vulkan
+        run: |
+          git clone --depth 1 --branch vulkan-sdk-1.4.309.0 https://github.com/KhronosGroup/SPIRV-Headers C:/spirv-src \
+            || git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers C:/spirv-src
+          cmake -S C:/spirv-src -B C:/spirv-build -DSPIRV_HEADERS_ENABLE_TESTS=OFF -DSPIRV_HEADERS_ENABLE_INSTALL=ON
+          cmake --install C:/spirv-build --prefix C:/spirv
+          echo "CMAKE_PREFIX_PATH=C:/spirv" >> "$GITHUB_ENV"
+
       - name: Node
         uses: actions/setup-node@v4
         with:
