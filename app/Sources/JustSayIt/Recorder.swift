@@ -11,8 +11,8 @@ final class Recorder {
   private var limitHit = false
   private(set) var isRecording = false
 
-  /// 0...1, called on the audio thread.
-  var onLevel: (Float) -> Void = { _ in }
+  /// Levels (0...1, one per 20 ms of real microphone signal, see `LevelMeter`) measured since the last `drainLevels()`.
+  private var pendingLevels: [Float] = []
   /// Called (once, on the audio thread) when the 5-minute cap is reached.
   var onLimit: () -> Void = {}
 
@@ -21,15 +21,23 @@ final class Recorder {
     return Double(samples.count) / 16000.0
   }
 
+  /// The levels measured since the last call (oldest first). The overlay calls this about 30 times a second.
+  func drainLevels() -> [Float] {
+    lock.lock(); defer { lock.unlock() }
+    let out = pendingLevels
+    pendingLevels.removeAll(keepingCapacity: true)
+    return out
+  }
+
   func start() throws {
     guard !isRecording else { return }
-    lock.lock(); samples = []; samples.reserveCapacity(16000 * 30); limitHit = false; lock.unlock()
+    lock.lock(); samples = []; samples.reserveCapacity(16000 * 30); limitHit = false; pendingLevels = []; lock.unlock()
     let input = engine.inputNode
     let inFormat = input.outputFormat(forBus: 0)
     guard inFormat.sampleRate > 0, let converter = AVAudioConverter(from: inFormat, to: outFormat) else {
       throw NSError(domain: "JustSayIt", code: 1, userInfo: [NSLocalizedDescriptionKey: "No microphone input"])
     }
-    input.installTap(onBus: 0, bufferSize: 4096, format: inFormat) { [weak self] buffer, _ in
+    input.installTap(onBus: 0, bufferSize: 1024, format: inFormat) { [weak self] buffer, _ in
       self?.process(buffer, converter: converter, inRate: inFormat.sampleRate)
     }
     engine.prepare()
@@ -46,7 +54,7 @@ final class Recorder {
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
     isRecording = false
-    lock.lock(); let data = samples; samples = []; lock.unlock()
+    lock.lock(); let data = samples; samples = []; pendingLevels = []; lock.unlock()
     return data
   }
 
@@ -65,14 +73,19 @@ final class Recorder {
     }
     guard error == nil, out.frameLength > 0, let ch = out.floatChannelData?[0] else { return }
     let n = Int(out.frameLength)
-    // Level meter: RMS mapped from about -50 dB...0 dB to 0...1.
-    var sum: Float = 0
-    for i in 0..<n { let s = ch[i]; sum += s * s }
-    let rms = (sum / Float(n)).squareRoot()
-    let db = 20 * log10(max(rms, 0.00001))
-    onLevel(max(0, min(1, (db + 50) / 50)))
+    // Level meter: RMS and peak of every 20 ms of the real signal, mapped by LevelMeter (silence = 0).
+    var levels: [Float] = []
+    var offset = 0
+    while offset < n {
+      let c = min(LevelMeter.chunk, n - offset)
+      let m = LevelMeter.measure(ch + offset, count: c)
+      levels.append(LevelMeter.level(rms: m.rms, peak: m.peak))
+      offset += c
+    }
 
     lock.lock()
+    pendingLevels.append(contentsOf: levels)
+    if pendingLevels.count > 100 { pendingLevels.removeFirst(pendingLevels.count - 100) }
     let room = Recorder.maxSeconds * 16000 - samples.count
     if room > 0 { samples.append(contentsOf: UnsafeBufferPointer(start: ch, count: min(n, room))) }
     let hit = room <= n && !limitHit

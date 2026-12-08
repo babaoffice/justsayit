@@ -1,0 +1,338 @@
+import AppKit
+import SwiftUI
+
+// MARK: - one result
+
+private struct FullHeightKey: PreferenceKey {
+  static let defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct ShownHeightKey: PreferenceKey {
+  static let defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Text that shows two lines and opens to the full text on click. `truncated` says whether there is more to show.
+struct ExpandableText: View {
+  let text: String
+  let expanded: Bool
+  @Binding var truncated: Bool
+  @State private var full: CGFloat = 0
+  @State private var shown: CGFloat = 0
+
+  var body: some View {
+    Text(text)
+      .textRole(.body)
+      .lineLimit(expanded ? nil : 2)
+      .multilineTextAlignment(.leading)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(alignment: .topLeading) {
+        Text(text).textRole(.body)
+          .fixedSize(horizontal: false, vertical: true)
+          .opacity(0)
+          .background(GeometryReader { g in Color.clear.preference(key: FullHeightKey.self, value: g.size.height) })
+      }
+      .overlay(GeometryReader { g in Color.clear.preference(key: ShownHeightKey.self, value: g.size.height) })
+      .onPreferenceChange(FullHeightKey.self) { full = $0; truncated = full > shown + 1 }
+      .onPreferenceChange(ShownHeightKey.self) { shown = $0; truncated = full > shown + 1 }
+  }
+}
+
+/// "Copy" that turns into a green "Copied" tick after the text really reached the pasteboard.
+struct CopyButton: View {
+  let text: String
+  @State private var copied = false
+  @State private var hovering = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    Button(action: copy) {
+      HStack(spacing: 5) {
+        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+          .font(.system(size: 11, weight: .semibold))
+          .contentTransition(.symbolEffect(.replace))
+        Text(copied ? "Copied" : "Copy")
+      }
+      .textRole(.support, color: copied ? Theme.greenText : Theme.blueText, weight: .medium)
+      .padding(.horizontal, 10)
+      .frame(minWidth: 72, minHeight: 28)
+      .background(Capsule(style: .continuous).fill(copied ? Theme.green.opacity(0.14) : (hovering ? Theme.blueWashStrong : Theme.blueWash)))
+      .offset(y: hovering && !copied && !reduceMotion ? -1 : 0)
+    }
+    .buttonStyle(PressScaleStyle())
+    .animation(reduceMotion ? nil : Theme.feedback, value: hovering)
+    .animation(reduceMotion ? nil : Theme.selection, value: copied)
+    .onHover { hovering = $0 }
+    .help("Copy this text")
+  }
+
+  private func copy() {
+    Paster.copy(text)
+    copied = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+  }
+}
+
+/// One dictation result: time, flag, mode and the text (two lines, opens on click), with Copy.
+/// `onDelete` adds a Delete button; `actionsOnHover` shows the buttons only while the pointer is over the row.
+struct ResultRow: View {
+  let item: HistoryItem
+  var showDate = false
+  var onDelete: (() -> Void)?
+  var actionsOnHover = false
+  @State private var expanded = false
+  @State private var truncated = false
+  @State private var hovering = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 14) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(Self.time(item.date)).textRole(.body, color: Theme.ink, weight: .medium).monospacedDigit()
+        if showDate { Text(Self.dayLabel(item.date)).textRole(.support, color: Theme.ink3) }
+      }
+      .frame(width: 74, alignment: .leading)
+
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 6) {
+          Text(flagEmoji(for: item.lang)).font(.system(size: 13))
+          Text(modeLabel(item.mode))
+            .textRole(.support, color: Theme.blueText, weight: .medium)
+            .padding(.horizontal, 7)
+            .background(Capsule(style: .continuous).fill(Theme.blueWash))
+          if let l = languageName(item.lang) { Text(l).textRole(.support, color: Theme.ink3) }
+          Spacer(minLength: 0)
+        }
+        ExpandableText(text: item.text, expanded: expanded, truncated: $truncated)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+
+      HStack(spacing: 6) {
+        if truncated || expanded {
+          Image(systemName: "chevron.down")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.ink3)
+            .rotationEffect(.degrees(expanded ? 180 : 0))
+            .frame(width: 16, height: 28)
+        }
+        CopyButton(text: item.text)
+        if let onDelete {
+          Button(action: onDelete) {
+            Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(Theme.danger)
+              .frame(width: 28, height: 28)
+              .background(Circle().fill(Theme.dangerWash))
+          }
+          .buttonStyle(PressScaleStyle())
+          .help("Delete this result")
+        }
+      }
+      .opacity(actionsOnHover && !hovering ? 0 : 1)
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 12)
+    .background(hovering ? Theme.hover.opacity(0.6) : .clear)
+    .contentShape(Rectangle())
+    .onTapGesture {
+      guard truncated || expanded else { return }
+      withAnimation(reduceMotion ? nil : Theme.selection) { expanded.toggle() }
+    }
+    .animation(reduceMotion ? nil : Theme.feedback, value: hovering)
+    .onHover { hovering = $0 }
+  }
+
+  static func time(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+
+  static func dayLabel(_ d: Date) -> String {
+    let cal = Calendar.current
+    if cal.isDateInToday(d) { return "Today" }
+    if cal.isDateInYesterday(d) { return "Yesterday" }
+    return HistoryGrouping.dayFormatter.string(from: d)
+  }
+}
+
+// MARK: - history page
+
+enum HistoryGrouping {
+  static let dayFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_GB")
+    f.dateFormat = "EEE, d MMM"
+    return f
+  }()
+  static let dayYearFormatter: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_GB")
+    f.dateFormat = "EEE, d MMM yyyy"
+    return f
+  }()
+
+  struct Section: Identifiable {
+    let title: String
+    let items: [HistoryItem]
+    var id: String { title }
+  }
+
+  /// `items` newest first; one section per calendar day: Today, Yesterday, then the date.
+  static func sections(_ items: [HistoryItem]) -> [Section] {
+    let cal = Calendar.current
+    var out: [Section] = []
+    var current: (key: Date, items: [HistoryItem])?
+    func flush() {
+      guard let c = current else { return }
+      let title: String
+      if cal.isDateInToday(c.key) { title = "Today" }
+      else if cal.isDateInYesterday(c.key) { title = "Yesterday" }
+      else if cal.component(.year, from: c.key) == cal.component(.year, from: Date()) { title = dayFormatter.string(from: c.key) }
+      else { title = dayYearFormatter.string(from: c.key) }
+      out.append(Section(title: title, items: c.items))
+    }
+    for item in items {
+      let day = cal.startOfDay(for: item.date)
+      if let c = current, c.key == day { current?.items.append(item) }
+      else { flush(); current = (day, [item]) }
+    }
+    flush()
+    return out
+  }
+}
+
+struct RetentionPicker: View {
+  @EnvironmentObject var history: HistoryStore
+  var width: CGFloat = 210
+
+  var body: some View {
+    Picker("Keep results", selection: $history.retention) {
+      ForEach(HistoryRetention.allCases) { r in Text(r.label).tag(r) }
+    }
+    .labelsHidden()
+    .pickerStyle(.menu)
+    .frame(width: width)
+  }
+}
+
+struct HistoryView: View {
+  @EnvironmentObject var history: HistoryStore
+  @State private var query = ""
+  @State private var confirmingClear = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var filtered: [HistoryItem] {
+    let q = query.trimmingCharacters(in: .whitespaces)
+    return q.isEmpty ? history.items : history.items.filter { $0.text.localizedCaseInsensitiveContains(q) }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      PageHeader(title: "History", subtitle: "Saved on this Mac only. Never synced or uploaded.") {
+        RetentionPicker().padding(.top, 6)
+      }
+      HStack(spacing: 12) {
+        SearchField(text: $query, prompt: "Search your results")
+        Spacer(minLength: 0)
+        clearControl
+      }
+      content
+    }
+    .padding(.horizontal, 28)
+    .padding(.top, 44)
+    .padding(.bottom, 20)
+    .frame(maxWidth: 1040, maxHeight: .infinity, alignment: .top)
+    .frame(maxWidth: .infinity)
+  }
+
+  @ViewBuilder private var clearControl: some View {
+    if confirmingClear {
+      HStack(spacing: 8) {
+        Text("Delete all \(history.items.count) results?").textRole(.support, color: Theme.ink2, weight: .medium)
+        Button("Cancel") { withAnimation(reduceMotion ? nil : Theme.feedback) { confirmingClear = false } }
+          .buttonStyle(PillButtonStyle(kind: .neutral))
+        Button("Delete all") {
+          history.clearAll()
+          withAnimation(reduceMotion ? nil : Theme.feedback) { confirmingClear = false }
+        }
+        .buttonStyle(PillButtonStyle(kind: .danger, filled: true))
+      }
+      .transition(.opacity)
+    } else {
+      Button { withAnimation(reduceMotion ? nil : Theme.feedback) { confirmingClear = true } } label: {
+        Label("Clear all", systemImage: "trash")
+      }
+      .buttonStyle(PillButtonStyle(kind: .danger))
+      .disabled(history.items.isEmpty)
+      .transition(.opacity)
+    }
+  }
+
+  @ViewBuilder private var content: some View {
+    let sections = HistoryGrouping.sections(filtered)
+    if sections.isEmpty {
+      emptyState
+    } else {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          ForEach(sections) { section in
+            VStack(alignment: .leading, spacing: 8) {
+              Text(section.title).textRole(.body, color: Theme.ink2, weight: .semibold)
+              VStack(spacing: 0) {
+                ForEach(Array(section.items.enumerated()), id: \.element.id) { i, item in
+                  if i > 0 { ThemeDivider().padding(.horizontal, 16) }
+                  ResultRow(item: item, onDelete: { history.delete(id: item.id) }, actionsOnHover: true)
+                }
+              }
+              .card(padding: 0)
+            }
+          }
+          Text(footer).textRole(.support, color: Theme.ink3).padding(.top, 2)
+        }
+        .padding(.vertical, 4)
+        .padding(.horizontal, 2)
+      }
+    }
+  }
+
+  private var footer: String {
+    switch history.retention {
+    case .memoryOnly: return "History is not saved: results stay in memory until you quit JustSayIt."
+    case .forever: return "Kept on this Mac until you delete them."
+    default: return "Results older than \(history.retention.days ?? 0) days are removed automatically."
+    }
+  }
+
+  private var emptyState: some View {
+    VStack(spacing: 8) {
+      Image(systemName: query.isEmpty ? "clock.arrow.circlepath" : "magnifyingglass")
+        .font(.system(size: 30)).foregroundStyle(Theme.ink3)
+      Text(query.isEmpty ? "No results yet" : "No match").textRole(.body, weight: .semibold)
+      Text(query.isEmpty
+           ? (history.retention == .memoryOnly ? "History is set to memory only." : "Your dictations are listed here, newest first.")
+           : "Try another word.")
+        .textRole(.support, color: Theme.ink2)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+/// A search box in the app's look.
+struct SearchField: View {
+  @Binding var text: String
+  var prompt: String
+  var width: CGFloat = 300
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3)
+      TextField(prompt, text: $text)
+        .textFieldStyle(.plain)
+        .textRole(.body)
+      if !text.isEmpty {
+        Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.ink3) }
+          .buttonStyle(PressScaleStyle())
+      }
+    }
+    .padding(.horizontal, 10)
+    .frame(width: width, height: 34)
+    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.card))
+    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.border, lineWidth: 1))
+  }
+}

@@ -49,14 +49,53 @@ enum Paster {
     return item
   }
 
-  /// Returns false if Accessibility is missing (text is then left on the clipboard).
+  /// How a paste ended. Anything but `.pasted` makes the result card stay on screen until it is closed.
+  enum Outcome: Equatable {
+    case pasted
+    /// No text field has the focus (nothing was pasted, the clipboard was not touched).
+    case noTarget
+    /// Accessibility is not allowed, so ⌘V can't be pressed (the text is left on the clipboard).
+    case noAccessibility
+  }
+
+  /// Is a text box focused in the app in front? Asked through Accessibility (`kAXFocusedUIElementAttribute`, then its
+  /// role and whether its `AXValue` can be set). `.unknown` when the app does not describe itself (many Electron and
+  /// custom-drawn apps): then the paste is tried anyway.
+  enum FocusState { case editable, notEditable, unknown }
+
+  static func focusState() -> FocusState {
+    var focused: CFTypeRef?
+    let err = AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused)
+    switch err {
+    case .success: break
+    case .noValue: return .notEditable   // nothing has the keyboard focus
+    default: return .unknown             // the app does not answer
+    }
+    guard let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return .unknown }
+    let el = focused as! AXUIElement
+    var roleRef: CFTypeRef?
+    let role = (AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &roleRef) == .success ? roleRef as? String : nil) ?? ""
+    if ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"].contains(role) { return .editable }
+    var settable = DarwinBoolean(false)
+    if AXUIElementIsAttributeSettable(el, kAXValueAttribute as CFString, &settable) == .success, settable.boolValue { return .editable }
+    // Roles that are clearly not a place to type. Everything else (web areas, groups, custom views) stays unknown.
+    let never: Set<String> = ["AXButton", "AXStaticText", "AXImage", "AXList", "AXRow", "AXTable", "AXOutline", "AXScrollArea",
+                              "AXWindow", "AXToolbar", "AXMenuItem", "AXMenuBarItem", "AXMenu", "AXMenuBar", "AXCheckBox",
+                              "AXRadioButton", "AXTabGroup", "AXSplitGroup", "AXColumn", "AXSlider", "AXPopUpButton", "AXDockItem"]
+    return never.contains(role) ? .notEditable : .unknown
+  }
+
+  /// Presses ⌘V in the app in front, then restores the old pasteboard. Never activates this app.
   @discardableResult
-  static func paste(_ text: String) -> Bool {
+  static func paste(_ text: String) -> Outcome {
     // A restore from the previous paste must be finished first, or our own old text would be saved as "the user's
     // clipboard" and put back for good.
     restorePending()
     let out = PasteText.forTarget(text, terminal: frontmostIsTerminal)
-    guard !out.isEmpty else { return true }
+    guard !out.isEmpty else { return .pasted }
+
+    // No text box focused: do not press ⌘V into a Finder window or a button (and leave the clipboard alone).
+    if isTrusted(prompt: false), !frontmostIsTerminal, focusState() == .notEditable { return .noTarget }
 
     let pb = NSPasteboard.general
     // Keep every type of every item (images, files, rich text, and the markers a password manager set), so the
@@ -68,7 +107,7 @@ enum Paster {
     pb.writeObjects([tempItem(out)])
     let ours = pb.changeCount
 
-    guard isTrusted(prompt: true) else { return false }
+    guard isTrusted(prompt: true) else { return .noAccessibility }
 
     let src = CGEventSource(stateID: .combinedSessionState)
     let down = CGEvent(keyboardEventSource: src, virtualKey: 9, keyDown: true)   // 9 = V
@@ -92,7 +131,7 @@ enum Paster {
     let timer = DispatchWorkItem { Paster.restorePending() }
     restoreTimer = timer
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: timer)
-    return true
+    return .pasted
   }
 
   /// "Recent" menu: put the text on the clipboard for a manual paste (still marked and this-Mac-only, so history

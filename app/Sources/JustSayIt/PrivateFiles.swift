@@ -12,6 +12,8 @@ enum PrivateFiles {
     fix(support, dir: true)
     fix(models, dir: true)
     fix(support.appendingPathComponent("vocab.txt"), dir: false)
+    fix(support.appendingPathComponent("history.json"), dir: false)
+    fix(support.appendingPathComponent("stats.json"), dir: false)
     fix(models.appendingPathComponent(".verified.json"), dir: false)
     if let subs = try? FileManager.default.contentsOfDirectory(atPath: models.path) {
       for s in subs where !s.hasPrefix(".") { fix(models.appendingPathComponent(s), dir: true) }   // dirs only: files are skipped
@@ -27,5 +29,21 @@ enum PrivateFiles {
     let want: mode_t = dir ? 0o700 : 0o600
     guard st.st_mode & 0o7777 != want else { return }
     _ = fchmodat(AT_FDCWD, url.path, want, AT_SYMLINK_NOFOLLOW)
+  }
+
+  /// Writes `text` to `file` so that it never exists with looser permissions than 0600: a temporary file made with
+  /// mode 0600 in the same folder, then an atomic rename. Same format and mode as JSICore's own writer.
+  static func writePrivate(_ text: String, to file: URL) throws {
+    let tmp = file.deletingLastPathComponent()
+      .appendingPathComponent(".\(file.lastPathComponent).\(ProcessInfo.processInfo.processIdentifier).tmp")
+    try? FileManager.default.removeItem(at: tmp)
+    guard FileManager.default.createFile(atPath: tmp.path, contents: Data(text.utf8),
+                                         attributes: [.posixPermissions: 0o600]) else {
+      throw CocoaError(.fileWriteUnknown)
+    }
+    if rename(tmp.path, file.path) != 0 {
+      try? FileManager.default.removeItem(at: tmp)
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
   }
 }

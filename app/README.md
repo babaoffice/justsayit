@@ -51,14 +51,27 @@ Without Accessibility the text is still left on the clipboard (paste it yourself
 
 ## Using it
 
-- Holds shorter than 0.3 s are ignored. Using Right Option with another key cancels (so Option shortcuts still work).
-- Max recording 5 minutes.
-- Menu bar waveform icon: status ("Checking models…", "Downloading models… 42%", the model error, "Ready – cleanup loading", "Ready"),
-  Mode (Spoken / Written / Raw), Edit Vocabulary (opens `~/Library/Application Support/JustSayIt/vocab.txt`), Recent (flag for the
-  detected language, click = copy), Clear Recent, Launch at Login, About JustSayIt 0.3.0, Quit.
+- **Hold** the dictation key (default Right Option) for 0.3 s or more, speak, release: confirm. **Tap** it (under 0.3 s): hands-free
+  recording ("Tap ⌥ to finish · Esc to cancel"); tap again to confirm. **Esc** while recording or analysing cancels (nothing is
+  pasted, "Cancelled" shows). Using a single modifier key with another key cancels quietly (so ⌥-shortcuts still work).
+  Max recording 5 minutes; the overlay shows the elapsed time.
+- The overlay's bars are the real microphone level (RMS / peak of every 20 ms, about 30 updates a second); silence is a flat line.
+  After recording: "Analysing…" (shimmer over the last waveform), then a green tick, or "No speech heard".
+- The dictation key can be changed in Settings (window): Right/Left Option, Right Command, Right Control, Right Shift, Fn / Globe,
+  or a custom shortcut such as ⌃⌥Space (registered with Carbon `RegisterEventHotKey`: the app in front never sees it, no Input
+  Monitoring needed). ⌘Q/W/C/V/X/Z/Space/Tab and keys without ⌘/⌥/⌃ are refused. The choice applies at once.
+- After a result the text is pasted at the cursor as before, and a card appears in the centre of the screen (the screen with the
+  mouse) with the text, Copy (⌘C), language + mode and a close ×. Long text is collapsed with "Show more". It never takes focus,
+  hides after about 6 s unless the mouse is over it, Esc closes it. Menu "Show result card" turns it off.
+- Opening the app again (Finder, Launchpad) or "Open JustSayIt…" shows the window (Home, History, Dictionary, Settings).
+- Menu bar icon: the top item is the last result (click = copy it all), then the status, the dictation key hint, Open JustSayIt…,
+  Mode (Spoken / Written / Raw), Edit Vocabulary…, Show result card, Recent (last 10, click = copy), Launch at Login, About, Quit.
 - Silence pastes nothing and shows "No speech heard" for a moment.
+- Hidden checks: `JustSayIt --selftest-ui` (state machine, dictation keys, level meter; no UI or microphone) and
+  `JustSayIt --preview-ui [--preview-state=NAME] [--preview-appearance=dark|light] [--preview-snap=DIR]` (every overlay state, the
+  card and the windows with fake data; starts no hotkey, engine or recorder and writes no file).
 - Privacy: no transcript is logged unless `JUSTSAYIT_DEBUG=1`; the text is pasted through a transient/concealed pasteboard item
-  and the old clipboard is restored; Recent lives in memory only. There is no log file and no network use except the model download.
+  and the old clipboard is restored; history and daily counts are kept on this Mac only, as Settings says. The Esc listener runs only while recording, analysing or while the result card shows, and reads only the key code. There is no log file and no network use except the model download.
 
 ## Debug
 

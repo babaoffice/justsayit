@@ -29,6 +29,8 @@ final class EngineController {
   private var engineStarted = false
   private var modelsReady = false
   private var watcher: Task<Void, Never>?
+  /// The mode the app is in now; the cleanup prompts of this mode are read into the model once loading is over.
+  var currentMode: Mode = .spoken
 
   init() {
     do { modelManager = try ModelManager() } catch { manifestError = "Model list is unreadable" }
@@ -53,6 +55,7 @@ final class EngineController {
         if r.finished { break }
         try? await Task.sleep(nanoseconds: 500_000_000)
       }
+      if !Task.isCancelled { await self.speech.prewarm(mode: self.currentMode) }   // first dictation skips the prompt prefill
     }
   }
 
@@ -83,6 +86,20 @@ final class EngineController {
       return "Ready – cleanup loading"
     }
     return "Ready"
+  }
+
+  /// Reads the cleanup prompts of `mode` into the model ahead of the first dictation (the user just switched mode).
+  func prewarm(mode: Mode) {
+    currentMode = mode
+    guard readiness?.llm == true else { return }   // not loaded yet: the start-up prewarm will use `currentMode`
+    Task { await speech.prewarm(mode: mode) }
+  }
+
+  /// Releases the models so that `exit()` is clean (llama.cpp / whisper.cpp assert in their static destructors
+  /// otherwise). Waits for a model that is still loading. The engine is unusable afterwards.
+  func shutdown() async {
+    watcher?.cancel()
+    await speech.shutdown()
   }
 
   /// 16 kHz mono samples in, text out.

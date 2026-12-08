@@ -1,7 +1,8 @@
 import AppKit
 
-/// Push-to-talk on Right Option (keyCode 61). Press and hold = onPress, release = onRelease.
-/// If any other key or modifier is used while it is held, onCancel fires instead, so ⌥-shortcuts still work.
+/// Push-to-talk on one modifier key (Right Option by default, keyCode 61; see `ModifierKey`). Press and hold = onPress,
+/// release = onRelease. If any other key or modifier is used while it is held, onCancel fires instead, so ⌥-shortcuts
+/// still work. (Custom combinations go through `CarbonHotkey` instead.)
 ///
 /// PRIVACY: this listens to every key press on the Mac (that is what Input Monitoring allows), so it is written to
 /// learn as little as possible. A `keyDown` event is used only as the fact "some key was pressed": nothing else of it
@@ -13,8 +14,8 @@ final class HotkeyMonitor {
   var onRelease: () -> Void = {}
   var onCancel: () -> Void = {}
 
-  private let rightOptionKeyCode: UInt16 = 61
-  private let deviceRightOptionMask: UInt = 0x40   // NX_DEVICERALTKEYMASK
+  /// Which key is the dictation key. Change it only while stopped (`stop()`, set, `start()`).
+  var key: ModifierKey = .rightOption
   private var held = false
   private var monitors: [Any] = []
 
@@ -54,11 +55,18 @@ final class HotkeyMonitor {
   }
 
   private func modifiersChanged(keyCode: UInt16, flags: NSEvent.ModifierFlags) {
-    if keyCode == rightOptionKeyCode {
-      let down = flags.rawValue & deviceRightOptionMask != 0
+    if keyCode == key.keyCode {
+      let down = flags.rawValue & key.deviceMask != 0
       if down && !held {
-        // Right Option pressed together with another modifier (e.g. ⌘) is a shortcut, not dictation.
-        let others = flags.intersection([.command, .control, .shift])
+        // The key pressed together with another modifier (e.g. ⌘) is a shortcut, not dictation.
+        var others = flags.intersection([.command, .control, .shift, .option])
+        switch key {
+        case .rightOption, .leftOption: others.remove(.option)
+        case .rightCommand: others.remove(.command)
+        case .rightControl: others.remove(.control)
+        case .rightShift: others.remove(.shift)
+        case .fn: break
+        }
         if others.isEmpty { held = true; onPress() }
       } else if !down && held {
         held = false

@@ -1,0 +1,254 @@
+import Foundation
+import JSICore
+
+/// What one day added up to. No text, ever.
+struct DayStat: Codable, Equatable {
+  var day: String          // "2026-12-08", in the user's calendar
+  var words: Int
+  var speechSeconds: Double
+  var count: Int
+}
+
+/// One square of the activity heatmap.
+struct HeatCell: Equatable {
+  var date: Date
+  var words: Int
+  var level: Int           // 0 (no dictation) ... 4
+  var isFuture: Bool
+}
+
+struct StatsSummary: Equatable {
+  var totalWords = 0
+  var totalSpeechSeconds = 0.0
+  var averageWPM = 0.0
+  /// words / 40 wpm typing speed, minus the time spent speaking (never below 0).
+  var timeSavedSeconds = 0.0
+  var activeDays = 0
+  var currentStreak = 0
+  var longestStreak = 0
+}
+
+/// Pure calculations, so they can be checked without a window.
+enum StatsMath {
+  /// How fast a person types on average; the "time saved" formula divides the words by this.
+  static let typingWPM = 40.0
+
+  static func dayKey(_ date: Date, calendar: Calendar) -> String {
+    let c = calendar.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+  }
+
+  static func date(fromKey key: String, calendar: Calendar) -> Date? {
+    let p = key.split(separator: "-").compactMap { Int($0) }
+    guard p.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+  }
+
+  static func summary(_ days: [DayStat], today: Date, calendar: Calendar) -> StatsSummary {
+    var s = StatsSummary()
+    for d in days { s.totalWords += d.words; s.totalSpeechSeconds += d.speechSeconds }
+    if s.totalSpeechSeconds >= 1 { s.averageWPM = Double(s.totalWords) / (s.totalSpeechSeconds / 60) }
+    s.timeSavedSeconds = max(0, Double(s.totalWords) / typingWPM * 60 - s.totalSpeechSeconds)
+    let active = days.filter { $0.count > 0 }.compactMap { date(fromKey: $0.day, calendar: calendar) }.sorted()
+    s.activeDays = active.count
+    let (current, longest) = streaks(active, today: today, calendar: calendar)
+    s.currentStreak = current
+    s.longestStreak = longest
+    return s
+  }
+
+  /// `active` is sorted and has one date per active day. The current streak counts back from today, or from
+  /// yesterday when today has no dictation yet (the streak is not lost until a whole day passes).
+  static func streaks(_ active: [Date], today: Date, calendar: Calendar) -> (current: Int, longest: Int) {
+    var longest = 0, run = 0
+    var previous: Date?
+    var lastRun = 0
+    for d in active {
+      if let p = previous, calendar.date(byAdding: .day, value: 1, to: p) == d { run += 1 } else { run = 1 }
+      longest = max(longest, run)
+      lastRun = run
+      previous = d
+    }
+    guard let last = previous else { return (0, 0) }
+    let t = calendar.startOfDay(for: today)
+    let yesterday = calendar.date(byAdding: .day, value: -1, to: t)
+    let current = (last == t || last == yesterday) ? lastRun : 0
+    return (current, longest)
+  }
+
+  /// Heatmap levels from the percentiles of the days that have words, so one huge day does not wash the rest out.
+  static func thresholds(_ days: [DayStat]) -> [Int] {
+    let v = days.map(\.words).filter { $0 > 0 }.sorted()
+    guard !v.isEmpty else { return [1, 2, 3] }
+    func at(_ p: Double) -> Int { v[min(v.count - 1, Int(Double(v.count - 1) * p))] }
+    return [at(0.25), at(0.5), at(0.75)]
+  }
+
+  static func level(words: Int, thresholds t: [Int]) -> Int {
+    guard words > 0 else { return 0 }
+    return 1 + (words > t[0] ? 1 : 0) + (words > t[1] ? 1 : 0) + (words > t[2] ? 1 : 0)
+  }
+
+  /// `weeks` columns of 7 cells, Monday first, the last column holding today (cells after today are `isFuture`).
+  static func heatColumns(_ days: [DayStat], weeks: Int, today: Date, calendar cal: Calendar) -> [[HeatCell]] {
+    var cal = cal
+    cal.firstWeekday = 2
+    let byDay = Dictionary(days.map { ($0.day, $0.words) }, uniquingKeysWith: +)
+    let t = cal.startOfDay(for: today)
+    guard let thisWeek = cal.dateInterval(of: .weekOfYear, for: t)?.start,
+          let first = cal.date(byAdding: .weekOfYear, value: -(weeks - 1), to: thisWeek) else { return [] }
+    let th = thresholds(days)
+    return (0..<weeks).map { w in
+      (0..<7).map { d in
+        let date = cal.date(byAdding: .day, value: w * 7 + d, to: first) ?? first
+        let words = byDay[dayKey(date, calendar: cal)] ?? 0
+        return HeatCell(date: date, words: words, level: level(words: words, thresholds: th), isFuture: date > t)
+      }
+    }
+  }
+}
+
+/// Daily totals of what was dictated: how many words, how long it took to say them, how many dictations.
+/// Saved to `stats.json` (mode 0600). It holds numbers only, never any text, and is kept separately from the history,
+/// so clearing or limiting the history does not reset the stats.
+@MainActor
+final class StatsStore: ObservableObject {
+  static let shared = StatsStore(url: JSIPaths.supportDirectory.appendingPathComponent("stats.json"))
+
+  @Published private(set) var days: [DayStat] = []
+
+  private let url: URL?
+  private let calendar: Calendar
+  private let queue = DispatchQueue(label: "JustSayIt.stats", qos: .utility)
+
+  /// `url` nil keeps everything in memory (previews and checks).
+  init(url: URL?, days: [DayStat] = [], calendar: Calendar = .current) {
+    self.url = url
+    self.calendar = calendar
+    self.days = days
+    if url != nil { load() }
+  }
+
+  func record(words: Int, speechSeconds: Double, date: Date = Date()) {
+    guard words > 0 || speechSeconds > 0 else { return }
+    let key = StatsMath.dayKey(date, calendar: calendar)
+    if let i = days.firstIndex(where: { $0.day == key }) {
+      days[i].words += max(0, words)
+      days[i].speechSeconds += max(0, speechSeconds)
+      days[i].count += 1
+    } else {
+      days.append(DayStat(day: key, words: max(0, words), speechSeconds: max(0, speechSeconds), count: 1))
+      days.sort { $0.day < $1.day }
+    }
+    save()
+  }
+
+  /// Forgets every total (the Settings page asks first).
+  func reset() {
+    days = []
+    save()
+  }
+
+  func flush() { queue.sync {} }
+
+  // MARK: values for the window
+
+  var summary: StatsSummary { StatsMath.summary(days, today: Date(), calendar: calendar) }
+
+  func heatColumns(weeks: Int) -> [[HeatCell]] {
+    StatsMath.heatColumns(days, weeks: weeks, today: Date(), calendar: calendar)
+  }
+
+  // MARK: disk
+
+  private struct FileFormat: Codable {
+    var version = 1
+    var days: [DayStat]
+  }
+
+  private func load() {
+    guard let url, let data = try? Data(contentsOf: url) else { return }
+    if let file = try? JSONDecoder().decode(FileFormat.self, from: data) { days = file.days.sorted { $0.day < $1.day } }
+  }
+
+  private func save() {
+    guard let url else { return }
+    let snapshot = days
+    queue.async {
+      guard let data = try? JSONEncoder().encode(FileFormat(days: snapshot)) else { return }
+      try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                               attributes: [.posixPermissions: 0o700])
+      try? PrivateFiles.writePrivate(String(decoding: data, as: UTF8.self), to: url)
+    }
+  }
+}
+
+// MARK: - checks
+
+/// `JustSayIt --check-stores`: scripted checks of the word count, the stats maths and the in-memory stores.
+@MainActor
+enum StoreChecks {
+  static func run() -> [String] {
+    var fails: [String] = []
+    func check(_ ok: Bool, _ what: String) { if !ok { fails.append(what) } }
+
+    check(WordCount.count("hello world") == 2, "two English words")
+    check(WordCount.count("你好嗎") == 3, "three Chinese characters")
+    check(WordCount.count("今日 meeting 三點") == 5, "mixed Cantonese and English")
+    check(WordCount.count("don't stop-now") == 2, "apostrophe and hyphen stay in the word")
+    check(WordCount.count("— …") == 0, "punctuation is not a word")
+    check(WordCount.count("") == 0, "empty text")
+
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Asia/Hong_Kong")!
+    let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 15))!
+    func day(_ offset: Int, words: Int = 100, speech: Double = 30) -> DayStat {
+      let d = cal.date(byAdding: .day, value: -offset, to: today)!
+      return DayStat(day: StatsMath.dayKey(d, calendar: cal), words: words, speechSeconds: speech, count: 1)
+    }
+
+    // Streaks: today, yesterday, 2 days ago active; a gap; then a 5-day run.
+    let a = [0, 1, 2, 5, 6, 7, 8, 9].map { day($0) }
+    var s = StatsMath.summary(a, today: today, calendar: cal)
+    check(s.currentStreak == 3, "current streak 3 (got \(s.currentStreak))")
+    check(s.longestStreak == 5, "longest streak 5 (got \(s.longestStreak))")
+    check(s.activeDays == 8, "active days 8")
+    s = StatsMath.summary([1, 2].map { day($0) }, today: today, calendar: cal)
+    check(s.currentStreak == 2, "streak survives a day without dictation yet (got \(s.currentStreak))")
+    s = StatsMath.summary([3, 4].map { day($0) }, today: today, calendar: cal)
+    check(s.currentStreak == 0 && s.longestStreak == 2, "streak is lost after a missed day")
+    check(StatsMath.summary([], today: today, calendar: cal) == StatsSummary(), "empty stats")
+
+    // Time saved and speed.
+    s = StatsMath.summary([DayStat(day: "2026-12-08", words: 400, speechSeconds: 60, count: 1)], today: today, calendar: cal)
+    check(abs(s.timeSavedSeconds - 540) < 0.001, "400 words in 60 s saves 540 s")
+    check(abs(s.averageWPM - 400) < 0.001, "400 wpm")
+    s = StatsMath.summary([DayStat(day: "2026-12-08", words: 10, speechSeconds: 60, count: 1)], today: today, calendar: cal)
+    check(s.timeSavedSeconds == 0, "time saved never below 0")
+
+    // Heatmap shape.
+    let cols = StatsMath.heatColumns(a, weeks: 26, today: today, calendar: cal)
+    check(cols.count == 26 && cols.allSatisfy { $0.count == 7 }, "26 columns of 7")
+    check(cols.last?.contains { Calendar.current.isDate($0.date, inSameDayAs: today) || $0.isFuture == false } == true, "last column holds today")
+    check(cols.flatMap { $0 }.filter { $0.level > 0 }.count == 8, "8 coloured cells")
+    check(StatsMath.level(words: 0, thresholds: [1, 2, 3]) == 0 && StatsMath.level(words: 9, thresholds: [1, 2, 3]) == 4, "levels 0 and 4")
+
+    // In-memory stores never touch the disk.
+    let st = StatsStore(url: nil, calendar: cal)
+    st.record(words: 50, speechSeconds: 20, date: today)
+    st.record(words: 30, speechSeconds: 10, date: today)
+    check(st.days.count == 1 && st.days[0].words == 80 && st.days[0].count == 2, "record adds up per day")
+    let h = HistoryStore(url: nil, retention: .days7, now: { today })
+    h.add(text: "recent", lang: "en", mode: "spoken", speechSeconds: 2, date: today)
+    h.add(text: "old", lang: "en", mode: "spoken", speechSeconds: 2, date: cal.date(byAdding: .day, value: -9, to: today)!)
+    check(h.items.map(\.text) == ["recent"], "7 days retention prunes on add")
+    h.retention = .forever
+    h.add(text: "old", lang: "en", mode: "spoken", speechSeconds: 2, date: cal.date(byAdding: .day, value: -9, to: today)!)
+    check(h.items.count == 2 && h.items[0].text == "recent", "newest first, forever keeps old")
+    h.delete(id: h.items[0].id)
+    check(h.items.count == 1, "delete")
+    h.clearAll()
+    check(h.latest(5).isEmpty, "clear all")
+    return fails
+  }
+}
