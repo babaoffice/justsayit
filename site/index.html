@@ -110,7 +110,7 @@ h1 .line{display:block}
 .race-col{display:flex;flex-direction:column;align-items:center;gap:14px}
 .race{width:100%;max-width:560px;background:var(--paper);border-radius:28px;padding:20px;box-shadow:0 30px 60px -34px rgba(16,28,54,.45);display:flex;flex-direction:column;gap:12px}
 .race-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px;font-size:.88rem;font-weight:600;color:var(--ink-2)}
-.race-head .ex{background:var(--cabin);padding:3px 11px;border-radius:99px;color:var(--ink-3);font-weight:500;font-size:.8rem}
+.race-head .ex{white-space:nowrap;background:var(--cabin);padding:3px 11px;border-radius:99px;color:var(--ink-3);font-weight:500;font-size:.8rem}
 .lane{border-radius:18px;padding:13px 16px 16px;background:var(--cabin)}
 .lane.say{background:var(--ink);color:#fff}
 .lane-top{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
@@ -564,7 +564,7 @@ footer .brand svg{width:22px;height:22px}
             <span class="m"><b id="tKeys">145</b>keystrokes</span>
           </div>
           <div class="bar"><i id="tBar"></i></div>
-          <div class="lbox"><span id="tText">Hi Mei, the client meeting has moved to Friday at three o'clock. Please send me the updated proposal before then, and thanks for covering for me.</span><span class="caret" id="tCaret"></span></div>
+          <div class="lbox"><span id="tText">Hi Mei, the client meeting has moved to Friday at three o'clock. Please send me the updated proposal before then, and thanks for covering for me.</span><span class="caret" id="tCaret" style="display:none"></span></div>
         </div>
 
         <div class="lane say">
