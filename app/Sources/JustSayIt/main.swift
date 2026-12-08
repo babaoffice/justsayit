@@ -8,6 +8,8 @@ import JSIEngine
 let args = CommandLine.arguments
 // `--preview-window [page] [light|dark] [--snap=DIR]` / `--preview-window --check-stores`: the main window with made-up data.
 if args.contains("--preview-window") || args.contains("--check-stores") { MainActor.assumeIsolated { MainWindowPreview.run(args: args) } }
+// `--compare <dir-or-files…> [--prefer=yue,en]… [--mode=spoken]`: Auto vs preferred languages on saved audio, as a table (Compare.swift).
+if args.contains("--compare") { exit(Compare.run(args: args)) }
 // `--selftest-ui`: scripted checks of the dictation state machine and the level meter (no UI, no microphone).
 if args.contains("--selftest-ui") { exit(SelfChecks.run()) }
 if let i = args.firstIndex(of: "--selftest") {

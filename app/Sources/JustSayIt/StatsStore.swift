@@ -297,6 +297,57 @@ enum StoreChecks {
     let sn = (try? FileManager.default.contentsOfDirectory(atPath: tdir.path)) ?? []
     check(sn.filter { $0.hasPrefix("stats.unreadable") }.count == 2 && !sn.contains("stats.json"), "corrupt stats.json is kept aside, twice")
 
+    // Recordings live and die with their history rows (temporary folder, never the real one).
+    let rdir = tdir.appendingPathComponent("rec-check")
+    let rstore = RecordingStore(directory: rdir.appendingPathComponent("recordings"))
+    let rfile = rdir.appendingPathComponent("history.json")
+    try? FileManager.default.createDirectory(at: rdir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let beep: [Float] = (0..<16000).map { 0.3 * Float(sin(Double($0) * 0.05)) }
+    let rh = HistoryStore(url: rfile, retention: .forever, recordings: rstore, keepRecordings: true)
+    let first = rh.add(text: "first", lang: "en", mode: "spoken", speechSeconds: 1)!
+    rh.attachRecording(samples: beep, to: first)
+    rh.flush()
+    check(rstore.ids() == [first] && rh.recordingIds == [first], "a dictation's audio is saved under its history id")
+    check(((try? FileManager.default.attributesOfItem(atPath: rstore.url(for: first).path))?[.posixPermissions] as? Int) == 0o600, "recording mode 0600")
+    let rerun = rh.add(text: "first again", lang: "yue", mode: "written", speechSeconds: 1, rerunOf: first)!
+    check(rh.items.first { $0.id == rerun }.map(rh.hasRecording) == true, "a re-run row plays the original's audio")
+    rh.delete(id: first); rh.flush()
+    check(rstore.ids() == [first], "the clip stays while a re-run row still uses it")
+    rh.delete(id: rerun); rh.flush()
+    check(rstore.ids().isEmpty && rh.recordingIds.isEmpty, "deleting the last row deletes the clip")
+    rh.keepRecordings = false
+    let noRec = rh.add(text: "second", lang: "en", mode: "spoken", speechSeconds: 1)!
+    rh.attachRecording(samples: beep, to: noRec); rh.flush()
+    check(rstore.ids().isEmpty, "Keep recordings off: nothing is saved")
+    rh.keepRecordings = true
+    let third = rh.add(text: "third", lang: "en", mode: "spoken", speechSeconds: 1)!
+    rh.attachRecording(samples: beep, to: third); rh.flush()
+    check(rstore.ids() == [third], "Keep recordings back on: saved again")
+    rh.clearAll(); rh.flush()
+    check(rstore.ids().isEmpty, "Clear all deletes every recording")
+    // Old rows: a shorter retention takes their audio with them.
+    let old = rh.add(text: "old", lang: "en", mode: "spoken", speechSeconds: 1, date: Date().addingTimeInterval(-10 * 86400))!
+    rh.attachRecording(samples: beep, to: old); rh.flush()
+    rh.retention = .days7; rh.flush()
+    check(rstore.ids().isEmpty && rh.items.isEmpty, "7-day retention deletes the old row and its clip")
+    // Memory-only history keeps no audio either.
+    rh.retention = .memoryOnly
+    let mem = rh.add(text: "memory", lang: "en", mode: "spoken", speechSeconds: 1)!
+    rh.attachRecording(samples: beep, to: mem); rh.flush()
+    check(rstore.ids().isEmpty, "memory-only history saves no audio")
+    // Orphans (no row owns them) are swept at launch ...
+    let orphan = UUID()
+    try? rstore.save(samples: beep, id: orphan)
+    _ = HistoryStore(url: rfile, retention: .forever, recordings: rstore).flush()
+    check(rstore.ids().isEmpty, "a clip no history row owns is removed at launch")
+    // ... but never when the history file could not be read (a damaged file must not cost the user their audio).
+    try? rstore.save(samples: beep, id: orphan)
+    try? Data("{broken".utf8).write(to: rfile)
+    let damaged = HistoryStore(url: rfile, retention: .forever, recordings: rstore)
+    damaged.pruneExpired(); damaged.flush()
+    check(rstore.ids() == [orphan], "unreadable history: recordings are kept")
+    rstore.deleteAll()
+
     // In-memory stores never touch the disk.
     let st = StatsStore(url: nil, calendar: cal)
     st.record(words: 50, speechSeconds: 20, date: today)
