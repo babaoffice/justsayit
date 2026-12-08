@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JustSayIt: say it, skip the typing. Voice typing for Mac and Windows</title>
 <meta name="description" content="Tap Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. JustSayIt Desktop is US$12, one time, for up to 2 devices, Mac or Windows. JustSayIt Cloud works on every device, from US$8.99 a month or US$69 a year.">
 <meta name="theme-color" content="#E7EAEE">
@@ -57,7 +57,7 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .nav{display:flex;align-items:center;gap:26px;font-size:.95rem;font-weight:500}
 .nav a{text-decoration:none;color:var(--ink-2)}
 .nav a:hover{color:var(--ink)}
-.nav .btn{color:#fff}
+.nav a.btn,.nav a.btn:visited,.nav a.btn:hover,.nav a.btn:focus-visible,.nav a.btn:active{color:#fff}
 .btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;padding:15px 24px;border-radius:999px;font-size:1rem;transition:transform .2s var(--pop),background .15s,box-shadow .2s;border:0}
 .btn:hover{background:#1d2f57;transform:translateY(-2px);box-shadow:0 12px 22px -12px rgba(16,28,54,.7)}
 .btn:active{transform:scale(.96);box-shadow:none}
@@ -74,6 +74,11 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .dl-note{display:flex;align-items:center;gap:7px;margin-top:11px;font-size:.88rem;font-weight:500;color:var(--ink-3)}
 .dl-note .ic{width:16px;height:16px}
 .dl-col{display:flex;flex-direction:column}
+.os{display:inline-flex;align-items:center;gap:6px;flex:none;color:inherit}
+/* the hero note is a little wider with the logos: let it run past the button instead of stretching the button */
+.cta-row .dl-note{width:0;min-width:100%;white-space:nowrap}
+.os .ic{width:15px;height:15px}
+.cta p.sub .os{vertical-align:-2px;margin-right:9px}
 .cta .dl-note{justify-content:center;color:#fff;text-shadow:0 1px 14px rgba(16,28,54,.45);margin-top:14px}
 .plan .dl-note{justify-content:center}
 .plan.local .dl-note{color:#aab6d3}
@@ -519,6 +524,7 @@ section{position:relative}
 .lp-type .cr{display:inline-block;width:2px;height:1.15em;margin-left:1px;background:var(--blue);animation:caret 1s steps(1) infinite}
 @keyframes typein{0%,60%{max-width:0;animation-timing-function:steps(18,end)}82%,100%{max-width:11em}}
 .lp-base{height:11px;border-radius:0 0 14px 14px;background:linear-gradient(#cdd3df,#aeb6c6);margin:0 -14px;box-shadow:0 12px 20px -10px rgba(0,0,0,.5)}
+.pz *,.pz *::before,.pz *::after{animation-play-state:paused!important}
 .link-viz:not(.on) *,.link-viz:not(.on) *::before,.link-viz:not(.on) *::after{animation-play-state:paused!important}
 .sub-h{font-size:clamp(1.7rem,3vw,2.3rem);font-weight:780;margin:64px 0 22px}
 .devs{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
@@ -703,7 +709,7 @@ footer .brand svg{width:22px;height:22px}
   .reco{left:22px}
 }
 @media (max-width:420px){
-  .wrap{padding:0 18px}
+  .wrap{padding:0 20px}
   .path .node{padding:8px 11px;font-size:.85rem}
   .path .node .ic{display:none}
   .path .mid span{padding:6px 9px;font-size:.8rem}
@@ -721,6 +727,192 @@ footer .brand svg{width:22px;height:22px}
   .faq summary .ico .ic{width:19px;height:19px}
   .badge{font-size:.76rem;padding:5px 10px}
   .plan-h h3{font-size:1.8rem}
+}
+/* ===== phones: everything below only applies at 760px and narrower, desktop is untouched ===== */
+@media (max-width:760px){
+  html{-webkit-tap-highlight-color:transparent}
+  button,.btn,summary,.tab,.pick-row{touch-action:manipulation}
+  img{max-width:100%}
+  .wrap{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+  /* one-column grids must not grow wider than the screen */
+  .hero .wrap,.modes,.off-top,.vocab .wrap,.rf .wrap,.plans,.lang-head,.vs,.link-card{grid-template-columns:minmax(0,1fr)}
+  h1,h2,.cta h2{text-wrap:balance}
+  .lead,.mixcard p,.fine{text-wrap:pretty}
+  .mixcard p{text-wrap:balance}
+
+  /* rhythm */
+  .sec{padding:60px 0}
+  #modes{padding-top:28px!important}
+  .sec.dark{padding:56px 0}
+  .compare{padding-top:12px}
+  .hero{padding:92px 0 48px}
+  .hero .wrap{gap:36px}
+  .modes-head{margin-bottom:24px;gap:14px}
+  .choose-head{margin-bottom:36px}
+  .cta{padding:72px 0 64px}
+  footer{padding:32px 0 calc(96px + env(safe-area-inset-bottom))}
+  footer .wrap{flex-direction:column;align-items:flex-start;gap:10px}
+
+  /* header: logo + one button */
+  .top .wrap{height:64px}
+  .brand{min-height:44px}
+  .nav .btn.sm{min-height:44px;padding:0 20px;font-size:.95rem}
+
+  /* hero */
+  h1{font-size:clamp(3.4rem,17vw,4.6rem)}
+  .hero .lead{margin:20px 0 18px}
+  .pills{flex-wrap:nowrap;overflow-x:auto;gap:8px;margin:0 -20px 22px;padding:4px 20px 12px;scroll-padding:0 20px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .pills::-webkit-scrollbar{display:none}
+  .pills li{flex:none;scroll-snap-align:start;font-size:.9rem;padding:7px 13px 7px 9px}
+  .pills li:hover{transform:none}
+  .cta-row{flex-direction:column;align-items:stretch;gap:6px}
+  .cta-row .btn{width:100%;justify-content:center;padding:17px 22px;font-size:1.05rem}
+  .cta-row .dl-note{justify-content:center;width:auto;min-width:0;white-space:normal}
+  .cta-row .link{align-self:center;margin-top:4px;padding:12px 8px}
+  .fine{margin-top:6px;font-size:.95rem}
+  .race-col{gap:12px}
+  .race{box-shadow:0 18px 36px -28px rgba(16,28,54,.45)}
+  .race-head{flex-wrap:wrap;gap:6px 10px}
+  .race-head .ex{font-size:.82rem;padding:4px 11px;box-shadow:none}
+  .lbox,.sbody{min-height:6.5em}
+  .say .lbox{grid-template-columns:minmax(0,1fr);gap:10px}
+  .say .key{justify-self:start}
+  .saved span.l,.m,.m .u,.shrink-top{font-size:.82rem}
+
+  /* modes */
+  .stage{box-shadow:0 18px 36px -28px rgba(16,28,54,.4)}
+  .seg button{min-height:44px;padding:0 16px}
+  .tab{padding:18px 14px 18px 0}
+  .tab .t-desc{font-size:1rem}
+
+  /* compare: one card per feature, JustSayIt first, the rest underneath */
+  .cmp-hint{display:none}
+  .tbl-wrap{background:none;box-shadow:none;border-radius:0;overflow:visible}
+  .cmp,.cmp tbody,.cmp tr,.cmp th,.cmp td{display:block}
+  .cmp{min-width:0;font-size:1rem}
+  .cmp thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .cmp tbody{display:flex;flex-direction:column;gap:14px}
+  .cmp tbody tr{background:var(--paper);border-radius:22px;overflow:hidden;box-shadow:0 14px 30px -24px rgba(16,28,54,.5)}
+  .cmp th:first-child{position:static;box-shadow:none;background:none}
+  .cmp tbody th{width:auto;min-width:0;max-width:none;padding:16px 18px 10px;font-size:1.05rem;color:var(--ink)}
+  .cmp tbody th .rh{flex-direction:row;align-items:center;gap:10px}
+  .cmp tbody th .rh .ic{margin-top:0}
+  .cmp td{position:relative;width:auto;min-width:0;padding:11px 18px 11px 118px;border-bottom:1px solid rgba(16,28,54,.08);font-size:.98rem}
+  .cmp td:last-child,.cmp tbody tr:last-child td:last-child{border-bottom:0}
+  .cmp tbody tr:last-child td{border-bottom:1px solid rgba(16,28,54,.08)}
+  .cmp tbody tr:last-child td.us{box-shadow:none}
+  .cmp td::before{position:absolute;left:18px;top:12px;width:92px;font-size:.85rem;font-weight:700;line-height:1.35;color:var(--ink-3)}
+  .cmp td:nth-child(2)::before{content:"JustSayIt";color:var(--blue-d)}
+  .cmp td:nth-child(3)::before{content:"Typeless"}
+  .cmp td:nth-child(4)::before{content:"Wispr Flow"}
+  .cmp td:nth-child(5)::before{content:"Apple Dictation"}
+  .cmp td:nth-child(5){min-height:62px}
+  .cmp td.us{background:rgba(15,91,255,.08)}
+  .cmp tbody tr:hover td,.cmp tbody tr:hover th{background-color:transparent}
+  .cmp tbody tr:hover td.us{background-color:rgba(15,91,255,.08)}
+  .cmp td small.sm2,.st small{font-size:.85rem}
+  .cmp-notes{font-size:.85rem}
+
+  /* how it works */
+  .steps{margin-top:36px}
+  .step,.step+.step{padding:22px 0}
+  .step .viz{height:56px;margin:14px 0 0}
+  .step h3{font-size:1.7rem}
+  .pipe{margin-top:36px;padding:22px 18px}
+  .pipe h3{font-size:1.35rem}
+
+  /* languages */
+  .lang-head{gap:28px}
+  .stats{margin:36px 0 32px}
+  .stat b{font-size:clamp(2.6rem,13vw,3.4rem)}
+  .marq{gap:10px}
+  .lg{font-size:1rem;box-shadow:none;will-change:auto}
+  .lg:hover{transform:none}
+  .mixcard:hover{transform:none}
+  .mixcard .flags .fl,.badge::before,.stars{animation:none}
+  .lang-foot{margin-top:28px}
+  .honest{font-size:1rem}
+
+  /* vocab */
+  .vocab .wrap{gap:32px}
+  .vpanel{padding:22px 18px;box-shadow:0 18px 36px -28px rgba(16,28,54,.4)}
+  .sw{min-height:44px}
+  .vout p{font-size:1.35rem}
+
+  /* offline */
+  .off-top{gap:32px;margin-bottom:28px}
+  .path .mid span{font-size:.82rem}
+  .path-cap{font-size:.9rem}
+  .facts{gap:26px}
+
+  /* desktop or cloud */
+  .vs-card{box-shadow:0 18px 36px -28px rgba(16,28,54,.45)}
+  .vs-card:hover,.plan:hover{transform:none}
+  .vs-label .tg,.vs-save,.pill,.vr .vc,.bill .save,.badge,.chip{font-size:.82rem}
+  .flow .nd2{font-size:.82rem}
+  .vs-label{flex-wrap:wrap;gap:8px 12px}
+  .vs-foot .btn.sm,.bill button,.cta .cloud-link{min-height:44px}
+  .vs-foot .btn.sm{justify-content:center;padding:0 22px}
+  .pick{margin-top:44px}.link-card{margin-top:44px}.sub-h{margin-top:44px}
+  .pick h3,.sub-h{margin-bottom:16px}
+  .link-card{padding:26px 18px;box-shadow:0 18px 36px -28px rgba(16,28,54,.8)}
+  .devs{gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dev{padding:16px 14px;gap:10px;box-shadow:0 14px 28px -22px rgba(16,28,54,.5)}
+  .dev-h{font-size:1.15rem}
+  .dev-best{font-size:.85rem}
+
+  /* pricing */
+  .plans{margin-top:40px}
+  .plan,.plan.remote{box-shadow:0 18px 36px -28px rgba(16,28,54,.55)}
+  .plan.remote{box-shadow:0 18px 36px -26px rgba(77,59,153,.55)}
+  .price{font-size:clamp(3.4rem,15vw,4.4rem)}
+  .plan .btn.wide{min-height:52px}
+  .plan.local .price small{display:block;margin:8px 0 0}
+  .plan .dl-note.fnote{font-size:.82rem}
+  .plan .dl-note{font-size:.9rem}
+  .vr{font-size:.92rem;padding:9px 12px}
+  .arch{margin-top:36px;padding:20px 14px 16px;box-shadow:0 18px 36px -28px rgba(16,28,54,.8)}
+  .keyl{font-size:.9rem}
+
+  /* faq + requirements */
+  .rf .wrap{gap:44px}
+  .req{margin-top:24px}
+  .req div{padding:14px 0}
+  .faq summary{padding:16px 0;min-height:60px}
+  .faq details p{padding:0 0 20px}
+
+  /* final call to action */
+  .cta h2{font-size:clamp(2.6rem,11.5vw,3.6rem);margin-bottom:24px}
+  .cta .btn.big{width:100%;justify-content:center;font-size:1.15rem;padding:20px 18px;box-shadow:0 14px 28px -14px rgba(4,18,61,.7),0 0 0 5px rgba(255,255,255,.28)}
+  .cta p.sub{font-size:1.05rem;text-wrap:balance}
+  .cta .life{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .cta .cloud-link{display:inline-flex;align-items:center;padding:6px 4px}
+  .bars{height:64px;margin-bottom:26px}
+}
+@media (max-width:560px){
+  .lbox,.sbody{min-height:6.5em}
+}
+@media (max-width:380px){
+  h1{font-size:3.5rem}
+  .flow .nd2 .ic{display:none}
+  .flow .nd2{padding:7px 9px}
+  .race{padding:12px}
+  .lane{padding:12px 11px 14px}
+  .lbox,.sbody{min-height:8em}
+  .plan,.plan.remote{padding-left:18px;padding-right:18px}
+  .dev-h{font-size:1.05rem;gap:8px}
+  .tab .t-name{font-size:1.5rem}
+  .cmp td{padding-left:108px}
+  .cmp td::before{width:84px}
+}
+@media (max-width:340px){
+  .devs{grid-template-columns:minmax(0,1fr)}
+  .plan-h{flex-wrap:wrap;row-gap:8px}
+  .plan,.plan.remote{padding-left:16px;padding-right:16px}
+}
+@media (hover:none){
+  .btn:hover,.btn:hover svg.dl{transform:none;box-shadow:none}
+  .plan:hover,.vs-card:hover,.pick-row:hover,.hv:hover .ico{transform:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -819,7 +1011,7 @@ footer .brand svg{width:22px;height:22px}
         <div class="dl-col">
           <!-- MOCKUP: shown as available, not live yet -->
           <a class="btn" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get JustSayIt — US$12</a>
-          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Mac and Windows · up to 2 devices</span>
+          <span class="dl-note"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Mac and Windows · up to 2 devices</span>
         </div>
         <a class="link" href="#how">How it works</a>
       </div>
@@ -911,9 +1103,9 @@ footer .brand svg{width:22px;height:22px}
     </div>
     <p class="cmp-hint" aria-hidden="true"><svg class="ic"><use href="#i-info"/></svg>Scroll sideways to see every column.</p>
     <div class="tbl-wrap" role="region" aria-label="Comparison table: JustSayIt, Typeless, Wispr Flow and Apple Dictation" tabindex="0">
-      <table class="cmp">
-        <thead>
-          <tr>
+      <table class="cmp" role="table">
+        <thead role="rowgroup">
+          <tr role="row">
             <th scope="col">Feature</th>
             <th scope="col" class="us"><span><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</span></th>
             <th scope="col"><span class="cmpb"><img src="logos/typeless.png" alt="" width="28" height="28">Typeless</span></th>
@@ -921,49 +1113,49 @@ footer .brand svg{width:22px;height:22px}
             <th scope="col"><span class="cmpb"><img class="plain" src="logos/apple.svg" alt="" width="22" height="22">Apple Dictation</span></th>
           </tr>
         </thead>
-        <tbody>
-          <tr style="--r:0">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span>Price</span></span></th>
-            <td class="us">US$12 once (Desktop)<small class="sm2">Cloud US$8.99/mo or US$69/yr</small></td>
-            <td>Free tier, then US$30/mo or US$144/yr</td>
-            <td>Free tier, then US$15/mo or US$144/yr</td>
-            <td>Built into macOS</td>
+        <tbody role="rowgroup">
+          <tr role="row" style="--r:0">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span>Price</span></span></th>
+            <td role="cell" class="us">US$12 once (Desktop)<small class="sm2">Cloud US$8.99/mo or US$69/yr</small></td>
+            <td role="cell">Free tier, then US$30/mo or US$144/yr</td>
+            <td role="cell">Free tier, then US$15/mo or US$144/yr</td>
+            <td role="cell">Built into macOS</td>
           </tr>
-          <tr style="--r:1">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span>Platforms</span></span></th>
+          <tr role="row" style="--r:1">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span>Platforms</span></span></th>
             <!-- MOCKUP: shown as available, not live yet -->
-            <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac and Windows now<small>Linux coming</small></span></div></td>
-            <td><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
-            <td><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
-            <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Mac, iPhone, iPad<small>Apple devices only</small></span></div></td>
+            <td role="cell" class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac and Windows now<small>Linux coming</small></span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Mac, Windows, iPhone, Android</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Mac, iPhone, iPad<small>Apple devices only</small></span></div></td>
           </tr>
-          <tr style="--r:2">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg><span>Works offline</span></span></th>
-            <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes, fully</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
-            <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Partly<small>on-device languages</small></span></div></td>
+          <tr role="row" style="--r:2">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg><span>Works offline</span></span></th>
+            <td role="cell" class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes, fully</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud only</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Partly<small>on-device languages</small></span></div></td>
           </tr>
-          <tr style="--r:3">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Audio stays on your computer</span></span></th>
-            <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Always</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
-            <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>When on-device</span></div></td>
+          <tr role="row" style="--r:3">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Audio stays on your computer</span></span></th>
+            <td role="cell" class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Always</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>No, sent to cloud</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>When on-device</span></div></td>
           </tr>
-          <tr style="--r:4">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>Cantonese + English in one sentence</span></span></th>
-            <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes</span></div></td>
-            <td><div class="st"><svg class="ic s-unk" aria-hidden="true"><use href="#i-dash"/></svg><span>Not stated</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Not reliable<small>one language per dictation</small></span></div></td>
-            <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Switch by hand</span></div></td>
+          <tr role="row" style="--r:4">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>Cantonese + English in one sentence</span></span></th>
+            <td role="cell" class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-unk" aria-hidden="true"><use href="#i-dash"/></svg><span>Not stated</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Not reliable<small>one language per dictation</small></span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Switch by hand</span></div></td>
           </tr>
-          <tr style="--r:5">
-            <th scope="row"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span>AI cleanup on device</span></span></th>
-            <td class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes<small>Spoken / Written / Raw</small></span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
-            <td><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
-            <td><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Basic</span></div></td>
+          <tr role="row" style="--r:5">
+            <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span>AI cleanup on device</span></span></th>
+            <td role="cell" class="us"><div class="st"><svg class="ic s-yes" aria-hidden="true"><use href="#i-check"/></svg><span>Yes<small>Spoken / Written / Raw</small></span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-no" aria-hidden="true"><use href="#i-x"/></svg><span>Cloud</span></div></td>
+            <td role="cell"><div class="st"><svg class="ic s-part" aria-hidden="true"><use href="#i-half"/></svg><span>Basic</span></div></td>
           </tr>
         </tbody>
       </table>
@@ -1227,7 +1419,7 @@ footer .brand svg{width:22px;height:22px}
           <!-- MOCKUP: shown as available, not live yet -->
           <a class="btn blue wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Buy Desktop — US$12</a>
           <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Mac and Windows · pay once</span>
-          <span class="dl-note soon"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ Apple silicon · Windows PC</span>
+          <span class="dl-note soon"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>macOS 14+ Apple silicon · Windows PC</span>
         </div>
       </article>
       <article class="plan remote hv" id="cloud">
@@ -1353,7 +1545,7 @@ footer .brand svg{width:22px;height:22px}
     <h2>Tap <span class="key" data-cycle><span class="kf"><span class="kl">⌥</span></span></span> and start talking.</h2>
     <!-- MOCKUP: shown as available, not live yet -->
     <a class="btn blue big" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get JustSayIt — US$12</a>
-    <p class="sub">Mac &amp; Windows · up to 2 devices · pay once</p>
+    <p class="sub"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Mac &amp; Windows · up to 2 devices · pay once</p>
     <a class="cloud-link" href="#cloud">Or get Cloud — from US$5.75/mo</a>
   </div>
 </section>
@@ -1651,6 +1843,13 @@ footer .brand svg{width:22px;height:22px}
     new IntersectionObserver(function(es){
       es.forEach(function(e){e.target.classList.toggle('on',e.isIntersecting&&!reduce)});
     },{threshold:.2}).observe(bars);
+  }
+  /* pause the language marquee and the diagrams while they are off screen (saves battery on phones) */
+  if(hasIO&&!reduce){
+    var pzio=new IntersectionObserver(function(es){
+      es.forEach(function(e){e.target.classList.toggle('pz',!e.isIntersecting)});
+    },{rootMargin:'120px 0px'});
+    document.querySelectorAll('.marq,.arch,.paths,.pipe').forEach(function(el){pzio.observe(el)});
   }
 })();
 </script>
