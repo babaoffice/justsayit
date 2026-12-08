@@ -17,6 +17,9 @@ Date: 2026-12-08 · Status: proposed (plan only, nothing built or deployed) · E
 
 Plain version: Local is free because your own computer does the work. Cloud costs $5 because our servers do the work for you, keep your settings on every device, and let your phone act as a wireless microphone for your computer.
 
+
+**Cloud price update (Kenny, 2026-12-08 evening):** Monthly **US$8.99** (70% below Typeless Pro monthly US$30); Yearly **US$69** (≈US$5.75/mo, 52% below Typeless Pro yearly US$144, 36% off our monthly). Chosen by Claude on Kenny's brief ("monthly $8.99 or $10; yearly ~50% under Typeless, monthly 70%+ under"). Revert: yearly US$49 keeps 66% under Typeless and 55% off monthly, but earns ~29% less per yearly user. Competitor prices checked 2026-12-08.
+
 ## 2. Architecture
 
 ```
