@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
-# Build JustSayIt.app and install it in ~/Applications. Needs only Apple's Command Line Tools.
-#   tools/build-app.sh
+# Build JustSayIt.app (self-contained: Python + engine inside) in .build/package and, by default, install it in
+# ~/Applications. Needs only Apple's Command Line Tools and uv.
+#   tools/build-app.sh                # build + install in ~/Applications (development copy)
+#   tools/build-app.sh --no-install   # build only (build-dmg.sh uses this)
+#   tools/build-app.sh --no-engine    # fast build without the bundled Python; the app then runs the engine from
+#                                     # ~/projects/justsayit/engine with uv (this Mac only)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-VERSION="0.1.0"
+INSTALL=1; BUNDLE=1
+for a in "$@"; do
+  case "$a" in
+    --no-install) INSTALL=0 ;;
+    --no-engine) BUNDLE=0 ;;
+    *) echo "unknown option: $a" >&2; exit 2 ;;
+  esac
+done
+VERSION="0.2.0"
 BUNDLE_ID="com.kennylim.justsayit"
 OUT=".build/package"
 APP="$OUT/JustSayIt.app"
@@ -34,11 +46,31 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 plutil -lint "$APP/Contents/Info.plist"
 
+# The engine: relocatable Python with its packages (cached, see bundle-python.sh) + server.py and prompts.
+if [ "$BUNDLE" = 1 ]; then
+  tools/bundle-python.sh
+  ditto .build/pybundle/python "$APP/Contents/Resources/python"
+  mkdir -p "$APP/Contents/Resources/engine"
+  cp ../engine/server.py "$APP/Contents/Resources/engine/server.py"
+  ditto ../engine/prompts "$APP/Contents/Resources/engine/prompts"
+fi
+
 # No developer certificate on this Mac, so it is signed ad hoc, like BabaTerm. An ad-hoc signature normally
 # changes with every build, which makes macOS forget the Microphone / Accessibility permissions. Pinning the
 # designated requirement to the bundle ID keeps them across rebuilds.
+# The Mach-O files in the bundled Python were signed by bundle-python.sh; this seals the app around them.
 codesign --force --sign - -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
-codesign --verify --strict "$APP"
+codesign --verify --deep --strict "$APP"
+if [ "$BUNDLE" = 1 ]; then
+  # Every Mach-O inside must carry a valid signature of its own (not only be covered by the app's resource seal).
+  bad=0
+  while IFS= read -r -d '' f; do
+    [ "$(head -c 4 "$f" | xxd -p)" = "cffaedfe" ] && { codesign --verify --strict "$f" 2>/dev/null || { echo "unsigned: $f"; bad=1; }; }
+  done < <(find "$APP/Contents/Resources/python" -type f -print0)
+  [ "$bad" = 0 ] || exit 1
+fi
+echo "Built $APP ($(du -sh "$APP" | cut -f1))"
+[ "$INSTALL" = 1 ] || exit 0
 
 # Quit a running copy (ours only) before replacing it.
 if pgrep -f "$DEST/Contents/MacOS/JustSayIt" >/dev/null 2>&1; then
@@ -46,7 +78,7 @@ if pgrep -f "$DEST/Contents/MacOS/JustSayIt" >/dev/null 2>&1; then
   for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -f "$DEST/Contents/MacOS/JustSayIt" >/dev/null 2>&1 || break; sleep 0.5; done
 fi
 mkdir -p "$HOME/Applications"
-rm -rf "$OUT/new"; cp -R "$APP" "$OUT/new"
+rm -rf "$OUT/new"; ditto "$APP" "$OUT/new"
 rm -rf "$DEST"
 mv "$OUT/new" "$DEST"
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister

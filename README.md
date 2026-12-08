@@ -19,7 +19,7 @@ hold ⌥ ─► mic (16 kHz) ─► engine ─► SenseVoice-Small (speech → t
 
 1. Models (~3 GB, needs internet once) go to `~/Library/Application Support/JustSayIt/models` and the Hugging Face cache. See `engine/README.md`.
 2. `cd engine && uv sync`
-3. `cd app && tools/build-app.sh` → installs `~/Applications/JustSayIt.app`
+3. `cd app && tools/build-dmg.sh` → `dist/JustSayIt-0.2.0-arm64.dmg` (self-contained: Python + engine inside; drag to Applications, models download on first run). `tools/build-app.sh` installs a development copy in `~/Applications`.
 4. Open it and grant **Microphone** and **Accessibility** when asked.
 
 Custom names: edit `~/Library/Application Support/JustSayIt/vocab.txt` (menu → Edit Vocabulary…).

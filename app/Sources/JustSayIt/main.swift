@@ -14,7 +14,7 @@ if let i = args.firstIndex(of: "--selftest") {
   Task {
     do {
       let r = try await EngineManager.transcribe(wav: wav, mode: mode)
-      let obj: [String: Any] = ["raw": r.raw, "text": r.text, "asr_ms": r.asr_ms ?? 0, "llm_ms": r.llm_ms ?? 0, "cleaned": r.cleaned ?? false]
+      let obj: [String: Any] = ["raw": r.raw, "text": r.text, "asr_ms": r.asr_ms ?? 0, "llm_ms": r.llm_ms ?? 0, "cleaned": r.cleaned ?? false, "lang": r.lang ?? ""]
       let data = try JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes])
       print(String(data: data, encoding: .utf8) ?? "")
     } catch {

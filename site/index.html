@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JustSayIt: offline voice typing for Mac</title>
-<meta name="description" content="Hold Right Option, speak in Cantonese, Mandarin and English, and clean text appears wherever your cursor is. Free, 100% on your Mac, works in airplane mode.">
+<meta name="description" content="Hold Right Option and speak in any of 99 languages, with Cantonese and English mixed in one sentence. Clean text appears wherever your cursor is. Free Local version runs 100% on your Mac, even in airplane mode.">
 <meta name="theme-color" content="#E7EAEE">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='1' width='22' height='30' rx='11' fill='%23101C36'/%3E%3Crect x='10.2' y='12' width='2.8' height='8' rx='1.4' fill='%23fff'/%3E%3Crect x='14.6' y='8.5' width='2.8' height='15' rx='1.4' fill='%23FFB347'/%3E%3Crect x='19' y='11' width='2.8' height='10' rx='1.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,10 +15,14 @@
   --cabin:#E7EAEE; --cabin-2:#DADFE5; --paper:#F7F8FA;
   --ink:#101C36; --ink-2:#3B4863; --ink-3:#6C7890;
   --dusk:#1E3A6E; --amber:#FFB347; --amber-d:#B26A00; --err:#D4493F;
+  --lilac:#C9B8F2; --lilac-d:#4D3B99;
   --display:"Bricolage Grotesque","Noto Sans TC",system-ui,sans-serif;
   --body:"Instrument Sans","Noto Sans TC",system-ui,sans-serif;
   --serif:"Noto Serif TC","Songti TC",serif;
+  --emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
   --wrap:1160px;
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --pop:cubic-bezier(.3,1.6,.5,1);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -26,12 +30,23 @@ body{font-family:var(--body);font-size:1.0625rem;line-height:1.55;color:var(--in
 a{color:inherit}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--dusk);outline-offset:3px;border-radius:6px}
-.dark :focus-visible,.cta :focus-visible{outline-color:var(--amber)}
+.dark :focus-visible,.cta :focus-visible,.plan.local :focus-visible{outline-color:var(--amber)}
 .wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
 h1,h2,h3{font-family:var(--display);font-stretch:85%;letter-spacing:-.02em;line-height:1}
 h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .lead{font-size:1.15rem;color:var(--ink-2);max-width:46ch}
 .zh{font-family:"Noto Sans TC",var(--body)}
+.fl{font-family:var(--emoji);font-style:normal;letter-spacing:.04em}
+
+/* icons: one stroke style everywhere */
+.ic{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ico{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--ink);color:var(--amber);flex:none;transition:transform .35s var(--pop)}
+.ico .ic{width:24px;height:24px}
+.ico.lt{background:var(--paper);color:var(--ink);box-shadow:0 8px 18px -10px rgba(16,28,54,.5)}
+.ico.gl{background:rgba(255,255,255,.1);color:var(--amber);border:1px solid rgba(255,255,255,.22)}
+.ico.sm{width:36px;height:36px;border-radius:11px}
+.ico.sm .ic{width:19px;height:19px}
+.hv:hover .ico,.hv:focus-within .ico{transform:rotate(-8deg) scale(1.1)}
 
 /* header */
 .top{position:absolute;inset:0 0 auto 0;z-index:5}
@@ -42,13 +57,25 @@ h2{font-size:clamp(2.1rem,5vw,3.7rem);font-weight:760;max-width:14ch}
 .nav a{text-decoration:none;color:var(--ink-2)}
 .nav a:hover{color:var(--ink)}
 .nav .btn{color:#fff}
-.btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;padding:15px 24px;border-radius:999px;font-size:1rem;transition:transform .15s,background .15s;border:0}
-.btn:hover{background:#1d2f57;transform:translateY(-1px)}
-.btn svg{width:18px;height:18px}
+.btn{display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;padding:15px 24px;border-radius:999px;font-size:1rem;transition:transform .2s var(--pop),background .15s,box-shadow .2s;border:0}
+.btn:hover{background:#1d2f57;transform:translateY(-2px);box-shadow:0 12px 22px -12px rgba(16,28,54,.7)}
+.btn:active{transform:scale(.96);box-shadow:none}
+.btn svg{width:18px;height:18px;transition:transform .25s var(--pop)}
+.btn:hover svg.dl{transform:translateY(3px)}
 .btn.sm{padding:9px 16px;font-size:.9rem}
 .btn.amber{background:var(--amber);color:var(--ink)}
-.btn.amber:hover{background:#ffc16b}
-.link{font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;padding:12px 4px}
+.btn.amber:hover{background:#ffc16b;box-shadow:0 14px 28px -12px rgba(255,179,71,.9)}
+.btn.lilac{background:var(--lilac-d)}
+.btn.lilac:hover{background:#5d49b3}
+.btn.wide{justify-content:center;width:100%}
+.link{font-weight:600;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px;padding:12px 4px;transition:text-underline-offset .2s}
+.link:hover{text-underline-offset:8px}
+.dl-note{display:flex;align-items:center;gap:7px;margin-top:11px;font-size:.88rem;font-weight:500;color:var(--ink-3)}
+.dl-note .ic{width:16px;height:16px}
+.dl-col{display:flex;flex-direction:column}
+.cta .dl-note{justify-content:center;color:#fff;text-shadow:0 1px 14px rgba(16,28,54,.45);margin-top:14px}
+.plan .dl-note{justify-content:center}
+.plan.local .dl-note{color:#aab6d3}
 
 /* hero */
 .hero{position:relative;padding:132px 0 96px}
@@ -58,15 +85,25 @@ h1 .line{display:block}
 .tog{display:inline-block;vertical-align:.06em;width:1.18em;height:.66em;border-radius:99px;background:var(--amber);position:relative;margin-left:.12em;box-shadow:inset 0 0 0 .04em rgba(16,28,54,.25)}
 .tog i{position:absolute;right:.06em;top:.06em;width:.54em;height:.54em;border-radius:50%;background:var(--ink);display:grid;place-items:center}
 .tog svg{width:.36em;height:.36em;fill:#fff}
-.hero .lead{margin:28px 0 34px}
-.cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.hero .lead{margin:28px 0 22px}
+.pills{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin-bottom:30px}
+.pills li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:99px;background:var(--paper);font-size:.92rem;font-weight:600;box-shadow:0 8px 18px -12px rgba(16,28,54,.5);transition:transform .25s var(--pop)}
+.pills li:hover{transform:translateY(-3px) rotate(-1.5deg)}
+.pills .ic{width:20px;height:20px;color:var(--amber-d)}
+.pills .fl{font-size:1.05rem;letter-spacing:0}
+.cta-row{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 22px}
+.cta-row .link{align-self:flex-start;margin-top:3px}
 .fine{margin-top:22px;font-size:.92rem;color:var(--ink-3);max-width:44ch}
+.micring{position:relative;display:inline-grid;place-items:center}
+.micring::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid var(--amber-d);opacity:0;animation:ring 2.4s var(--ease) infinite}
+@keyframes ring{0%{transform:scale(.7);opacity:.7}100%{transform:scale(1.6);opacity:0}}
 
 /* window */
 .win-col{display:flex;justify-content:center}
 .window{position:relative;width:min(100%,400px);aspect-ratio:3/4.15;border-radius:42% / 30%;padding:15px;background:linear-gradient(160deg,#fbfbfc,#cfd4db);box-shadow:0 2px 0 #fff inset,0 -6px 14px rgba(16,28,54,.12) inset,0 30px 60px -20px rgba(16,28,54,.35)}
 .pane{position:absolute;inset:15px;border-radius:inherit;overflow:hidden;background:linear-gradient(180deg,#0b1736 0%,#1f3d7c 36%,#7b6aa0 58%,#e98f6c 78%,#ffd49a 100%);box-shadow:0 0 0 3px rgba(16,28,54,.55),inset 0 0 26px rgba(0,0,0,.45)}
-.stars{position:absolute;inset:0 0 50% 0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 70% 18%,#fff 50%,transparent 52%),radial-gradient(1.3px 1.3px at 45% 12%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 85% 40%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 10% 55%,#fff 50%,transparent 52%);opacity:.8}
+.stars{position:absolute;inset:0 0 50% 0;background-image:radial-gradient(1.5px 1.5px at 20% 30%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 70% 18%,#fff 50%,transparent 52%),radial-gradient(1.3px 1.3px at 45% 12%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 85% 40%,#fff 50%,transparent 52%),radial-gradient(1px 1px at 10% 55%,#fff 50%,transparent 52%);opacity:.8;animation:twinkle 4s ease-in-out infinite alternate}
+@keyframes twinkle{from{opacity:.45}to{opacity:.9}}
 .sun{position:absolute;left:50%;bottom:-8%;width:130%;aspect-ratio:1;transform:translateX(-50%);background:radial-gradient(circle,rgba(255,226,170,.95) 0,rgba(255,180,100,.45) 28%,transparent 58%)}
 .cloud{position:absolute;left:-30%;width:90%;height:14%;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(255,255,255,.62),rgba(255,255,255,0) 68%);filter:blur(4px);animation:drift 70s linear infinite}
 .c1{bottom:30%;animation-duration:80s}.c2{bottom:22%;animation-duration:55s;animation-delay:-20s;opacity:.8}.c3{bottom:40%;width:70%;animation-duration:100s;animation-delay:-50s;opacity:.55}
@@ -99,13 +136,21 @@ h1 .line{display:block}
 @keyframes bar{0%,100%{transform:scaleY(.2)}50%{transform:scaleY(1)}}
 .status{margin-left:auto;font-weight:500}
 
+/* scroll reveal: opacity + transform only. Hidden state only exists when JS runs and motion is allowed. */
+.js .rv:not(.in){opacity:0}
+.rv.in{animation:rise .75s var(--ease) backwards;animation-delay:calc(var(--i,0) * 90ms)}
+@keyframes rise{from{opacity:0;transform:translateY(22px)}}
+
 /* modes */
 section{position:relative}
 .sec{padding:110px 0}
 .modes-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between;margin-bottom:48px}
 .modes{display:grid;grid-template-columns:.8fr 1.2fr;gap:28px;align-items:stretch}
 .tabs{display:flex;flex-direction:column;gap:0;border-top:2px solid var(--ink)}
-.tab{text-align:left;background:none;border:0;border-bottom:1px solid rgba(16,28,54,.2);padding:20px 18px 20px 0;position:relative;transition:padding .2s}
+.tab{text-align:left;background:none;border:0;border-bottom:1px solid rgba(16,28,54,.2);padding:20px 18px 20px 0;position:relative;transition:padding .25s var(--ease);display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.tab .ico{background:transparent;color:var(--ink-3);box-shadow:inset 0 0 0 1.5px rgba(16,28,54,.22);transition:all .3s var(--pop)}
+.tab:hover .ico{transform:rotate(-8deg) scale(1.08)}
+.tab[aria-selected=true] .ico{background:var(--ink);color:var(--amber);box-shadow:none}
 .tab .t-name{display:block;font-family:var(--display);font-stretch:80%;font-weight:760;font-size:1.9rem;letter-spacing:-.02em;line-height:1.1;color:var(--ink-3);transition:color .2s}
 .tab .t-desc{display:block;color:var(--ink-3);margin-top:4px;max-width:34ch}
 .tab[aria-selected=true]{padding-left:22px}
@@ -114,9 +159,11 @@ section{position:relative}
 .tab[aria-selected=true]::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:6px;border-radius:3px;background:var(--amber)}
 .stage{background:var(--paper);border-radius:28px;padding:34px 34px 28px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4);display:flex;flex-direction:column;gap:22px}
 .seg{display:inline-flex;align-self:flex-start;background:var(--cabin);border-radius:99px;padding:4px}
-.seg button{border:0;background:none;padding:7px 16px;border-radius:99px;font-size:.9rem;font-weight:500;color:var(--ink-2)}
+.seg button{border:0;background:none;padding:7px 16px;border-radius:99px;font-size:.9rem;font-weight:500;color:var(--ink-2);transition:background .2s,color .2s,transform .15s}
+.seg button:active{transform:scale(.95)}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
-.lbl{display:block;font-size:.85rem;font-weight:600;color:var(--ink-3);margin-bottom:6px}
+.lbl{display:flex;align-items:center;gap:7px;font-size:.85rem;font-weight:600;color:var(--ink-3);margin-bottom:6px}
+.lbl .ic{width:16px;height:16px}
 .said p{font-size:1.2rem;line-height:1.65;color:var(--ink-2)}
 .said .bad{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:5px}
 .gets{border-top:1px dashed rgba(16,28,54,.25);padding-top:20px}
@@ -136,16 +183,24 @@ section{position:relative}
 .off-top{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:end;margin-bottom:64px;position:relative}
 .paths{display:flex;flex-direction:column;gap:30px;position:relative}
 .path{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0}
-.path .node{padding:10px 16px;border-radius:14px;font-weight:600;font-size:.95rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap}
+.path .node{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;font-weight:600;font-size:.95rem;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);white-space:nowrap;position:relative;z-index:1}
+.path .node .ic{width:18px;height:18px;color:var(--amber)}
 .path .mid{position:relative;display:flex;align-items:center;justify-content:center;padding:0 6px}
 .path .mid::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed rgba(255,255,255,.3)}
-.path .mid span{position:relative;padding:8px 14px;border-radius:14px;background:#122859;border:1px dashed rgba(255,255,255,.35);font-size:.9rem;color:#aab6d3;text-align:center}
+.path .mid span{position:relative;display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:14px;background:#122859;border:1px dashed rgba(255,255,255,.35);font-size:.9rem;color:#aab6d3;text-align:center;z-index:1}
+.path .mid span .ic{width:17px;height:17px}
 .path.local .mid::before{border-top:3px solid var(--amber)}
 .path.local .mid span{background:var(--amber);color:var(--ink);font-weight:700;border:0;box-shadow:0 0 28px rgba(255,179,71,.55)}
+.path .mid .dot{position:absolute;left:0;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--amber);box-shadow:0 0 12px 3px rgba(255,179,71,.8);opacity:0;animation:run 2.2s linear infinite}
+.path .mid .dot.b{animation-delay:-1.1s}
+.path:not(.local) .mid .dot{background:#9fb0d6;box-shadow:none;animation-duration:4.2s}
+.path:not(.local) .mid .dot.b{animation-delay:-2.1s}
+@keyframes run{0%{transform:translateX(0);opacity:0}10%,90%{opacity:1}100%{transform:translateX(var(--run,240px));opacity:0}}
 .path-cap{font-size:.9rem;color:#aab6d3;margin-top:8px}
 .path.local+.path-cap{color:var(--amber)}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;position:relative}
 .fact{border-top:1px solid rgba(255,255,255,.3);padding-top:18px}
+.fact .ico{margin-bottom:16px}
 .fact h3{font-size:1.6rem;font-weight:700;margin-bottom:8px;letter-spacing:-.015em}
 .fact p{color:#c3cde4;max-width:30ch}
 
@@ -153,7 +208,8 @@ section{position:relative}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:56px;border-top:2px solid var(--ink)}
 .step{padding:30px 30px 6px 0}
 .step+.step{padding-left:30px;border-left:1px solid rgba(16,28,54,.2)}
-.step .n{font-family:var(--display);font-weight:800;font-stretch:75%;font-size:3.2rem;line-height:1;color:var(--amber-d);margin-bottom:18px;display:block}
+.step .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.step .n{font-family:var(--display);font-weight:800;font-stretch:75%;font-size:3.2rem;line-height:1;color:var(--amber-d);display:block}
 .step h3{font-size:1.9rem;font-weight:760;margin-bottom:10px}
 .step p{color:var(--ink-2);max-width:30ch}
 .step .viz{height:76px;display:flex;align-items:center;margin:22px 0 4px}
@@ -162,26 +218,65 @@ section{position:relative}
 .viz .wave.on i{animation:bar .7s ease-in-out infinite}
 .viz .typed{font-family:"Noto Sans TC",var(--body);font-size:1rem;white-space:nowrap;background:var(--paper);padding:12px 16px;border-radius:12px;box-shadow:0 10px 24px -14px rgba(16,28,54,.4)}
 .pipe{margin-top:56px;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:18px;background:var(--paper);border-radius:24px;padding:28px 32px}
+.pipe .col{display:flex;gap:16px;align-items:flex-start}
 .pipe h3{font-size:1.5rem;font-weight:740;margin-bottom:6px}
 .pipe p{color:var(--ink-2);font-size:1rem}
 .pipe .sep{align-self:center;width:54px;height:2px;background:var(--ink);position:relative}
 .pipe .sep::after{content:"";position:absolute;right:-1px;top:-5px;border-left:10px solid var(--ink);border-top:6px solid transparent;border-bottom:6px solid transparent}
-.pipe .tag{display:inline-block;font-size:.85rem;font-weight:600;background:var(--cabin);padding:3px 11px;border-radius:99px;margin-top:10px}
+.pipe .sep i{position:absolute;left:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--amber);animation:sepdot 1.8s var(--ease) infinite}
+@keyframes sepdot{0%{transform:translateX(0);opacity:0}20%{opacity:1}100%{transform:translateX(46px);opacity:0}}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pipe .tag{display:inline-flex;align-items:center;gap:6px;font-size:.85rem;font-weight:600;background:var(--cabin);padding:4px 11px 4px 8px;border-radius:99px}
+.pipe .tag .ic{width:15px;height:15px;color:var(--amber-d)}
+
+/* languages */
+.lang{background:var(--cabin-2);overflow:hidden}
+.lang-head{display:grid;grid-template-columns:1fr auto;gap:40px;align-items:end}
+.lang-head .lead{margin-top:22px}
+.mixcard{background:var(--paper);border-radius:24px;padding:22px 24px;box-shadow:0 24px 50px -30px rgba(16,28,54,.5);max-width:340px;transition:transform .3s var(--pop)}
+.mixcard:hover{transform:rotate(-1.5deg) translateY(-3px)}
+.mixcard .flags{display:flex;align-items:center;gap:8px;font-size:1.9rem;line-height:1;margin-bottom:12px}
+.mixcard .flags .pl{font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--amber-d)}
+.mixcard .flags .fl{display:inline-block;animation:bob 3s ease-in-out infinite}
+.mixcard .flags .fl+.pl+.fl{animation-delay:-1.5s}
+@keyframes bob{50%{transform:translateY(-5px) rotate(6deg)}}
+.mixcard p{font-family:"Noto Sans TC",var(--body);font-weight:500;font-size:1.25rem;line-height:1.4}
+.mixcard small{display:block;margin-top:8px;color:var(--ink-3);font-size:.85rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin:56px 0 44px;border-top:2px solid var(--ink)}
+.stat{padding-top:18px;display:flex;gap:16px;align-items:flex-start}
+.stat b{display:block;font-family:var(--display);font-stretch:80%;font-weight:800;font-size:clamp(3rem,7vw,5.2rem);line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat div>span{display:block;color:var(--ink-2);margin-top:8px;max-width:22ch}
+.marq{display:flex;flex-direction:column;gap:14px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.mrow{display:flex;width:max-content;animation:slide 90s linear infinite}
+.mrow.rev{animation-direction:reverse;animation-duration:105s}
+.marq:hover .mrow,.marq:focus-within .mrow{animation-play-state:paused}
+.mset{display:flex;gap:12px;padding-right:12px;list-style:none}
+@keyframes slide{to{transform:translateX(-50%)}}
+.lg{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;padding:10px 20px 10px 14px;border-radius:99px;background:var(--paper);font-weight:600;font-size:1.02rem;box-shadow:0 8px 18px -14px rgba(16,28,54,.6);transition:transform .25s var(--pop),background .2s}
+.lg .fl{font-size:1.55rem;line-height:1}
+.lg:hover{transform:translateY(-4px) scale(1.04);background:#fff}
+.lg.fast{box-shadow:inset 0 0 0 2px var(--amber),0 8px 18px -14px rgba(16,28,54,.6)}
+.lang-foot{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;margin-top:40px}
+.legend{display:flex;align-items:center;gap:9px;font-size:.92rem;color:var(--ink-2)}
+.legend i{width:18px;height:18px;border-radius:99px;background:var(--paper);box-shadow:inset 0 0 0 2px var(--amber);flex:none}
+.legend i.w{box-shadow:none}
+.honest{display:flex;gap:12px;align-items:flex-start;margin-top:26px;padding:16px 18px;border-radius:16px;background:rgba(247,248,250,.6);max-width:68ch;font-size:.97rem;color:var(--ink-2)}
+.honest .ic{color:var(--amber-d);margin-top:2px}
 
 /* vocab */
-.vocab{background:var(--cabin-2)}
 .vocab .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
 .vocab .lead{margin-top:22px}
 .vpanel{background:var(--paper);border-radius:28px;padding:30px;box-shadow:0 30px 60px -34px rgba(16,28,54,.4)}
 .vrow{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
-.vrow strong{font-family:var(--display);font-stretch:85%;font-size:1.35rem;font-weight:700}
+.vrow strong{display:flex;align-items:center;gap:12px;font-family:var(--display);font-stretch:85%;font-size:1.35rem;font-weight:700}
 .sw{display:flex;align-items:center;gap:10px;background:none;border:0;font-weight:500;font-size:.92rem;color:var(--ink-2)}
 .sw .track{width:46px;height:26px;border-radius:99px;background:#b8c0cc;position:relative;transition:background .2s}
-.sw .track::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw .track::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .3s var(--pop);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .sw[aria-checked=true] .track{background:var(--amber)}
 .sw[aria-checked=true] .track::after{transform:translateX(20px)}
 .vchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;transition:opacity .2s}
-.vchips span{padding:6px 14px;border-radius:99px;background:var(--cabin);font-weight:500;font-size:.95rem}
+.vchips span{padding:6px 14px;border-radius:99px;background:var(--cabin);font-weight:500;font-size:.95rem;transition:transform .2s var(--pop)}
+.vchips span:hover{transform:translateY(-2px)}
 .vchips.off{opacity:.35}
 .vout{border-top:1px dashed rgba(16,28,54,.25);padding-top:20px}
 .vout p{font-family:"Noto Sans TC",var(--body);font-size:1.5rem;font-weight:500;line-height:1.4;letter-spacing:-.01em}
@@ -190,26 +285,98 @@ section{position:relative}
 .vout mark.badw{text-decoration:underline wavy var(--err);text-decoration-thickness:1.5px;text-underline-offset:5px}
 .vnote{font-size:.85rem;color:var(--ink-3);margin-top:14px}
 
+/* pricing */
+.pricing{background:var(--cabin-2)}
+.price-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;align-items:stretch}
+.plan{border-radius:28px;padding:34px;position:relative;display:flex;flex-direction:column;gap:24px;transition:transform .3s var(--ease),box-shadow .3s}
+.plan:hover{transform:translateY(-5px)}
+.plan.local{background:var(--ink);color:#fff;box-shadow:0 34px 60px -34px rgba(16,28,54,.8)}
+.plan.remote{background:var(--paper);border:2px dashed rgba(16,28,54,.3);box-shadow:0 30px 60px -40px rgba(16,28,54,.4)}
+.plan-h{display:flex;align-items:center;gap:14px}
+.plan-h h3{font-size:2.1rem;font-weight:780}
+.badge{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:99px;white-space:nowrap}
+.badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.7);opacity:.4}}
+.plan.local .badge{background:rgba(255,179,71,.16);color:var(--amber)}
+.plan.remote .badge{background:#ede7ff;color:var(--lilac-d)}
+.price{font-family:var(--display);font-stretch:82%;font-weight:800;line-height:.95;letter-spacing:-.025em;font-size:clamp(3.2rem,7vw,4.6rem)}
+.price small{font-size:1rem;font-weight:500;font-family:var(--body);letter-spacing:0;color:#aab6d3;margin-left:6px}
+.price.tbd{font-size:clamp(1.9rem,4vw,2.6rem);color:var(--lilac-d);line-height:1.05}
+.ticks{list-style:none;display:flex;flex-direction:column;gap:2px}
+.ticks li{display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.14)}
+.plan.remote .ticks li{border-top-color:rgba(16,28,54,.12)}
+.ticks .ic{width:22px;height:22px;margin-top:1px;padding:3px;border-radius:50%}
+.plan.local .ticks .ic{background:var(--amber);color:var(--ink)}
+.plan.remote .ticks .ic{background:#ede7ff;color:var(--lilac-d)}
+.plan .btn{margin-top:auto}
+.plan .foot{margin-top:auto}
+.arch{margin-top:28px;border-radius:28px;padding:26px 28px 22px;background:linear-gradient(180deg,#0b1736,#17306a);color:#fff;box-shadow:0 34px 60px -36px rgba(16,28,54,.8);overflow:hidden}
+.arch-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;align-items:center;margin-bottom:6px}
+.arch h3{font-size:1.5rem;font-weight:740}
+.keyl{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:.9rem;color:#c3cde4}
+.keyl span{display:inline-flex;align-items:center;gap:8px}
+.keyl i{width:10px;height:10px;border-radius:50%;background:var(--amber)}
+.keyl i.c{background:var(--lilac)}
+.arch svg.a{display:block;width:100%;height:auto}
+.arch .av{display:none}
+.bnd{fill:rgba(255,255,255,.03);stroke-width:1.5;stroke-dasharray:6 6}
+.bnd.l{stroke:rgba(255,179,71,.6)}.bnd.c{stroke:rgba(201,184,242,.55)}
+.lt{font:600 14px var(--body);fill:#c3cde4}
+.lt.l{fill:var(--amber)}.lt.c{fill:var(--lilac)}
+.ln{stroke-width:2.5;fill:none;stroke-linecap:round}
+.ln.l{stroke:rgba(255,179,71,.4)}.ln.c{stroke:rgba(201,184,242,.4)}
+.chev{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.chev.l{stroke:var(--amber)}.chev.c{stroke:var(--lilac)}
+.nd rect{fill:#162f66;stroke:rgba(255,255,255,.24);stroke-width:1.2}
+.nd.cl rect{fill:#2c2a70;stroke:rgba(201,184,242,.7)}
+.nd use{color:var(--amber);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.nd.cl use{color:var(--lilac)}
+.nd .t{font:700 16px var(--display);font-stretch:88%;fill:#fff}
+.nd .s{font:500 12.5px var(--body);fill:#aab6d3}
+.lk circle{fill:#2c2a70;stroke:rgba(201,184,242,.7)}
+.lk use{color:var(--lilac);fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.lk text{font:600 12.5px var(--body);fill:#d9cffa;text-anchor:middle}
+.dot{opacity:0;animation:flow 3.4s linear infinite}
+.dot .h{opacity:.25}
+.dot circle{fill:var(--amber)}
+.dot.c circle{fill:#dcd2ff}
+.dot.v{animation-name:flowy}
+@keyframes flow{0%{transform:translateX(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateX(var(--d));opacity:0}}
+@keyframes flowy{0%{transform:translateY(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}
+.av .nd .t{font-size:14px}.av .nd .s{font-size:12px}
+
 /* req + faq */
 .rf .wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:72px}
 .req{margin-top:34px;border-top:2px solid var(--ink)}
-.req div{display:flex;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1px solid rgba(16,28,54,.2)}
-.req dt{color:var(--ink-2)}
-.req dd{font-weight:600;text-align:right}
+.req div{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid rgba(16,28,54,.2)}
+.req dt{color:var(--ink-2);display:flex;align-items:center;gap:12px;white-space:nowrap}
+.req dt .ic{color:var(--amber-d);width:22px;height:22px;transition:transform .3s var(--pop)}
+.req div:hover dt .ic{transform:scale(1.2) rotate(-8deg)}
+.req dd{font-weight:600;text-align:right;margin-left:auto}
 .faq{border-top:2px solid var(--ink)}
 .faq details{border-bottom:1px solid rgba(16,28,54,.2)}
-.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:22px 0;font-family:var(--display);font-stretch:85%;font-weight:700;font-size:1.4rem;letter-spacing:-.015em;line-height:1.2}
+.faq summary{list-style:none;cursor:pointer;display:flex;gap:16px;align-items:center;padding:20px 0;font-family:var(--display);font-stretch:85%;font-weight:700;font-size:1.4rem;letter-spacing:-.015em;line-height:1.2}
+.faq summary .qt{flex:1}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8 14h12M14 8v12' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");transition:transform .25s,background-color .2s}
+.faq summary .ico{background:transparent;color:var(--amber-d);box-shadow:inset 0 0 0 1.5px rgba(16,28,54,.2)}
+.faq summary:hover .ico,.faq details[open] .ico{background:var(--ink);color:var(--amber);box-shadow:none;transform:rotate(-8deg) scale(1.06)}
+.faq summary::after{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M8 14h12M14 8v12' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");transition:transform .3s var(--pop),background-color .2s}
 .faq details[open] summary::after{transform:rotate(45deg);background-color:var(--amber-d)}
-.faq details p{padding:0 48px 24px 0;color:var(--ink-2);max-width:56ch}
+.faq details p{padding:0 48px 24px 62px;color:var(--ink-2);max-width:62ch}
+.faq details[open] p{animation:fade .35s var(--ease)}
+@keyframes fade{from{opacity:0;transform:translateY(-6px)}}
 
 /* cta */
 .cta{background:linear-gradient(180deg,#1f3d7c 0%,#7b6aa0 40%,#e98f6c 75%,#ffd49a 100%);color:#fff;text-align:center;padding:120px 0 110px;overflow:hidden}
 .cta h2{max-width:none;margin:0 auto 30px;font-size:clamp(2.4rem,7vw,5.6rem);font-weight:800;font-stretch:88%;line-height:.95;letter-spacing:-.02em;text-shadow:0 2px 30px rgba(16,28,54,.3)}
 .cta .btn{font-size:1.1rem;padding:18px 30px}
-.cta p{margin-top:22px;color:#fff;font-weight:500;text-shadow:0 1px 14px rgba(16,28,54,.4)}
+.cta p.sub{margin-top:14px;color:#fff;font-weight:500;text-shadow:0 1px 14px rgba(16,28,54,.4)}
 .cta .key{vertical-align:middle;margin:0 .12em;font-size:.75em;height:.95em;min-width:1.35em;color:var(--ink)}
+.bars{display:flex;align-items:center;justify-content:center;gap:6px;height:86px;margin:0 auto 34px;max-width:720px}
+.bars i{display:block;flex:1;max-width:7px;height:100%;border-radius:4px;background:rgba(255,255,255,.88);transform:scaleY(.12);transform-origin:center}
+.bars.on i{animation:bar2 1s ease-in-out infinite}
+@keyframes bar2{0%,100%{transform:scaleY(.12)}50%{transform:scaleY(var(--h,1))}}
 footer{background:var(--ink);color:#aab6d3;padding:34px 0;font-size:.95rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 30px;justify-content:space-between;align-items:center}
 footer .brand{color:#fff;font-size:1.15rem}
@@ -218,7 +385,8 @@ footer .brand svg{width:22px;height:22px}
 /* responsive */
 @media (max-width:900px){
   .hero{padding:104px 0 70px}
-  .hero .wrap,.modes,.off-top,.vocab .wrap,.rf .wrap{grid-template-columns:1fr;gap:40px}
+  .hero .wrap,.modes,.off-top,.vocab .wrap,.rf .wrap,.plans,.lang-head{grid-template-columns:1fr;gap:40px}
+  .plans{gap:22px}
   .sec{padding:80px 0}
   .win-col{order:2}
   .facts,.steps{grid-template-columns:1fr}
@@ -227,23 +395,49 @@ footer .brand svg{width:22px;height:22px}
   .pipe{grid-template-columns:1fr;gap:16px;padding:24px}
   .pipe .sep{width:2px;height:30px}
   .pipe .sep::after{right:-5px;top:auto;bottom:-1px;border:6px solid transparent;border-top:10px solid var(--ink);border-bottom:0}
+  .pipe .sep i{display:none}
   .nav a:not(.btn){display:none}
   .stage{padding:24px 20px}
   .modes-head{margin-bottom:32px}
   .cta{padding:90px 0 80px}
+  .mixcard{max-width:none}
+  .plan{padding:28px 24px}
+  .faq details p{padding-left:0}
+}
+@media (max-width:760px){
+  .arch .ah{display:none}.arch .av{display:block;max-width:380px;margin:0 auto}
+  .arch{padding:22px 16px 18px}
+  .stats{gap:12px}
+  .stat{flex-direction:column;gap:10px}
+  .stat div>span{font-size:.92rem}
 }
 @media (max-width:420px){
   .wrap{padding:0 18px}
   .path .node{padding:8px 11px;font-size:.85rem}
+  .path .node .ic{display:none}
   .path .mid span{padding:6px 9px;font-size:.8rem}
+  .path .mid span .ic{display:none}
   .glass{left:7%;right:7%;bottom:10%;padding:13px 13px 10px}
   .field{font-size:1.02rem}
   .tab .t-name{font-size:1.6rem}
+  .tab{gap:12px}
+  .faq summary{font-size:1.2rem;gap:12px}
+  .faq summary .ico{width:36px;height:36px;border-radius:11px}
+  .faq summary .ico .ic{width:19px;height:19px}
+  .badge{font-size:.76rem;padding:5px 10px}
+  .plan-h h3{font-size:1.8rem}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
   .shade{display:none}
   .navlight{opacity:1}
+  .rv:not(.in){opacity:1!important}
+  .mrow{width:auto;flex-wrap:wrap;transform:none}
+  .mrow .mset{flex-wrap:wrap;padding-right:0}
+  .mrow .mset[aria-hidden]{display:none}
+  .marq{-webkit-mask-image:none;mask-image:none;padding:0 24px;max-width:var(--wrap);margin:0 auto}
+  .bars i{transform:scaleY(var(--h,.6))}
+  .dot{display:none}
 }
 </style>
 </head>
@@ -252,6 +446,40 @@ footer .brand svg{width:22px;height:22px}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="plane" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></symbol>
   <symbol id="mark" viewBox="0 0 32 32"><rect x="5" y="1" width="22" height="30" rx="11" fill="#101C36"/><rect x="10.2" y="12" width="2.8" height="8" rx="1.4" fill="#fff"/><rect x="14.6" y="8.5" width="2.8" height="15" rx="1.4" fill="#FFB347"/><rect x="19" y="11" width="2.8" height="10" rx="1.4" fill="#fff"/></symbol>
+
+  <!-- icon set: 24px grid, stroke only, round caps -->
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="4"/><path d="M7.5 9h3l3.5 6h2.5M14 9h2.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 6.5v11M12 3v18M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-caret" viewBox="0 0 24 24"><path d="M9 4h6M9 20h6M12 4v16"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.8v5.7c0 4.6-3 8-7 9.5-4-1.5-7-4.9-7-9.5V5.8z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></symbol>
+  <symbol id="i-wifioff" viewBox="0 0 24 24"><path d="M3 3l18 18M4.5 9.8a11 11 0 0 1 4-2.4M19.5 9.8A11 11 0 0 0 11 6.6M8 13.6a6.5 6.5 0 0 1 2.2-1.3M16.3 13.4A6.5 6.5 0 0 0 14 12.2"/><circle cx="12" cy="18" r=".8"/></symbol>
+  <symbol id="i-useroff" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.2-6 7-6s7 2.4 7 6M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.2 3.2 3.2 14.8 0 18M12 3c-3.2 3.2-3.2 14.8 0 18"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3.5l1.9 5.6 5.6 1.9-5.6 1.9L11 18.5l-1.9-5.6L3.5 11l5.6-1.9zM19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z"/><path d="M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5M9 8h6"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2.5"/><path d="M5 13l1.7-6.6A2 2 0 0 1 8.6 5h6.8a2 2 0 0 1 1.9 1.4L19 13M7.5 16.5h.01M11 16.5h5"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="2"/><path d="M2.5 19h19"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M3 9.5h18M6.5 7h.01M9 7h.01"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 4.5h7.8l9 9a1.5 1.5 0 0 1 0 2.1l-5.2 5.2a1.5 1.5 0 0 1-2.1 0l-9-9z"/><circle cx="8" cy="9" r="1.2"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9V3M7.5 15h9"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H11l-4.5 4v-4h-1A1.5 1.5 0 0 1 4 14.5z"/><path d="M8 8.5h8M8 11.5h5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4.5 4.5V20a1 1 0 0 1-1 1h-11.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h4.5M9 13h6M9 16.5h6"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5.5l-3 13"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18.5a4.5 4.5 0 0 1-.7-8.9 6 6 0 0 1 11.4 1.4 3.8 3.8 0 0 1-.7 7.5z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.8"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M4.5 11A7.5 7.5 0 0 1 17.7 6.8L20 9M20 4v5h-5M19.5 13a7.5 7.5 0 0 1-13.2 4.2L4 15M4 20v-5h5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H11L10.5 21.5 19.5 10H13z"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="6.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="2"/><path d="M7 7.2h.01M7 16.8h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5.5 12.5l4.2 4.2 8.8-9.2"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8h.01"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="9" width="17" height="4" rx="1.2"/><path d="M5 13v7h14v-7M12 9v11M12 9c-1-4-5.5-4-4.5-1 .5 1.2 2.5 1 4.5 1zM12 9c1-4 5.5-4 4.5-1-.5 1.2-2.5 1-4.5 1z"/></symbol>
 </svg>
 
 <header class="top">
@@ -259,6 +487,8 @@ footer .brand svg{width:22px;height:22px}
     <a class="brand" href="#top" aria-label="JustSayIt home"><svg aria-hidden="true"><use href="#mark"/></svg>JustSayIt</a>
     <nav class="nav" aria-label="Main">
       <a href="#how">How it works</a>
+      <a href="#languages">Languages</a>
+      <a href="#pricing">Local vs Cloud</a>
       <a href="#faq">FAQ</a>
       <a class="btn sm" href="#download">Download</a>
     </nav>
@@ -272,12 +502,20 @@ footer .brand svg{width:22px;height:22px}
   <div class="wrap">
     <div>
       <h1><span class="line">Talk the way</span><span class="line">you talk.</span><span class="line">Even offline.<span class="tog" aria-hidden="true"><i><svg><use href="#plane"/></svg></i></span></span></h1>
-      <p class="lead">Hold <b>Right Option</b>, speak Cantonese, Mandarin and English in the same sentence, and clean text appears wherever your cursor is. All on your Mac.</p>
+      <p class="lead">Hold <b>Right Option</b> and speak in any of 99 languages. Mix Cantonese and English in one sentence if you like. Clean text appears wherever your cursor is.</p>
+      <ul class="pills">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg>Works offline</li>
+        <li><span class="fl" aria-hidden="true">🇭🇰🇬🇧🇯🇵</span>99 languages</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Free on your Mac</li>
+      </ul>
       <div class="cta-row">
-        <a class="btn" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download for Mac</a>
+        <div class="dl-col">
+          <a class="btn" href="#download"><svg class="ic dl" aria-hidden="true"><use href="#i-down"/></svg>Download for Mac</a>
+          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
+        </div>
         <a class="link" href="#how">How it works</a>
       </div>
-      <p class="fine">Free. For Apple silicon Macs on macOS 14 or later. Early version, v0.1.</p>
+      <p class="fine">Local is free. Cloud is coming later. Early version, v0.1.</p>
     </div>
 
     <div class="win-col">
@@ -313,17 +551,17 @@ footer .brand svg{width:22px;height:22px}
     </div>
     <div class="modes">
       <div class="tabs" role="tablist" aria-label="Mode">
-        <button class="tab" role="tab" id="tab-spoken" aria-selected="true" aria-controls="stage" data-mode="spoken"><span class="t-name">Spoken</span><span class="t-desc">Keeps your Cantonese and casual wording. Made for chats.</span></button>
-        <button class="tab" role="tab" id="tab-written" aria-selected="false" aria-controls="stage" data-mode="written" tabindex="-1"><span class="t-name">Written</span><span class="t-desc">Clean written Chinese (書面語) or proper English. Made for docs and email.</span></button>
-        <button class="tab" role="tab" id="tab-raw" aria-selected="false" aria-controls="stage" data-mode="raw" tabindex="-1"><span class="t-name">Raw</span><span class="t-desc">Exactly what was heard. No cleanup.</span></button>
+        <button class="tab" role="tab" id="tab-spoken" aria-selected="true" aria-controls="stage" data-mode="spoken"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span><span><span class="t-name">Spoken</span><span class="t-desc">Keeps your Cantonese and casual wording. Made for chats.</span></span></button>
+        <button class="tab" role="tab" id="tab-written" aria-selected="false" aria-controls="stage" data-mode="written" tabindex="-1"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg></span><span><span class="t-name">Written</span><span class="t-desc">Clean written Chinese (書面語) or proper English. Made for docs and email.</span></span></button>
+        <button class="tab" role="tab" id="tab-raw" aria-selected="false" aria-controls="stage" data-mode="raw" tabindex="-1"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><span class="t-name">Raw</span><span class="t-desc">Exactly what was heard. No cleanup.</span></span></button>
       </div>
       <div class="stage" id="stage" role="tabpanel" aria-labelledby="tab-spoken">
         <div class="seg" role="group" aria-label="Example sentence">
           <button type="button" aria-pressed="true" data-s="mix">Cantonese + English</button>
           <button type="button" aria-pressed="false" data-s="en">English</button>
         </div>
-        <div class="said"><span class="lbl">You said</span><p id="said"></p></div>
-        <div class="gets"><span class="lbl">You get</span><p id="gets" aria-live="polite"></p></div>
+        <div class="said"><span class="lbl"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>You said</span><p id="said"></p></div>
+        <div class="gets"><span class="lbl"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>You get</span><p id="gets" aria-live="polite"></p></div>
         <p class="where" id="where"></p>
       </div>
     </div>
@@ -337,25 +575,25 @@ footer .brand svg{width:22px;height:22px}
     <div class="off-top">
       <div>
         <h2>Works at 35,000 feet.</h2>
-        <p class="lead" style="margin-top:22px">Both models run on your Mac. Turn Wi-Fi off, switch to airplane mode, keep talking.</p>
+        <p class="lead" style="margin-top:22px">With Local, both models run on your Mac. Turn Wi-Fi off, switch to airplane mode, keep talking.</p>
       </div>
       <div>
         <div class="paths">
           <div>
-            <div class="path"><span class="node">Your voice</span><span class="mid"><span>Internet + a server</span></span><span class="node">Text</span></div>
+            <div class="path"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Internet + a server</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
             <p class="path-cap">Cloud dictation. Stops when the signal does.</p>
           </div>
           <div>
-            <div class="path local"><span class="node">Your voice</span><span class="mid"><span>Your Mac</span></span><span class="node">Text</span></div>
-            <p class="path-cap">JustSayIt. Nothing else in the loop.</p>
+            <div class="path local"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Your Mac</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
+            <p class="path-cap">JustSayIt Local. Nothing else in the loop.</p>
           </div>
         </div>
       </div>
     </div>
     <div class="facts">
-      <div class="fact"><h3>Audio stays here</h3><p>Your voice never leaves the computer. There is nothing to upload.</p></div>
-      <div class="fact"><h3>Airplane mode is fine</h3><p>No connection needed to listen, fix or type.</p></div>
-      <div class="fact"><h3>No account</h3><p>Install it and talk. No sign-up, no login.</p></div>
+      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><h3>Audio stays here</h3><p>Your voice never leaves the computer. There is nothing to upload.</p></div>
+      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><h3>Airplane mode is fine</h3><p>No connection needed to listen, fix or type.</p></div>
+      <div class="fact hv"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-useroff"/></svg></span><h3>No account</h3><p>Install it and talk. No sign-up, no login.</p></div>
     </div>
   </div>
 </section>
@@ -365,20 +603,20 @@ footer .brand svg{width:22px;height:22px}
   <div class="wrap">
     <h2>Hold. Speak. Let go.</h2>
     <div class="steps">
-      <div class="step">
-        <span class="n">1</span>
+      <div class="step hv">
+        <div class="head"><span class="n">1</span><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span></div>
         <h3>Hold ⌥</h3>
         <p>Press and hold the Right Option key, in any app.</p>
         <div class="viz"><span class="key down">⌥<small>option</small></span></div>
       </div>
-      <div class="step">
-        <span class="n">2</span>
+      <div class="step hv">
+        <div class="head"><span class="n">2</span><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></span></div>
         <h3>Speak</h3>
         <p>Talk naturally. Switch language mid-sentence if you do.</p>
         <div class="viz"><span class="wave on"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
       </div>
-      <div class="step">
-        <span class="n">3</span>
+      <div class="step hv">
+        <div class="head"><span class="n">3</span><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg></span></div>
         <h3>Release</h3>
         <p>Clean text lands at your cursor: Mail, WhatsApp, Slack, Notes, Claude Code.</p>
         <div class="viz"><span class="typed">我後日要 present 個 proposal 俾客。</span></div>
@@ -386,18 +624,57 @@ footer .brand svg{width:22px;height:22px}
     </div>
 
     <div class="pipe">
-      <div>
-        <h3>First it listens</h3>
-        <p>A speech model, SenseVoice-Small, turns your voice into text.</p>
-        <span class="tag">About 0.1 seconds</span>
+      <div class="col hv">
+        <span class="ico lt"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>
+        <div>
+          <h3>First it listens</h3>
+          <p>SenseVoice-Small handles Cantonese and Mandarin, including mixed with English. Whisper large-v3-turbo handles every other language. The language is detected for you.</p>
+          <div class="tags"><span class="tag"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span>SenseVoice: about <span data-count="0.1" data-dec="1">0.1</span> seconds</span></span><span class="tag"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>Auto language detection</span></div>
+        </div>
       </div>
-      <span class="sep" aria-hidden="true"></span>
-      <div>
-        <h3>Then it tidies</h3>
-        <p>A small language model, Qwen3 4B on Apple MLX, fixes misheard words, punctuation, fillers like 「呃」 and "um", and self-corrections.</p>
-        <span class="tag">Runs on your Mac</span>
+      <span class="sep" aria-hidden="true"><i></i></span>
+      <div class="col hv">
+        <span class="ico lt"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></span>
+        <div>
+          <h3>Then it tidies</h3>
+          <p>A small language model, Qwen3 4B on Apple MLX, fixes misheard words, punctuation, fillers like 「呃」 and "um", and self-corrections.</p>
+          <div class="tags"><span class="tag"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>Runs on your Mac</span></div>
+        </div>
       </div>
     </div>
+  </div>
+</section>
+
+<!-- LANGUAGES -->
+<section class="sec lang" id="languages">
+  <div class="wrap">
+    <div class="lang-head">
+      <div>
+        <h2>Say it in 99 languages.</h2>
+        <p class="lead">No setting to change. JustSayIt hears which language you are speaking and switches by itself.</p>
+      </div>
+      <div class="mixcard">
+        <div class="flags"><span class="fl" aria-hidden="true">🇭🇰</span><span class="pl" aria-hidden="true">+</span><span class="fl" aria-hidden="true">🇬🇧</span></div>
+        <p>我聽日要 present 個 proposal 俾客</p>
+        <small>Cantonese and English in one sentence. This is what it was built for.</small>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat hv"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><div><b><span data-count="99">99</span></b><span>languages, all on your Mac</span></div></div>
+      <div class="stat hv"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg></span><div><b><span data-count="2">2</span></b><span>on SenseVoice, tuned for Chinese</span></div></div>
+      <div class="stat hv"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span><div><b><span data-count="97">97</span></b><span>on Whisper large-v3-turbo</span></div></div>
+    </div>
+  </div>
+  <div class="marq" aria-label="Supported languages">
+    <div class="mrow" id="rowA"><ul class="mset"><li class="lg fast"><span class="fl" aria-hidden="true">🇭🇰</span>Cantonese</li><li class="lg fast"><span class="fl" aria-hidden="true">🇨🇳🇹🇼</span>Mandarin</li><li class="lg"><span class="fl" aria-hidden="true">🇬🇧🇺🇸</span>English</li><li class="lg"><span class="fl" aria-hidden="true">🇯🇵</span>Japanese</li><li class="lg"><span class="fl" aria-hidden="true">🇰🇷</span>Korean</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇸🇲🇽</span>Spanish</li><li class="lg"><span class="fl" aria-hidden="true">🇫🇷</span>French</li><li class="lg"><span class="fl" aria-hidden="true">🇩🇪</span>German</li><li class="lg"><span class="fl" aria-hidden="true">🇵🇹🇧🇷</span>Portuguese</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇹</span>Italian</li><li class="lg"><span class="fl" aria-hidden="true">🇷🇺</span>Russian</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇱</span>Dutch</li><li class="lg"><span class="fl" aria-hidden="true">🇸🇦</span>Arabic</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Hindi</li><li class="lg"><span class="fl" aria-hidden="true">🇹🇷</span>Turkish</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇩</span>Indonesian</li><li class="lg"><span class="fl" aria-hidden="true">🇻🇳</span>Vietnamese</li><li class="lg"><span class="fl" aria-hidden="true">🇹🇭</span>Thai</li><li class="lg"><span class="fl" aria-hidden="true">🇵🇱</span>Polish</li><li class="lg"><span class="fl" aria-hidden="true">🇺🇦</span>Ukrainian</li><li class="lg"><span class="fl" aria-hidden="true">🇸🇪</span>Swedish</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇸</span>Catalan</li><li class="lg"><span class="fl" aria-hidden="true">🇫🇮</span>Finnish</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇱</span>Hebrew</li><li class="lg"><span class="fl" aria-hidden="true">🇬🇷</span>Greek</li><li class="lg"><span class="fl" aria-hidden="true">🇲🇾</span>Malay</li><li class="lg"><span class="fl" aria-hidden="true">🇨🇿</span>Czech</li><li class="lg"><span class="fl" aria-hidden="true">🇷🇴</span>Romanian</li><li class="lg"><span class="fl" aria-hidden="true">🇩🇰</span>Danish</li><li class="lg"><span class="fl" aria-hidden="true">🇭🇺</span>Hungarian</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳🇱🇰</span>Tamil</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇴</span>Norwegian</li><li class="lg"><span class="fl" aria-hidden="true">🇵🇰</span>Urdu</li><li class="lg"><span class="fl" aria-hidden="true">🇭🇷</span>Croatian</li><li class="lg"><span class="fl" aria-hidden="true">🇧🇬</span>Bulgarian</li><li class="lg"><span class="fl" aria-hidden="true">🇱🇹</span>Lithuanian</li><li class="lg"><span class="fl" aria-hidden="true">🌐</span>Latin</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇿</span>Māori</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Malayalam</li><li class="lg"><span class="fl" aria-hidden="true">🏴󠁧󠁢󠁷󠁬󠁳󠁿</span>Welsh</li><li class="lg"><span class="fl" aria-hidden="true">🇸🇰</span>Slovak</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Telugu</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇷</span>Persian</li><li class="lg"><span class="fl" aria-hidden="true">🇱🇻</span>Latvian</li><li class="lg"><span class="fl" aria-hidden="true">🇧🇩</span>Bengali</li><li class="lg"><span class="fl" aria-hidden="true">🇷🇸</span>Serbian</li><li class="lg"><span class="fl" aria-hidden="true">🇦🇿</span>Azerbaijani</li><li class="lg"><span class="fl" aria-hidden="true">🇸🇮</span>Slovenian</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Kannada</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇪</span>Estonian</li></ul></div>
+    <div class="mrow rev" id="rowB"><ul class="mset"><li class="lg"><span class="fl" aria-hidden="true">🇲🇰</span>Macedonian</li><li class="lg"><span class="fl" aria-hidden="true">🇫🇷</span>Breton</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇸</span>Basque</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇸</span>Icelandic</li><li class="lg"><span class="fl" aria-hidden="true">🇦🇲</span>Armenian</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇵</span>Nepali</li><li class="lg"><span class="fl" aria-hidden="true">🇲🇳</span>Mongolian</li><li class="lg"><span class="fl" aria-hidden="true">🇧🇦</span>Bosnian</li><li class="lg"><span class="fl" aria-hidden="true">🇰🇿</span>Kazakh</li><li class="lg"><span class="fl" aria-hidden="true">🇦🇱</span>Albanian</li><li class="lg"><span class="fl" aria-hidden="true">🇰🇪🇹🇿</span>Swahili</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇸</span>Galician</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Marathi</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳🇵🇰</span>Punjabi</li><li class="lg"><span class="fl" aria-hidden="true">🇱🇰</span>Sinhala</li><li class="lg"><span class="fl" aria-hidden="true">🇰🇭</span>Khmer</li><li class="lg"><span class="fl" aria-hidden="true">🇿🇼</span>Shona</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇬</span>Yoruba</li><li class="lg"><span class="fl" aria-hidden="true">🇸🇴</span>Somali</li><li class="lg"><span class="fl" aria-hidden="true">🇿🇦</span>Afrikaans</li><li class="lg"><span class="fl" aria-hidden="true">🇫🇷</span>Occitan</li><li class="lg"><span class="fl" aria-hidden="true">🇬🇪</span>Georgian</li><li class="lg"><span class="fl" aria-hidden="true">🇧🇾</span>Belarusian</li><li class="lg"><span class="fl" aria-hidden="true">🇹🇯</span>Tajik</li><li class="lg"><span class="fl" aria-hidden="true">🇵🇰</span>Sindhi</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Gujarati</li><li class="lg"><span class="fl" aria-hidden="true">🇪🇹</span>Amharic</li><li class="lg"><span class="fl" aria-hidden="true">🌐</span>Yiddish</li><li class="lg"><span class="fl" aria-hidden="true">🇱🇦</span>Lao</li><li class="lg"><span class="fl" aria-hidden="true">🇺🇿</span>Uzbek</li><li class="lg"><span class="fl" aria-hidden="true">🇫🇴</span>Faroese</li><li class="lg"><span class="fl" aria-hidden="true">🇭🇹</span>Haitian Creole</li><li class="lg"><span class="fl" aria-hidden="true">🇦🇫</span>Pashto</li><li class="lg"><span class="fl" aria-hidden="true">🇹🇲</span>Turkmen</li><li class="lg"><span class="fl" aria-hidden="true">🇲🇹</span>Maltese</li><li class="lg"><span class="fl" aria-hidden="true">🌐</span>Sanskrit</li><li class="lg"><span class="fl" aria-hidden="true">🇱🇺</span>Luxembourgish</li><li class="lg"><span class="fl" aria-hidden="true">🇲🇲</span>Burmese</li><li class="lg"><span class="fl" aria-hidden="true">🌐</span>Tibetan</li><li class="lg"><span class="fl" aria-hidden="true">🇵🇭</span>Tagalog</li><li class="lg"><span class="fl" aria-hidden="true">🇲🇬</span>Malagasy</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇳</span>Assamese</li><li class="lg"><span class="fl" aria-hidden="true">🇷🇺</span>Tatar</li><li class="lg"><span class="fl" aria-hidden="true">🇺🇸</span>Hawaiian</li><li class="lg"><span class="fl" aria-hidden="true">🇨🇩</span>Lingala</li><li class="lg"><span class="fl" aria-hidden="true">🇳🇬</span>Hausa</li><li class="lg"><span class="fl" aria-hidden="true">🇷🇺</span>Bashkir</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇩</span>Javanese</li><li class="lg"><span class="fl" aria-hidden="true">🇮🇩</span>Sundanese</li></ul></div>
+  </div>
+  <div class="wrap">
+    <div class="lang-foot">
+      <span class="legend"><i></i>SenseVoice-Small: Cantonese, Mandarin</span>
+      <span class="legend"><i class="w"></i>Whisper large-v3-turbo: everything else</span>
+    </div>
+    <p class="honest"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>Accuracy is best for Chinese, Cantonese, English, Japanese, Korean and the big European languages. It varies for smaller languages.</span></p>
   </div>
 </section>
 
@@ -410,15 +687,64 @@ footer .brand svg{width:22px;height:22px}
     </div>
     <div class="vpanel">
       <div class="vrow">
-        <strong>My vocabulary</strong>
+        <strong><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg></span>My vocabulary</strong>
         <button class="sw" role="switch" aria-checked="true" id="vsw"><span class="track"></span><span id="vswl">On</span></button>
       </div>
       <div class="vchips" id="vchips"><span>Kaiyu Labs</span><span>Lantau Pay</span><span>Mei Ling Wong</span></div>
       <div class="vout">
-        <span class="lbl">You get</span>
+        <span class="lbl"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>You get</span>
         <p id="vout"></p>
       </div>
       <p class="vnote">Example names for illustration.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING: LOCAL VS CLOUD -->
+<section class="sec pricing" id="pricing">
+  <div class="wrap">
+    <div class="price-head">
+      <h2>Local is free. Cloud is next.</h2>
+      <p class="lead">Run it all on your Mac for nothing, or let our servers do the work later.</p>
+    </div>
+    <div class="plans">
+      <article class="plan local hv">
+        <div class="plan-h"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><h3>Local</h3><span class="badge">Available now</span></div>
+        <div class="price">Free</div>
+        <ul class="ticks">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Runs entirely on your Mac</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works offline, even in airplane mode</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Audio never leaves your device</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>99 languages</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Needs Apple silicon and about 4 GB of disk</li>
+        </ul>
+        <div class="foot">
+          <a class="btn amber wide" href="#download"><svg class="ic dl" aria-hidden="true"><use href="#i-down"/></svg>Download for Mac</a>
+          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
+        </div>
+      </article>
+      <article class="plan remote hv" id="waitlist">
+        <div class="plan-h"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><h3>Cloud</h3><span class="badge">Coming soon</span></div>
+        <div class="price tbd">Pricing coming soon</div>
+        <ul class="ticks">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Speech and cleanup run on our servers</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works on any Mac, including Intel and low-disk</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Larger models for higher accuracy</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Vocabulary synced across devices</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>iPhone support</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Audio is sent encrypted and not stored</li>
+        </ul>
+        <div class="foot"><a class="btn lilac wide" href="#waitlist"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg>Join the waitlist</a></div>
+      </article>
+    </div>
+
+    <div class="arch">
+      <div class="arch-top">
+        <h3>Where your voice goes</h3>
+        <div class="keyl"><span><i></i>Local: stays on your Mac</span><span><i class="c"></i>Cloud: encrypted, to our servers and back</span></div>
+      </div>
+      <div class="ah"><svg class="a" viewBox="0 0 960 350" role="img" aria-label="Local: your Mac microphone, an on-device speech model, on-device cleanup, then your cursor, all inside your Mac. Cloud: your Mac or iPhone sends encrypted audio to JustSayIt Cloud, which does speech and cleanup, and the text comes back to your cursor."><rect class="bnd l" x="8" y="8" width="944" height="160" rx="24"/><text class="lt l" x="28" y="34">Local: everything stays on your Mac</text><line class="ln l" x1="40" y1="100" x2="920" y2="100"/><g class="dot l" style="--d:880px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><path class="chev l" d="M256 94 L264 100 L256 106"/><path class="chev l" d="M498 94 L506 100 L498 106"/><path class="chev l" d="M740 94 L748 100 L740 106"/><g class="nd"><rect x="28" y="52" width="176" height="96" rx="16"/><use href="#i-mic" x="44" y="66" width="26" height="26"/><text class="t" x="44" y="110">Mac mic</text><text class="s" x="44" y="128">you speak</text></g><g class="nd"><rect x="270" y="52" width="176" height="96" rx="16"/><use href="#i-wave" x="286" y="66" width="26" height="26"/><text class="t" x="286" y="110">Speech model</text><text class="s" x="286" y="128">on-device</text></g><g class="nd"><rect x="512" y="52" width="176" height="96" rx="16"/><use href="#i-sparkle" x="528" y="66" width="26" height="26"/><text class="t" x="528" y="110">Cleanup</text><text class="s" x="528" y="128">on-device</text></g><g class="nd"><rect x="754" y="52" width="176" height="96" rx="16"/><use href="#i-caret" x="770" y="66" width="26" height="26"/><text class="t" x="770" y="110">Your cursor</text><text class="s" x="770" y="128">text appears</text></g><rect class="bnd c" x="8" y="184" width="944" height="160" rx="24"/><text class="lt c" x="28" y="210">Cloud, coming soon: over the internet, encrypted</text><line class="ln c" x1="40" y1="276" x2="920" y2="276"/><g class="dot c" style="--d:880px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><path class="chev c" d="M366 270 L374 276 L366 282"/><path class="chev c" d="M718 270 L726 276 L718 282"/><g class="nd"><rect x="28" y="228" width="200" height="96" rx="16"/><use href="#i-laptop" x="44" y="242" width="26" height="26"/><text class="t" x="44" y="286">Mac or iPhone</text><text class="s" x="44" y="304">you speak</text></g><g class="nd cl"><rect x="380" y="228" width="200" height="96" rx="16"/><use href="#i-cloud" x="396" y="242" width="26" height="26"/><text class="t" x="396" y="286">JustSayIt Cloud</text><text class="s" x="396" y="304">speech + cleanup</text></g><g class="nd"><rect x="732" y="228" width="200" height="96" rx="16"/><use href="#i-caret" x="748" y="242" width="26" height="26"/><text class="t" x="748" y="286">Your cursor</text><text class="s" x="748" y="304">text comes back</text></g><g class="lk"><circle cx="304" cy="276" r="15"/><use href="#i-lock" x="295" y="267" width="18" height="18"/><text x="304" y="251">encrypted</text></g><g class="lk"><circle cx="656" cy="276" r="15"/><use href="#i-lock" x="647" y="267" width="18" height="18"/><text x="656" y="251">text back</text></g></svg></div>
+      <div class="av"><svg class="a" viewBox="0 0 340 520" role="img" aria-label="Local: Mac mic, on-device speech model, on-device cleanup, your cursor, all on your Mac. Cloud: Mac or iPhone, encrypted to JustSayIt Cloud, text back to your cursor."><rect class="bnd l" x="4" y="4" width="160" height="512" rx="22"/><text class="lt l" x="18" y="32">Local: on your Mac</text><rect class="bnd c" x="176" y="4" width="160" height="512" rx="22"/><text class="lt c" x="190" y="32">Cloud: coming soon</text><line class="ln l" x1="84" y1="62" x2="84" y2="460"/><g class="dot l v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><path class="chev l" d="M78 148 L84 156 L90 148"/><path class="chev l" d="M78 256 L84 264 L90 256"/><path class="chev l" d="M78 364 L84 372 L90 364"/><g class="nd"><rect x="16" y="52" width="136" height="84" rx="16"/><use href="#i-mic" x="30" y="64" width="24" height="24"/><text class="t" x="30" y="104">Mac mic</text><text class="s" x="30" y="121">you speak</text></g><g class="nd"><rect x="16" y="160" width="136" height="84" rx="16"/><use href="#i-wave" x="30" y="172" width="24" height="24"/><text class="t" x="30" y="212">Speech model</text><text class="s" x="30" y="229">on-device</text></g><g class="nd"><rect x="16" y="268" width="136" height="84" rx="16"/><use href="#i-sparkle" x="30" y="280" width="24" height="24"/><text class="t" x="30" y="320">Cleanup</text><text class="s" x="30" y="337">on-device</text></g><g class="nd"><rect x="16" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="30" y="388" width="24" height="24"/><text class="t" x="30" y="428">Your cursor</text><text class="s" x="30" y="445">text appears</text></g><line class="ln c" x1="256" y1="62" x2="256" y2="460"/><g class="dot c v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><path class="chev c" d="M250 200 L256 208 L262 200"/><path class="chev c" d="M250 364 L256 372 L262 364"/><g class="nd"><rect x="188" y="52" width="136" height="84" rx="16"/><use href="#i-laptop" x="202" y="64" width="24" height="24"/><text class="t" x="202" y="104">Mac or iPhone</text><text class="s" x="202" y="121">you speak</text></g><g class="nd cl"><rect x="188" y="212" width="136" height="84" rx="16"/><use href="#i-cloud" x="202" y="224" width="24" height="24"/><text class="t" x="202" y="264">JustSayIt Cloud</text><text class="s" x="202" y="281">speech + cleanup</text></g><g class="nd"><rect x="188" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="202" y="388" width="24" height="24"/><text class="t" x="202" y="428">Your cursor</text><text class="s" x="202" y="445">text comes back</text></g><g class="lk"><circle cx="256" cy="164" r="14"/><use href="#i-lock" x="247" y="155" width="18" height="18"/><text x="256" y="196">encrypted</text></g><g class="lk"><circle cx="256" cy="326" r="14"/><use href="#i-lock" x="247" y="317" width="18" height="18"/><text x="256" y="358">text back</text></g></svg></div>
     </div>
   </div>
 </section>
@@ -429,38 +755,43 @@ footer .brand svg{width:22px;height:22px}
     <div>
       <h2>What you need.</h2>
       <dl class="req">
-        <div><dt>Mac</dt><dd>Apple silicon</dd></div>
-        <div><dt>macOS</dt><dd>14 or later</dd></div>
-        <div><dt>Disk space</dt><dd>About 3 GB for the models</dd></div>
-        <div><dt>Price</dt><dd>Free</dd></div>
-        <div><dt>Status</dt><dd>Early version, v0.1</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Mac</dt><dd>Apple silicon</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg>macOS</dt><dd>14 or later</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Disk space</dt><dd>About 4 GB for the models</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-down"/></svg>Download</dt><dd>DMG</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>Local is free</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Status</dt><dd>Early version, v0.1</dd></div>
       </dl>
     </div>
     <div>
       <div class="faq">
         <details>
-          <summary>Does it really work offline?</summary>
-          <p>Yes. Both models live on your Mac, so it works with Wi-Fi off, even in airplane mode.</p>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><span class="qt">Does it really work offline?</span></summary>
+          <p>Yes. With Local, both models live on your Mac, so it works with Wi-Fi off, even in airplane mode.</p>
         </details>
         <details>
-          <summary>Does my voice go anywhere?</summary>
-          <p>No. Audio never leaves your computer, and there is no account to sign in to.</p>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="qt">Is it really free?</span></summary>
+          <p>Yes. Local is free: it runs on your Mac and costs nothing. Cloud will be a paid option later. v0.1 is an early version, so expect rough edges and quick changes.</p>
         </details>
         <details>
-          <summary>Which languages does it understand?</summary>
-          <p>It is built for Cantonese, Mandarin and English, including all three in one sentence, like 「我聽日要 present 個 proposal 俾客」.</p>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="qt">Which languages?</span></summary>
+          <p>99. SenseVoice-Small covers Cantonese and Mandarin. Whisper large-v3-turbo covers every other language, and the language is detected automatically. You can mix Cantonese and English in one sentence, like 「我聽日要 present 個 proposal 俾客」. Accuracy is best for Chinese, Cantonese, English, Japanese, Korean and the big European languages, and varies for smaller ones.</p>
         </details>
         <details>
-          <summary>Why not use Apple's dictation?</summary>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="qt">Does my voice go anywhere?</span></summary>
+          <p>Not with Local. Audio never leaves your computer, and there is no account to sign in to. With Cloud, when it launches, audio is sent encrypted and not stored.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span><span class="qt">Does it work on iPhone?</span></summary>
+          <p>Not yet. An on-device iPhone version and Cloud are both planned.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg></span><span class="qt">Why not use Apple's dictation?</span></summary>
           <p>Apple's built-in dictation handles mixed Cantonese, Mandarin and English badly. That is the reason JustSayIt was built.</p>
         </details>
         <details>
-          <summary>Which apps does it work in?</summary>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-grid"/></svg></span><span class="qt">Which apps does it work in?</span></summary>
           <p>Any app where you can put a cursor: Mail, WhatsApp, Slack, Notes, Claude Code and more. Text is typed where your cursor is.</p>
-        </details>
-        <details>
-          <summary>Is it free? What does v0.1 mean?</summary>
-          <p>It is free. v0.1 means an early version, so expect rough edges and quick changes.</p>
         </details>
       </div>
     </div>
@@ -470,9 +801,11 @@ footer .brand svg{width:22px;height:22px}
 <!-- CTA -->
 <section class="cta" id="download">
   <div class="wrap">
+    <div class="bars" id="bars" aria-hidden="true"></div>
     <h2>Hold <span class="key">⌥</span> and start talking.</h2>
-    <a class="btn amber" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download for Mac</a>
-    <p>Free. Apple silicon, macOS 14 or later, about 3 GB of disk.</p>
+    <a class="btn amber" href="#download"><svg class="ic dl" aria-hidden="true"><use href="#i-down"/></svg>Download for Mac</a>
+    <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>macOS 14+ · Apple silicon · DMG</span>
+    <p class="sub">Local is free. About 4 GB of disk.</p>
   </div>
 </section>
 
@@ -488,8 +821,10 @@ footer .brand svg{width:22px;height:22px}
 <script>
 (function(){
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var hasIO = 'IntersectionObserver' in window;
   var sleep = function(ms){return new Promise(function(r){setTimeout(r,ms)})};
   var $ = function(id){return document.getElementById(id)};
+  if(!reduce && hasIO) document.documentElement.classList.add('js');
 
   /* ---------- hero demo ---------- */
   var field=$('hField'), key=$('hKey'), wave=$('hWave'), status=$('hStatus');
@@ -585,7 +920,7 @@ footer .brand svg{width:22px;height:22px}
   });
   render(false);
   var order=['spoken','written','raw'];
-  if(!reduce&&'IntersectionObserver' in window){
+  if(!reduce&&hasIO){
     new IntersectionObserver(function(es){
       es.forEach(function(e){
         if(e.isIntersecting&&!touched&&!auto){
@@ -606,6 +941,74 @@ footer .brand svg{width:22px;height:22px}
   }
   vsw.addEventListener('click',function(){vsw.setAttribute('aria-checked',vsw.getAttribute('aria-checked')!=='true');vrender()});
   vrender();
+
+  /* ---------- offline path dots: travel the width of each line ---------- */
+  function sizeRuns(){
+    document.querySelectorAll('.path .mid').forEach(function(m){m.style.setProperty('--run',(m.clientWidth-9)+'px')});
+  }
+  sizeRuns();window.addEventListener('resize',sizeRuns);
+
+  /* ---------- marquee: clone each row's set for a seamless loop ---------- */
+  document.querySelectorAll('.mrow').forEach(function(r){
+    var set=r.querySelector('.mset'),c=set.cloneNode(true);
+    c.setAttribute('aria-hidden','true');r.appendChild(c);
+  });
+
+  /* ---------- CTA waveform bars ---------- */
+  var bars=$('bars');
+  var NB=window.innerWidth<520?30:56;
+  for(var b=0;b<NB;b++){
+    var el=document.createElement('i'),x=b/(NB-1);
+    var env=.25+.75*Math.sin(Math.PI*x);
+    var h=Math.min(1,env*(.45+Math.random()*.55));
+    el.style.setProperty('--h',h.toFixed(2));
+    el.style.animationDuration=(.55+Math.random()*.7).toFixed(2)+'s';
+    el.style.animationDelay=(-Math.random()*1.2).toFixed(2)+'s';
+    bars.appendChild(el);
+  }
+
+  /* ---------- scroll reveal ---------- */
+  var RV='.sec h2,.sec .lead,.modes-head,.tabs,.stage,.off-top>div,.fact,.step,.pipe .col,.mixcard,.stat,.marq,.lang-foot,.honest,.vocab .wrap>div,.price-head>*,.plan,.arch,.req,.faq details,.cta .wrap>*';
+  if(!reduce&&hasIO){
+    var items=document.querySelectorAll(RV);
+    items.forEach(function(el){
+      el.classList.add('rv');
+      var sibs=Array.prototype.filter.call(el.parentNode.children,function(n){return n.classList.contains('rv')});
+      el.style.setProperty('--i',Math.min(sibs.indexOf(el),5));
+    });
+    var rio=new IntersectionObserver(function(es){
+      es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');rio.unobserve(e.target)}});
+    },{threshold:.12,rootMargin:'0px 0px -6% 0px'});
+    items.forEach(function(el){rio.observe(el)});
+  }
+
+  /* ---------- count-up ---------- */
+  function fmt(v,dec){return dec?v.toFixed(dec):String(Math.round(v))}
+  var counters=document.querySelectorAll('[data-count]');
+  if(!reduce&&hasIO){
+    var cio=new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(!e.isIntersecting)return;
+        var el=e.target,to=parseFloat(el.dataset.count),dec=parseInt(el.dataset.dec||'0',10),t0=null,dur=1500;
+        cio.unobserve(el);
+        function tick(t){
+          if(t0===null)t0=t;
+          var p=Math.min(1,(t-t0)/dur),eased=1-Math.pow(1-p,3);
+          el.textContent=fmt(to*eased,dec);
+          if(p<1)requestAnimationFrame(tick);else el.textContent=fmt(to,dec);
+        }
+        requestAnimationFrame(tick);
+      });
+    },{threshold:.6});
+    counters.forEach(function(el){el.textContent=fmt(0,parseInt(el.dataset.dec||'0',10));cio.observe(el)});
+  }
+
+  /* ---------- run live animations only while on screen ---------- */
+  if(hasIO){
+    new IntersectionObserver(function(es){
+      es.forEach(function(e){e.target.classList.toggle('on',e.isIntersecting&&!reduce)});
+    },{threshold:.2}).observe(bars);
+  }
 })();
 </script>
 </body>

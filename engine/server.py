@@ -8,7 +8,7 @@
 Runs on 127.0.0.1 only. Downloads missing models on first start, then needs no network.
 
   GET  /health -> {"asr": bool, "llm": bool, "whisper": bool,
-                   "models": {"state": "ready|downloading|missing|error", "progress": 0-1, "detail": str}}
+                   "models": {"state": "loading|downloading|ready|error", "progress": 0-1, "detail": str}}
   POST /transcribe?mode=spoken|written|raw   body: 16 kHz mono 16-bit PCM WAV
        -> {"raw", "text", "lang", "asr_ms", "llm_ms", "cleaned"}     (503 while speech isn't ready)
 """
@@ -67,8 +67,8 @@ class Models:
     """Makes sure all three models are on disk; reports progress for the app."""
 
     def __init__(self):
-        self.state = "missing"
-        self.detail = ""
+        self.state = "loading"  # becomes "downloading" only if something is actually missing
+        self.detail = "Loading models"
         self.parts = {"sensevoice": 0.0, "whisper": 0.0, "llm": 0.0}
         self.weights = {"sensevoice": 0.6, "whisper": 1.6, "llm": 2.3}  # GB, for a fair overall %
 

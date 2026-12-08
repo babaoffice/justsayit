@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var recording = false
   private var recordStart = Date()
   private var processing = false
-  private var recent: [String] = []
+  private var recent: [(text: String, lang: String?)] = []
   private var mode: EngineManager.Mode = EngineManager.Mode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .spoken
   private var pollTimer: Timer?
 
@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private var statusText: String {
     guard let h = health else { return engine.isChildRunning ? "Starting…" : "Engine not running" }
-    if !h.asr { return "Starting…" }
+    if let why = h.notReadyMessage { return why }
     if !h.llm && mode != .raw { return "Ready – cleanup loading" }
     return "Ready"
   }
@@ -67,6 +67,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func beginRecording() {
     guard !recording, !processing else { return }
+    if let why = health?.notReadyMessage {   // models still downloading / engine still starting
+      overlay.showError(why)
+      return
+    }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       AVCaptureDevice.requestAccess(for: .audio) { _ in }
       overlay.showError("Allow Microphone in System Settings")
@@ -104,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     Task {
       do {
         let r = try await EngineManager.transcribe(wav: wav, mode: mode)
-        await MainActor.run { self.deliver(r.text) }
+        await MainActor.run { self.deliver(r.text, lang: r.lang) }
       } catch {
         await MainActor.run {
           self.processing = false
@@ -114,11 +118,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func deliver(_ text: String) {
+  private func deliver(_ text: String, lang: String?) {
     processing = false
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !clean.isEmpty else { overlay.showError("Didn't catch that"); return }
-    recent.insert(clean, at: 0)
+    recent.insert((clean, lang), at: 0)
     if recent.count > 10 { recent.removeLast() }
     if Paster.paste(clean) {
       overlay.hide()
@@ -172,9 +176,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       none.isEnabled = false
       rsub.addItem(none)
     }
-    for text in recent {
+    for (text, lang) in recent {
       let one = text.replacingOccurrences(of: "\n", with: " ")
-      let title = one.count > 50 ? String(one.prefix(50)) + "…" : one
+      let title = flagEmoji(for: lang) + " " + (one.count > 50 ? String(one.prefix(50)) + "…" : one)
       let it = NSMenuItem(title: title, action: #selector(copyRecent(_:)), keyEquivalent: "")
       it.target = self
       it.representedObject = text
