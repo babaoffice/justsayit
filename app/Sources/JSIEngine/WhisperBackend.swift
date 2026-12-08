@@ -8,10 +8,12 @@ final class WhisperBackend: @unchecked Sendable {
   private let threads: Int32 = 4
 
   init(modelPath: String) throws {
-    // Silence whisper's and ggml's logging unless debugging.
-    if ProcessInfo.processInfo.environment["JUSTSAYIT_DEBUG"] != "1" {
-      whisper_log_set({ _, _, _ in }, nil)
-    }
+    // Silence whisper's and ggml's logging; only a debug build with JUSTSAYIT_DEBUG=1 may show it (it can echo text).
+    #if DEBUG
+    if ProcessInfo.processInfo.environment["JUSTSAYIT_DEBUG"] != "1" { whisper_log_set({ _, _, _ in }, nil) }
+    #else
+    whisper_log_set({ _, _, _ in }, nil)
+    #endif
     var cp = whisper_context_default_params()
     cp.use_gpu = true
     cp.flash_attn = true

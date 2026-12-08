@@ -29,30 +29,37 @@ public final class ModelManager: ObservableObject {
   /// Where the files go (`~/Library/Application Support/JustSayIt/models` by default).
   public let modelsDirectory: URL
   /// Development only: install entries even though their hash is still "TODO" (they are then not verified).
-  public let allowUnpinned: Bool
+  /// Internal on purpose: a release build cannot turn pinning off.
+  let allowUnpinned: Bool
   /// How many files this manager has hashed so far (the stamp cache keeps this at 0 on a normal launch).
   public private(set) var hashCount = 0
 
   private let allowInsecureLoopback: Bool
   private var running: Task<Bool, Never>?
 
+  /// The designated initialiser. Internal, so only this module and `@testable` tests can change the two switches.
   /// - Parameters:
   ///   - manifest: the files to install.
   ///   - modelsDirectory: target folder.
   ///   - allowUnpinned: accept "TODO" hashes (dev only).
   ///   - allowInsecureLoopbackForTesting: also allow plain `http://127.0.0.1` URLs, so tests can use a local server.
   ///     Redirects to any other http address are still refused.
-  public init(manifest: ModelManifest, modelsDirectory: URL = JSIPaths.modelsDirectory,
-              allowUnpinned: Bool = false, allowInsecureLoopbackForTesting: Bool = false) {
+  init(manifest: ModelManifest, modelsDirectory: URL, allowUnpinned: Bool, allowInsecureLoopbackForTesting: Bool) {
     self.manifest = manifest
     self.modelsDirectory = modelsDirectory
     self.allowUnpinned = allowUnpinned
     self.allowInsecureLoopback = allowInsecureLoopbackForTesting
   }
 
+  /// A manager that always requires pinned hashes and HTTPS.
+  public convenience init(manifest: ModelManifest, modelsDirectory: URL = JSIPaths.modelsDirectory) {
+    self.init(manifest: manifest, modelsDirectory: modelsDirectory,
+              allowUnpinned: false, allowInsecureLoopbackForTesting: false)
+  }
+
   /// A manager for the bundled manifest and the default folder.
-  public convenience init(allowUnpinned: Bool = false) throws {
-    self.init(manifest: try ModelManifest.bundled(), allowUnpinned: allowUnpinned)
+  public convenience init() throws {
+    self.init(manifest: try ModelManifest.bundled())
   }
 
   /// Where a model file will be (or is). Nil for an unknown id. Use `ensureAll()` first.
@@ -113,7 +120,7 @@ public final class ModelManager: ObservableObject {
         done[e.id] = totals[e.id]
         report(e.id, detail)
         if e.isPinned, let id = ModelFiles.identity(of: modelsDirectory.appendingPathComponent(e.relativePath)) {
-          stamps.stamps[e.relativePath] = .init(size: id.size, mtimeNs: id.mtimeNs, sha256: e.sha256)
+          stamps.stamps[e.relativePath] = .init(id, sha256: e.sha256)
           stamps.save()
         }
       }
@@ -134,13 +141,13 @@ public final class ModelManager: ObservableObject {
     guard let id = ModelFiles.identity(of: url) else { return false }
     guard e.isPinned, let bytes = e.bytes else { return false }  // an unverifiable file is never "present"
     guard id.size == bytes else { return false }
-    if let s = stamps.stamps[e.relativePath], s.size == id.size, s.mtimeNs == id.mtimeNs, s.sha256 == e.sha256 {
+    if let s = stamps.stamps[e.relativePath], s.sha256 == e.sha256, s.matches(id) {
       return true
     }
     hashCount += 1
     let digest = try await Self.hash(url)
-    guard digest == e.sha256 else { return false }
-    stamps.stamps[e.relativePath] = .init(size: id.size, mtimeNs: id.mtimeNs, sha256: e.sha256)
+    guard digest == e.sha256, ModelFiles.identity(of: url) == id else { return false }  // unchanged while hashing
+    stamps.stamps[e.relativePath] = .init(id, sha256: e.sha256)
     return true
   }
 

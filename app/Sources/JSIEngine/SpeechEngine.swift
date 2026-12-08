@@ -48,8 +48,11 @@ public struct EngineReadiness: Sendable, Equatable {
 public actor SpeechEngine {
   public struct Files: Sendable {
     public var vad: URL, senseVoice: URL, tokens: URL, whisper: URL, llm: URL
+    /// The folder the files live in (where `.verified.json` is); each file is checked against it right before loading.
+    public var modelsDirectory: URL
     /// The default layout of `~/Library/Application Support/JustSayIt/models` (same as the model manifest).
     public init(models: URL = JSIPaths.modelsDirectory) {
+      modelsDirectory = models
       vad = models.appendingPathComponent("vad/silero_vad_v5.onnx")
       let sv = "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
       senseVoice = models.appendingPathComponent("\(sv)/model.int8.onnx")
@@ -61,7 +64,10 @@ public actor SpeechEngine {
 
   private let files: Files
   private let timing = ProcessInfo.processInfo.environment["JUSTSAYIT_TIMING"] == "1"
+  #if DEBUG
+  /// Debug builds only: JUSTSAYIT_DEBUG=1 prints transcripts. Release builds have no such switch.
   private let debug = ProcessInfo.processInfo.environment["JUSTSAYIT_DEBUG"] == "1"
+  #endif
   private var vad: SileroVAD?
   private var senseVoice: SenseVoice?
   private var whisper: WhisperBackend?
@@ -87,12 +93,22 @@ public actor SpeechEngine {
         FileHandle.standardError.write(Data("load: \(name) at \(ms) ms, rss \(Self.residentMegabytes()) MB\n".utf8))
       }
       func missing(_ u: URL) -> Bool { !FileManager.default.fileExists(atPath: u.path) }
+      /// Re-checks each file against the stamp written when it was verified (a cheap stat; a re-hash if it changed)
+      /// right before it loads. Returns a short menu line when a file was swapped or edited, else nil.
+      func refused(_ urls: [URL], _ what: String) -> String? {
+        for u in urls {
+          do { try ModelIntegrity.verifyBeforeLoad(u, modelsDirectory: files.modelsDirectory) }
+          catch { return "\(what) model file failed its check, not loading it (\((error as? ModelIntegrityError)?.description ?? "unreadable"))" }
+        }
+        return nil
+      }
       // The cleanup model is the slowest to load: it loads beside the speech models instead of after them.
       let cleanupLoad = Task.detached(priority: .userInitiated) {
         if Task.isCancelled || skipCleanupModel || ProcessInfo.processInfo.environment["JUSTSAYIT_NO_LLM"] == "1" {
           return  // cleanup stays off
         }
         if missing(files.llm) { await self?.fail("cleanup model file is missing"); return }
+        if let why = refused([files.llm], "Cleanup") { await self?.fail(why); return }
         do {
           let l = try LlamaBackend(modelPath: files.llm.path)
           // one tiny generation with the real spoken prompt: compiles the GPU kernels and fills the prompt cache
@@ -106,6 +122,8 @@ public actor SpeechEngine {
       // 1. VAD + SenseVoice
       if missing(files.vad) || missing(files.senseVoice) || missing(files.tokens) {
         await self?.fail("speech model files are missing")
+      } else if let why = refused([files.vad, files.senseVoice, files.tokens], "Speech") {
+        await self?.fail(why)
       } else {
         do {
           let v = try SileroVAD(modelPath: files.vad.path)
@@ -119,6 +137,8 @@ public actor SpeechEngine {
         // shutdown() was called: stop loading
       } else if missing(files.whisper) {
         await self?.fail("Whisper model file is missing")
+      } else if let why = refused([files.whisper], "Whisper") {
+        await self?.fail(why)
       } else {
         do { await self?.set(whisper: try WhisperBackend(modelPath: files.whisper.path)) }
         catch { await self?.fail("\(error.localizedDescription)") }
@@ -252,7 +272,9 @@ public actor SpeechEngine {
       llmMs = ms(since: t1)
     }
     log("[\(lang)] asr \(asrMs)ms llm \(llmMs)ms | \(raw.unicodeScalars.count) -> \(out.unicodeScalars.count) chars\(cleaned ? " cleaned" : "")")
+    #if DEBUG
     if debug { log("  raw=\(raw) text=\(out)") }
+    #endif
     return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds)
   }
 
@@ -268,8 +290,18 @@ public actor SpeechEngine {
       if looksSafe(raw: raw, cleaned: candidate, lang: lang) {
         return sanitize(isChinese(lang) ? fixQuestionMark(toTraditional(candidate)) : candidate)
       }
+      #if DEBUG
       log("cleanup rejected, using raw" + (debug ? ": \(candidate)" : ""))
-    } catch { log("cleanup error: \(debug ? "\(error)" : "prompt")") }
+      #else
+      log("cleanup rejected, using raw")
+      #endif
+    } catch {
+      #if DEBUG
+      log("cleanup error: \(debug ? "\(error)" : "prompt")")
+      #else
+      log("cleanup error: prompt")
+      #endif
+    }
     return nil
   }
 

@@ -64,7 +64,7 @@ public struct ModelManifest: Sendable, Equatable {
 
   /// The manifest shipped in the package (`models.json`).
   public static func bundled() throws -> ModelManifest {
-    guard let url = JSIResources.bundle.url(forResource: "models", withExtension: "json") else {
+    guard let url = JSIResources.bundle?.url(forResource: "models", withExtension: "json") else {
       throw ModelError.manifestMissing
     }
     return try ModelManifest(json: Data(contentsOf: url))

@@ -29,9 +29,12 @@ final class LlamaBackend: @unchecked Sendable {
   private let timing = ProcessInfo.processInfo.environment["JUSTSAYIT_TIMING"] == "1"
 
   init(modelPath: String) throws {
-    if ProcessInfo.processInfo.environment["JUSTSAYIT_DEBUG"] != "1" {
-      llama_log_set({ _, _, _ in }, nil)
-    }
+    // Silence llama's and ggml's logging; only a debug build with JUSTSAYIT_DEBUG=1 may show it (it can echo text).
+    #if DEBUG
+    if ProcessInfo.processInfo.environment["JUSTSAYIT_DEBUG"] != "1" { llama_log_set({ _, _, _ in }, nil) }
+    #else
+    llama_log_set({ _, _, _ in }, nil)
+    #endif
     llama_backend_init()
     var mp = llama_model_default_params()
     mp.n_gpu_layers = 999  // all layers on the GPU

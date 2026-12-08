@@ -14,18 +14,47 @@ enum ModelFiles {
     return hasher.finalize().map { String(format: "%02x", $0) }.joined()
   }
 
-  /// Size and modification time (nanoseconds) of a file, or nil if it is missing.
-  static func identity(of url: URL) -> (size: Int64, mtimeNs: Int64)? {
+  /// What the file system says about one file. Taken with `lstat`, so a symlink is never followed (and never accepted).
+  struct FileIdentity: Equatable {
+    var size: Int64
+    var mtimeNs: Int64
+    /// Inode change time. Unlike mtime it cannot be set back by the file's owner, so a swap that keeps size and
+    /// mtime still shows up here.
+    var ctimeNs: Int64
+    var inode: UInt64
+  }
+
+  /// Size, mtime, ctime and inode of a regular file, or nil if it is missing, a symlink, or anything but a regular file.
+  static func identity(of url: URL) -> FileIdentity? {
     var st = stat()
-    guard stat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { return nil }
-    return (Int64(st.st_size), Int64(st.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(st.st_mtimespec.tv_nsec))
+    guard lstat(url.path, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG else { return nil }
+    func ns(_ t: timespec) -> Int64 { Int64(t.tv_sec) * 1_000_000_000 + Int64(t.tv_nsec) }
+    return FileIdentity(size: Int64(st.st_size), mtimeNs: ns(st.st_mtimespec), ctimeNs: ns(st.st_ctimespec),
+                        inode: UInt64(st.st_ino))
   }
 
   /// What was true of a file when its hash last matched the manifest.
+  /// `ctimeNs` and `inode` are optional so that a stamp file written by an older version still decodes; such a stamp
+  /// never matches, which costs one re-hash.
   struct Stamp: Codable, Equatable {
     var size: Int64
     var mtimeNs: Int64
     var sha256: String
+    var ctimeNs: Int64?
+    var inode: UInt64?
+
+    init(size: Int64, mtimeNs: Int64, sha256: String, ctimeNs: Int64? = nil, inode: UInt64? = nil) {
+      self.size = size; self.mtimeNs = mtimeNs; self.sha256 = sha256; self.ctimeNs = ctimeNs; self.inode = inode
+    }
+
+    init(_ id: FileIdentity, sha256: String) {
+      self.init(size: id.size, mtimeNs: id.mtimeNs, sha256: sha256, ctimeNs: id.ctimeNs, inode: id.inode)
+    }
+
+    /// True when the file is still the one that was hashed: same size, mtime, ctime and inode.
+    func matches(_ id: FileIdentity) -> Bool {
+      size == id.size && mtimeNs == id.mtimeNs && ctimeNs == id.ctimeNs && inode == id.inode
+    }
   }
 
   /// `<models>/.verified.json`: relative path -> stamp. A file whose size and mtime still match its stamp
@@ -49,7 +78,23 @@ enum ModelFiles {
       enc.outputFormatting = [.sortedKeys]
       guard let data = try? enc.encode(stamps) else { return }
       let tmp = url.deletingLastPathComponent().appendingPathComponent(".verified.json.tmp")
-      if (try? data.write(to: tmp)) != nil { _ = rename(tmp.path, url.path) }
+      // Created with mode 0600 from the first byte (never world-readable, even for a moment), then moved into place.
+      unlink(tmp.path)
+      let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+      guard fd >= 0 else { return }
+      var ok = true
+      data.withUnsafeBytes { raw in
+        var off = 0
+        while off < raw.count {
+          let n = write(fd, raw.baseAddress!.advanced(by: off), raw.count - off)
+          if n <= 0 { ok = false; break }
+          off += n
+        }
+      }
+      if ok { ok = fsync(fd) == 0 }
+      close(fd)
+      if ok, rename(tmp.path, url.path) == 0 { return }
+      unlink(tmp.path)
     }
   }
 
