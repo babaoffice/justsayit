@@ -1,10 +1,12 @@
-# ADR 004: JustSayIt Cloud ($5/month), device sync, Windows / Linux / Android
+# ADR 004: JustSayIt Desktop (US$19 once) + Cloud (US$5/month), device sync, Windows / Linux / Android
 
 Date: 2026-12-08 · Status: proposed (plan only, nothing built or deployed) · Extends ADR 002
 
 ## 1. Plans
 
-| | Local | **Cloud — US$5/month** (annual US$48 suggested) |
+**Pricing decided by Kenny 2026-12-08:** Desktop = one-time US$19 (buy once). Cloud = US$5/month, with an annual plan (US$48/year proposed, to confirm). Stripe comes later; Kenny will provide the keys.
+
+| | **Desktop — US$19 one-time** (Local) | **Cloud — US$5/month** (annual US$48 proposed) |
 |---|---|---|
 | Speech + cleanup | on the device | our servers (falls back to Local when offline, if installed) |
 | Platforms | Mac (now); Windows, Linux later | Mac, Windows, Linux, **Android**, iPhone later |
@@ -59,6 +61,8 @@ Anchor: a real heavy user (the founder's own dictation history, Mar–Dec 2026) 
 | Cleanup, small LLM (~600k tokens/month at ~$0.10–0.20 per 1M*) | $0.06–0.12 | ~$0.02 |
 | Relay, database, auth | ~$0.05 | ~$0.03 |
 | Payment fee (Stripe 2.9% + $0.30 on $5) | $0.45 | $0.45 |
+
+Desktop US$19 one-time: Stripe fee ≈ $0.85, our cost ≈ $0 per use (runs on the user's computer), so ≈ $18 net per sale; v1 updates included.
 | **Total cost** | **≈ $0.95–1.0** | **≈ $0.55** |
 | **Gross margin on $5** | **≈ 80%** | **≈ 89%** |
 
@@ -87,7 +91,7 @@ Shared across all: the same model files, prompts and rules. Windows/Linux get a 
 | P4 | E2E history sync, iPhone app, self-hosted GPU when API spend > GPU cost | — |
 
 ## 6. Decisions for Kenny
-1. Price: $5/month confirmed? Annual $48? Free trial (e.g. 7 days or 60 minutes)?
+1. ~~Price~~ decided: Desktop US$19 once, Cloud US$5/month + annual. Still open: annual price ($48?), free trial?, does buying Desktop include Cloud trial?
 2. Fair-use cap: 1,500 min/month OK?
 3. Speech/LLM providers allowed (data-retention terms matter for privacy claims).
 4. Order after Mac: Android first (your ask) → then Windows/Linux?
