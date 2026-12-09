@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.5</title>
+      <pubDate>Wed, 09 Dec 2026 08:37:59 -0000</pubDate>
+      <sparkle:version>0.5.5</sparkle:version>
+      <sparkle:shortVersionString>0.5.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>Your own key is now a paid add-on: US$1 a month, billed yearly (US$12). On-device dictation stays free.</li><li>Settings &gt; Licence: buy, enter, manage or cancel your subscription.</li><li>Without a licence, Cloud API and Your server switch back to this Mac, so no dictation is lost.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.5.zip" length="17083360" type="application/octet-stream" sparkle:edSignature="gajyjsSrarNPjB/qnQ3HI+0XtSoNQBGibqKbPCRTN6MPqpKOjom/75N7kr8VPVIYE2c1TgJaq734KtYzD4x1Cg=="/>
+    </item>
+    <item>
       <title>Version 0.5.4</title>
       <pubDate>Wed, 09 Dec 2026 07:07:16 -0000</pubDate>
       <sparkle:version>0.5.4</sparkle:version>

@@ -18,7 +18,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 INSTALL=1
-DEFAULT_VERSION="0.5.4"   # the real version (build-dmg.sh reads this line); --version / JSI_VERSION only override it for one build
+DEFAULT_VERSION="0.5.5"   # the real version (build-dmg.sh reads this line); --version / JSI_VERSION only override it for one build
 VERSION="${JSI_VERSION:-$DEFAULT_VERSION}"
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
 done
 case "$VERSION" in [0-9]*.[0-9]*) ;; *) echo "version \"$VERSION\" is not like 0.5.0" >&2; exit 2 ;; esac
 BUNDLE_ID="${JSI_BUNDLE_ID:-com.kennylim.justsayit}"
-BETA_UNLOCK="${JSI_BETA_UNLOCK:-1}"
+BETA_UNLOCK="${JSI_BETA_UNLOCK:-0}"   # paywall on since 0.5.5 (Kenny 2026-12-09)
 case "$BETA_UNLOCK" in 1) BETA_UNLOCK_PLIST="<true/>" ;; 0) BETA_UNLOCK_PLIST="<false/>" ;; *) echo "JSI_BETA_UNLOCK must be 1 or 0" >&2; exit 2 ;; esac
 echo "Beta unlock: $([ "$BETA_UNLOCK" = 1 ] && echo "ON (every user unlocked)" || echo "OFF (paywall applies)")"
 # The justsayit:// link (licence page > "Open in JustSayIt") belongs to the real app only: a test copy with another bundle

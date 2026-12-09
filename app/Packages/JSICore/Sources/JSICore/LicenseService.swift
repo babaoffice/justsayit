@@ -10,9 +10,10 @@ public enum LicenseService {
   public static let refreshURL = URL(string: baseURL + "/license/refresh")!
 
   /// The Stripe billing portal (cancel, card, invoices) for the customer in `licence`.
-  public static func portalURL(licence: String) -> URL? {
+  public static func portalURL(licence: String, cancel: Bool = false) -> URL? {
     var c = URLComponents(string: baseURL + "/billing/portal")
     c?.queryItems = [URLQueryItem(name: "licence", value: License.normalise(licence))]
+    if cancel { c?.queryItems?.append(URLQueryItem(name: "action", value: "cancel")) }
     return c?.url
   }
 

@@ -97,9 +97,10 @@ export async function handlePay(req, env, url, fetchFn = fetch) {
     const text = (url.searchParams.get("licence") || "").slice(0, MAX_LICENCE + 1);
     const old = text.length > MAX_LICENCE ? null : await verifyLicense((await loadKeys(env.LICENSE_SIGNING_KEY)).pub, text);
     if (!old || !isCustomerId(old.customer)) return bad(400, "Link not valid", "We couldn't read that licence. In JustSayIt, open Settings > Licence > Manage.");
-    const next = await createPortalSession(env, old.customer, `${url.origin}/`, fetchFn);
+    const cancel = url.searchParams.get("action") === "cancel" && typeof old.subscription === "string" && old.subscription.startsWith("sub_");
+    const next = await createPortalSession(env, old.customer, `${url.origin}/`, fetchFn, { cancelSubscription: cancel ? old.subscription : null });
     if (!next) return bad(502, "Something went wrong", "We couldn't open the billing page. Please try again in a minute.");
-    console.log(JSON.stringify({ event: "portal_opened", id: old.id }));
+    console.log(JSON.stringify({ event: cancel ? "cancel_opened" : "portal_opened", id: old.id }));
     return new Response(null, { status: 303, headers: { Location: next, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
   }
 

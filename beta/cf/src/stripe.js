@@ -70,9 +70,18 @@ export async function retrieveSubscription(env, id, fetchFn = fetch) {
 }
 
 /** A Stripe billing-portal session (cancel, card, invoices); returns its url or null. */
-export async function createPortalSession(env, customerId, returnUrl, fetchFn = fetch) {
+export async function createPortalSession(env, customerId, returnUrl, fetchFn = fetch, { cancelSubscription = null } = {}) {
   const p = new URLSearchParams({ customer: customerId, return_url: returnUrl });
   if (env.STRIPE_PORTAL_CONFIG) p.set("configuration", env.STRIPE_PORTAL_CONFIG);
+  // Cancel straight away, with one save offer (STRIPE_RETENTION_COUPON, e.g. 50% off the next year) the user can skip.
+  if (cancelSubscription) {
+    p.set("flow_data[type]", "subscription_cancel");
+    p.set("flow_data[subscription_cancel][subscription]", cancelSubscription);
+    if (env.STRIPE_RETENTION_COUPON) {
+      p.set("flow_data[subscription_cancel][retention][type]", "coupon_offer");
+      p.set("flow_data[subscription_cancel][retention][coupon_offer][coupon]", env.STRIPE_RETENTION_COUPON);
+    }
+  }
   const r = await call(env, "/billing_portal/sessions", { method: "POST", headers: form, body: p.toString() }, fetchFn);
   return r.ok && typeof r.body?.url === "string" ? r.body.url : null;
 }

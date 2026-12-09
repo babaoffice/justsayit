@@ -173,6 +173,9 @@ private struct LicenceCard: View {
         }
         if let text = entitlements.licenceText, let url = LicenseService.portalURL(licence: text), entitlements.licence?.customer != nil {
           Button("Manage") { if live { NSWorkspace.shared.open(url) } }.buttonStyle(PillButtonStyle(kind: .neutral))
+          if entitlements.licence?.subscription != nil, let cancelURL = LicenseService.portalURL(licence: text, cancel: true) {
+            Button("Cancel subscription") { if live { NSWorkspace.shared.open(cancelURL) } }.buttonStyle(PillButtonStyle(kind: .neutral))
+          }
         }
         if confirmingRemove {
           Button("Cancel") { confirmingRemove = false }.buttonStyle(PillButtonStyle(kind: .neutral))
