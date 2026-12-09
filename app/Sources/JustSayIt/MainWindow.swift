@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import JSICore
 import JSIEngine
 import SwiftUI
@@ -13,7 +14,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     case .home: return "Home"
     case .history: return "History"
     case .dictionary: return "Dictionary"
-    case .models: return "Models"
+    case .models: return "Plan"
     case .settings: return "Settings"
     }
   }
@@ -22,7 +23,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     case .home: return "house"
     case .history: return "clock.arrow.circlepath"
     case .dictionary: return "character.book.closed"
-    case .models: return "brain"
+    case .models: return "star.circle"
     case .settings: return "gearshape"
     }
   }
@@ -62,6 +63,8 @@ final class MainModel: ObservableObject {
   let config: ModelConfig
   /// False in the preview: nothing it does may reach the real data.
   let live: Bool
+  /// The upgrade and success sheets and the Home nudge (PlanState.swift).
+  let plan: PlanCenter
   /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
   @Published var showLanguageSetup: Bool
   /// Non-nil while the voice check is open: the languages it compares Auto with.
@@ -77,6 +80,7 @@ final class MainModel: ObservableObject {
     self.keys = keys
     self.config = config
     self.live = live
+    self.plan = PlanCenter(live: live, entitlements: config.entitlements)
     // The preview never reads the real defaults: `--preview-firstrun` shows the card, `--preview-voicecheck=…` the check.
     showLanguageSetup = live ? !LanguagePreference.isSet() : CommandLine.arguments.contains("--preview-firstrun")
     if !live, CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-voicecheck=") }) {
@@ -113,6 +117,13 @@ final class MainWindowController: NSObject, NSWindowDelegate {
   var snapshotView: NSView? { window?.contentView }
   var windowNumber: Int? { window?.windowNumber }
   var isVisible: Bool { window?.isVisible ?? false }
+
+  /// Opens the window on the page it was on (Home the first time), then runs `action` on its model. Used by the menu bar and
+  /// the `justsayit://license` link, which need the window up before a sheet can show.
+  func present(_ action: (MainModel) -> Void) {
+    show(page: model?.page ?? .home)
+    if let model { action(model) }
+  }
 
   /// Opens the window (or brings it to the front) on `page`, Home by default, and activates the app.
   func show(page: MainPage = .home) {
@@ -173,6 +184,7 @@ struct MainView: View {
     .environmentObject(model.vocab)
     .environmentObject(model.mode)
     .environmentObject(model.keys)
+    .modifier(PlanSheets(center: model.plan, config: model.config, keys: model.keys, openPlanPage: { model.page = .models }))
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       model.vocab.reloadIfChanged()
     }
@@ -223,7 +235,7 @@ struct SidebarView: View {
       .padding(.horizontal, 10)
 
       Spacer(minLength: 12)
-      SidebarFooter(status: model.status)
+      SidebarFooter(model: model)
     }
     .frame(maxHeight: .infinity)
     .background(Theme.sidebar)
@@ -281,32 +293,92 @@ struct SidebarItem: View {
 }
 
 struct SidebarFooter: View {
-  @ObservedObject var status: StatusModel
+  @ObservedObject var model: MainModel
+  var status: StatusModel { model.status }
   private let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .top, spacing: 8) {
-        Image(systemName: "circle.fill")
-          .font(.system(size: 8))
-          .foregroundStyle(status.ready ? Theme.green : Theme.blue)
-          .symbolEffect(.pulse, options: .repeating, isActive: !status.ready && !reduceMotion)   // only while models really load
-          .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : status.ready)
-          .padding(.top, 5)
-        Text(status.text.isEmpty ? "Starting…" : status.text)
-          .textRole(.support, color: Theme.ink2, weight: .medium)
-          .fixedSize(horizontal: false, vertical: true)
-          .lineLimit(3)
+    VStack(alignment: .leading, spacing: 12) {
+      PlanChip(entitlements: model.config.entitlements) { status in
+        // Free, Your key and expired go to the upgrade sheet; Cloud has nothing to buy, so it opens the Plan page.
+        if status.canUpgrade || status.isExpired { model.plan.showUpgrade() } else { model.page = .models }
       }
-      Text("Version \(AppBridge.version)")
-        .textRole(.support, color: Theme.ink3)
-        .padding(.leading, 16)
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(alignment: .top, spacing: 8) {
+          Image(systemName: "circle.fill")
+            .font(.system(size: 8))
+            .foregroundStyle(status.ready ? Theme.green : Theme.blue)
+            .symbolEffect(.pulse, options: .repeating, isActive: !status.ready && !reduceMotion)   // only while models really load
+            .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? false : status.ready)
+            .padding(.top, 5)
+          Text(status.text.isEmpty ? "Starting…" : status.text)
+            .textRole(.support, color: Theme.ink2, weight: .medium)
+            .fixedSize(horizontal: false, vertical: true)
+            .lineLimit(3)
+        }
+        Text("Version \(AppBridge.version)")
+          .textRole(.support, color: Theme.ink3)
+          .padding(.leading, 16)
+      }
+      .padding(.horizontal, 6)
     }
-    .padding(.horizontal, 16)
+    .padding(.horizontal, 10)
     .padding(.bottom, 18)
     .frame(maxWidth: .infinity, alignment: .leading)
     .onReceive(timer) { _ in status.refresh() }
+  }
+}
+
+/// The plan, always visible at the bottom of the sidebar. Free: a quiet card with an Upgrade pill. Paid: a blue chip with a
+/// sparkle. Expired: red with Renew. One click opens what makes sense (see `SidebarFooter`).
+struct PlanChip: View {
+  @ObservedObject var entitlements: Entitlements
+  let action: (PlanStatus) -> Void
+  @State private var hovering = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let status = entitlements.planStatus
+    let paid = !status.isFree && !status.isExpired
+    let expired = status.isExpired
+    Button { action(status) } label: {
+      HStack(spacing: 7) {
+        Image(systemName: paid ? "sparkles" : (expired ? "exclamationmark.circle.fill" : "sparkle"))
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(paid ? Color.white : (expired ? Theme.danger : Theme.blueText))
+        Text(status.label)
+          .font(Theme.font(13, .semibold))
+          .foregroundStyle(paid ? Color.white : (expired ? Theme.danger : Theme.ink))
+        Spacer(minLength: 4)
+        if let cta = status.callToAction {
+          Text(cta)
+            .font(Theme.font(11, .semibold))
+            .foregroundStyle(expired ? Theme.danger : Theme.blueText)
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(Capsule(style: .continuous).fill(expired ? Theme.dangerWash : Theme.blueWash))
+        } else if status.tier == .byok && status.canUpgrade {
+          Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.8))
+        }
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 38)
+      .background {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(paid ? AnyShapeStyle(PlanStyle.gradient) : AnyShapeStyle(hovering ? Theme.cardHover : Theme.card))
+      }
+      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .stroke(paid ? Color.white.opacity(0.18) : (expired ? Theme.danger.opacity(0.35) : Theme.border), lineWidth: 1))
+      .shadow(color: paid ? Theme.blue.opacity(0.28) : Theme.shadow, radius: paid ? 6 : 3, x: 0, y: paid ? 3 : 1)
+      .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+    .buttonStyle(PressScaleStyle())
+    .onHover { hovering = $0 }
+    .animation(reduceMotion ? nil : Theme.feedback, value: hovering)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Plan: \(status.label)" + (status.callToAction.map { ". \($0)" } ?? ""))
+    .accessibilityHint(status.canUpgrade || status.isExpired ? "Opens the upgrade options" : "Opens the Plan page")
   }
 }
 
@@ -352,6 +424,9 @@ enum MainWindowPreview {
       if fails.isEmpty { print("store checks: all passed") } else { fails.forEach { print("FAILED: \($0)") } }
       exit(fails.isEmpty ? 0 : 1)
     }
+    if let name = args.first(where: { $0.hasPrefix("--preview-sheet=") }).map({ String($0.dropFirst(16)) }) {
+      runSheet(name, args: args)
+    }
     let page = args.compactMap { MainPage(rawValue: $0) }.first ?? .home
     let dark = args.contains("dark")
     let snapDir = args.first { $0.hasPrefix("--snap=") }.map { String($0.dropFirst(7)) }
@@ -369,6 +444,26 @@ enum MainWindowPreview {
       c.resize(to: NSSize(width: size[0], height: size[1]))
     }
 
+    // `--preview-open=upgrade|success|enter`: opens the real sheet over the window (to try it by hand or with screencapture).
+    if let open = arg("--preview-open=") {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+        switch open {
+        case "success": model.plan.celebrate(.cloud)
+        case "enter": model.plan.showUpgrade(enterLicence: true)
+        default: model.plan.showUpgrade()
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+        guard let sheet = c.window?.attachedSheet, let v = sheet.contentView else { print("NO SHEET"); return }
+        print("SHEET \(Int(sheet.frame.width))x\(Int(sheet.frame.height)) in window \(Int(c.window?.frame.height ?? 0)) high")
+        if let dir = args.first(where: { $0.hasPrefix("--snap=") }).map({ String($0.dropFirst(7)) }), let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+          v.cacheDisplay(in: v.bounds, to: rep)
+          try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(dir)/\(dark ? "dark" : "light")-attached-\(open).png"))
+          print("SNAP attached-\(open)")
+        }
+        fflush(stdout)
+      }
+    }
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
       if let f = c.frame, let screen = NSScreen.screens.first {
         print("FRAME \(Int(f.minX)) \(Int(screen.frame.height - f.maxY)) \(Int(f.width)) \(Int(f.height)) window \(c.windowNumber ?? 0)")
@@ -406,8 +501,13 @@ enum MainWindowPreview {
   private static func previewConfig() -> ModelConfig {
     let d = UserDefaults(suiteName: previewSuite)!
     d.removePersistentDomain(forName: previewSuite)
-    let c = ModelConfig(defaults: d)
-    func arg(_ prefix: String) -> String? { CommandLine.arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) } }
+    let plan = arg("--preview-plan=")
+    let c = ModelConfig(defaults: d, entitlements: previewEntitlements(d, plan: plan))
+    switch plan {
+    case "byok": c.plan = .byok
+    case "cloud", "expired": c.plan = .managed
+    default: break
+    }
     switch arg("--preview-models=") {
     case "cloud": c.mode = .cloudAPI
     case "server": c.mode = .server
@@ -419,6 +519,87 @@ enum MainWindowPreview {
       if raw == "local" { c.cleanup = .local } else if let p = ModelProvider(rawValue: raw) { c.cleanup = .provider(p) }
     }
     return c
+  }
+
+  private static func arg(_ prefix: String) -> String? {
+    CommandLine.arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
+  }
+
+  /// A throwaway signing key and a licence for the state asked for with `--preview-plan=free|byok|cloud|expired`
+  /// (`--preview-beta` adds the beta unlock). Nothing real is read or written: it all sits on the preview's own suite.
+  private static func previewEntitlements(_ d: UserDefaults, plan: String?) -> Entitlements {
+    let signer = Curve25519.Signing.PrivateKey()
+    let e = Entitlements(defaults: d, betaUnlock: CommandLine.arguments.contains("--preview-beta"), publicKey: signer.publicKey)
+    let now = Int(Date().timeIntervalSince1970)
+    let day = 86_400
+    let paid: [String: (ents: [String], expires: Int)] = [
+      "byok": (["byok"], now + 250 * day + License.graceSeconds),
+      "cloud": (["cloud", "byok"], now + 330 * day + License.graceSeconds),
+      "expired": (["cloud", "byok"], now - 3 * day),
+    ]
+    if let plan, let p = paid[plan] {
+      let json = #"{"v":1,"id":"lic_preview","email":"you@example.com","entitlements":[\#(p.ents.map { "\"\($0)\"" }.joined(separator: ","))],"issued":1,"expires":\#(p.expires),"customer":"cus_p","subscription":"sub_p"}"#
+      let bytes = Data(json.utf8)
+      let text = License.base64URLEncode(bytes) + "." + License.base64URLEncode(try! signer.signature(for: bytes))
+      d.set(text, forKey: Entitlements.Key.licence)
+    }
+    return e
+  }
+
+  /// `--preview-sheet=upgrade|upgrade-monthly|upgrade-enter|success-cloud|success-byok|chip|nudge [light|dark] [--snap=DIR]`:
+  /// renders one of the new views on its own (a sheet is a separate window, so the main-window snapshot would miss it).
+  private static func runSheet(_ name: String, args: [String]) -> Never {
+    let dark = args.contains("dark")
+    let snapDir = args.first { $0.hasPrefix("--snap=") }.map { String($0.dropFirst(7)) }
+    let app = NSApplication.shared
+    app.setActivationPolicy(.regular)
+    app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    let model = sampleModel()
+    let center = model.plan
+    let ent = model.config.entitlements
+    let view: AnyView
+    var width: CGFloat = 560
+    switch name {
+    case "upgrade", "upgrade-monthly", "upgrade-enter":
+      view = AnyView(UpgradeSheet(entitlements: ent, center: center, config: model.config, preselect: nil,
+                                  startEntering: name == "upgrade-enter", startYearly: name != "upgrade-monthly", dismiss: {}))
+    case "success-cloud", "success-byok":
+      width = 480
+      view = AnyView(SuccessSheet(tier: name == "success-cloud" ? .cloud : .byok, key: model.keys.key, onAddKey: {}, dismiss: {},
+                                  confettiFrozenAt: Double(arg("--confetti=") ?? "") ?? 1.3))
+    case "chip":
+      width = 208
+      view = AnyView(SidebarFooter(model: model).background(Theme.sidebar))
+    default:
+      width = 700
+      view = AnyView(UpgradeNudge(center: center, entitlements: ent).padding(20).background(Theme.page))
+    }
+    let host = NSHostingView(rootView: view
+      .environmentObject(model).environmentObject(model.history).environmentObject(model.keys).frame(width: width))
+    host.frame = NSRect(x: 0, y: 0, width: width, height: 100)
+    let size = host.fittingSize
+    host.frame = NSRect(origin: .zero, size: size)
+    let w = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    w.contentView = host
+    w.isReleasedWhenClosed = false
+    w.center()
+    w.makeKeyAndOrderFront(nil)
+    print("SIZE \(Int(size.width))x\(Int(size.height))")
+    fflush(stdout)
+    if let snapDir {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let path = "\(snapDir)/\(dark ? "dark" : "light")-sheet-\(name)\(arg("--snap-name=").map { "-" + $0 } ?? "").png"
+        try? FileManager.default.createDirectory(atPath: snapDir, withIntermediateDirectories: true)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        print("SNAP \(path)")
+        UserDefaults(suiteName: previewSuite)?.removePersistentDomain(forName: previewSuite)
+        exit(0)
+      }
+    }
+    app.run()
+    exit(0)
   }
 
   private static func sampleModel() -> MainModel {

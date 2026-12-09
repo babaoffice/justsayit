@@ -25,6 +25,7 @@ struct HomeView: View {
       VStack(alignment: .leading, spacing: 16) {
         PageHeader(title: "Say it. Skip the typing.",
                    subtitle: "Press your dictation key, talk, and the text appears. Everything stays on this Mac.")
+        UpgradeNudge(center: model.plan, entitlements: model.config.entitlements)
         StatCards(summary: stats.summary)
         HStack(alignment: .top, spacing: 16) {
           ActivityCard(summary: stats.summary)

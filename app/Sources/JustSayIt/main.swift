@@ -20,7 +20,7 @@ if let i = args.firstIndex(of: "--selftest") {
   }
   let mode = (i + 2 < args.count ? Mode(rawValue: args[i + 2]) : nil) ?? .spoken
   let useCloud = args.contains("--cloud")
-  if useCloud { FileHandle.standardError.write("--cloud: the audio is sent to the provider or server chosen on the Models page\n".data(using: .utf8)!) }
+  if useCloud { FileHandle.standardError.write("--cloud: the audio is sent to the provider or server chosen on the Plan page\n".data(using: .utf8)!) }
   let repeats = max(1, Int(ProcessInfo.processInfo.environment["JUSTSAYIT_SELFTEST_REPEAT"] ?? "") ?? 1)
   let sem = DispatchSemaphore(value: 0)
   var code: Int32 = 0

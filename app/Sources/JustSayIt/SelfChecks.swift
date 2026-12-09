@@ -302,6 +302,39 @@ enum SelfChecks {
       let cPastCfg = ModelConfig(defaults: cDefaults, entitlements: cPast)
       cPastCfg.mode = .justsayitCloud
       check("cloud mode: past the end of the licence dictation runs on this Mac", !cPast.hasCloud && cPastCfg.cloudPlan(for: .spoken) == nil)
+
+      // Plan chip, Plan page buttons, menu line, Home nudge, trial flag (the plan UI's rules)
+      let freeSuite = "justsayit.selfcheck.free.\(UUID().uuidString)"
+      defer { UserDefaults(suiteName: freeSuite)?.removePersistentDomain(forName: freeSuite) }
+      let free = Entitlements(defaults: UserDefaults(suiteName: freeSuite)!, betaUnlock: false, publicKey: signer.publicKey).planStatus
+      check("plan: no licence is Free with an Upgrade action", free.isFree && free.label == "Free" && free.callToAction == "Upgrade" && free.menuLine == "Plan: Free · Upgrade…")
+      check("plan: a Cloud licence is Cloud, nothing to buy", cEnt.planStatus.tier == .cloud && cEnt.planStatus.label == "Cloud" && !cEnt.planStatus.canUpgrade && cEnt.planStatus.menuLine == "Plan: Cloud")
+      let ySuite = "justsayit.selfcheck.byok.\(UUID().uuidString)"
+      defer { UserDefaults(suiteName: ySuite)?.removePersistentDomain(forName: ySuite) }
+      let yEnt = Entitlements(defaults: UserDefaults(suiteName: ySuite)!, betaUnlock: false, publicKey: signer.publicKey)
+      _ = yEnt.setLicence(good)
+      check("plan: a Your key licence is Your key and can still go to Cloud", yEnt.planStatus.tier == .byok && yEnt.planStatus.canUpgrade && yEnt.planStatus.menuLine == "Plan: Your key · Upgrade…")
+      check("plan: an ended licence shows Expired with Renew", cPast.planStatus.label == "Expired" && cPast.planStatus.callToAction == "Renew" && cPast.planStatus.expiredFrom == .cloud && !cPast.planStatus.isFree)
+      let betaEnt = Entitlements(defaults: UserDefaults(suiteName: "justsayit.selfcheck.beta.\(UUID().uuidString)")!, betaUnlock: true, publicKey: signer.publicKey)
+      check("plan: a beta build reads Beta, not Free, and gets no nudge", betaEnt.planStatus.label == "Beta" && !betaEnt.planStatus.isFree && betaEnt.planStatus.callToAction == nil)
+      check("plan cards: Free user: Free is current, the others say Upgrade", PlanCardAction.of(.local, status: free, using: .local) == .current
+            && PlanCardAction.of(.byok, status: free, using: .local) == .upgrade && PlanCardAction.of(.managed, status: free, using: .local) == .upgrade)
+      check("plan cards: Cloud user: Cloud is current, Your key and Free say Switch", PlanCardAction.of(.managed, status: cEnt.planStatus, using: .managed) == .current
+            && PlanCardAction.of(.byok, status: cEnt.planStatus, using: .managed) == .switchTo && PlanCardAction.of(.local, status: cEnt.planStatus, using: .managed) == .switchTo)
+      check("plan cards: an ended Cloud licence says Renew on Cloud", PlanCardAction.of(.managed, status: cPast.planStatus, using: .local) == .renew
+            && PlanCardAction.of(.local, status: cPast.planStatus, using: .local) == .current)
+      let dismissed = Date(timeIntervalSince1970: 1_000_000)
+      check("nudge: shows when never dismissed, hidden for 14 days after, back on day 15",
+            !PlanCenter.nudgeHidden(dismissedAt: nil, now: dismissed)
+            && PlanCenter.nudgeHidden(dismissedAt: dismissed, now: dismissed.addingTimeInterval(13.9 * day))
+            && !PlanCenter.nudgeHidden(dismissedAt: dismissed, now: dismissed.addingTimeInterval(14.1 * day)))
+      check("trial: the 7-day trial button is off unless the build turns it on", !PlanCopy.trialOffered)
+      check("prices: Cloud US$60 / year or US$8.99 / month, Your key US$12 / year",
+            PlanCopy.price(.managed, yearly: true) == "US$60 / year" && PlanCopy.price(.managed, yearly: false) == "US$8.99 / month" && PlanCopy.price(.byok, yearly: false) == "US$12 / year")
+      check("prices: the buy links are the Worker's", PlanCopy.buyURL(.managed, yearly: true).absoluteString.hasSuffix("/buy/cloud?plan=yearly")
+            && PlanCopy.buyURL(.managed, yearly: false).absoluteString.hasSuffix("/buy/cloud?plan=monthly") && PlanCopy.buyURL(.byok, yearly: true).path == "/buy/byok")
+      check("plan copy: at most 6 words in a plan line, 5 in a benefit", Plan.allCases.allSatisfy { p in
+        PlanCopy.line(p).split(separator: " ").count <= 6 && PlanCopy.benefits(p).count == 3 && PlanCopy.benefits(p).allSatisfy { $0.1.split(separator: " ").count <= 5 } })
     }
 
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")

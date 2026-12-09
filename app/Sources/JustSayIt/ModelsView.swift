@@ -1,7 +1,8 @@
 import AppKit
+import JSICore
 import SwiftUI
 
-// The Models page: where speech is recognised (three modes), the settings of the chosen mode, and what tidies the text up.
+// The Plan page: three plan cards on top (Free, Your key, Cloud), then only the settings the plan in use needs.
 // Everything is read and written through `ModelConfig`; API keys only through its Keychain functions. The preview hands in
 // a ModelConfig on a private UserDefaults suite and keeps keys in memory, so it never touches the real settings.
 
@@ -143,7 +144,7 @@ struct ModelsView: View {
   }
 
   var body: some View {
-    ModelsContent(config: model.config, live: model.live,
+    ModelsContent(config: model.config, live: model.live, center: model.plan, openSettings: { model.page = .settings },
                   onTest: onTest ?? (model.live ? Self.engineTester(model.config) : Self.notConnected))
   }
 }
@@ -152,48 +153,25 @@ private struct ModelsContent: View {
   @ObservedObject var config: ModelConfig
   @ObservedObject private var entitlements: Entitlements
   @StateObject private var vm: ModelsModel
-  @State private var active = true
-  /// The "Unlock your own key" sheet, shown when a locked choice is picked.
-  @State private var paywall = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  let center: PlanCenter
+  let openSettings: () -> Void
 
-  init(config: ModelConfig, live: Bool, onTest: @escaping ConnectionTester) {
+  init(config: ModelConfig, live: Bool, center: PlanCenter, openSettings: @escaping () -> Void, onTest: @escaping ConnectionTester) {
     self.config = config
     self.entitlements = config.entitlements
+    self.center = center
+    self.openSettings = openSettings
     _vm = StateObject(wrappedValue: ModelsModel(config: config, live: live, onTest: onTest))
   }
 
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          PageHeader(title: "Models", subtitle: "Where your voice is turned into text, and what tidies it up.")
-
-          SectionHeader(symbol: "waveform", title: "Speech recognition", detail: "Pick where your voice is recognised.",
-                        titleRole: .section)
-            .padding(.top, 6)
-          ModeCardsRow(config: config, onLocked: { paywall = true })
-          modeSettings.id("mode-settings")
-
-          SectionHeader(symbol: "wand.and.stars", title: "Tidy-up (AI cleanup)",
-                        detail: "Adds punctuation and smooths the wording after your voice is recognised.", titleRole: .section)
-            .padding(.top, 14)
-          if config.plan == .managed {
-            // JustSayIt Cloud does recognition and tidy-up in one request: nothing to pick.
-            SettingsCard {
-              SectionHeader(symbol: "checkmark.seal.fill", title: "Tidy-up included",
-                            detail: "JustSayIt Cloud tidies your text on our server. Switch plan to pick a different tidy-up model.", tint: .blue)
-            }
-            .id("cleanup")
-          } else {
-            CleanupSettings(config: config, vm: vm, onLocked: { paywall = true }).id("cleanup")
-          }
-          VStack(alignment: .leading, spacing: 4) {
-            Label(config.plan == .managed ? "Raw mode never tidies up." : "Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
-            Label("“Run again” in History and the Voice check use the recognition you chose here.", systemImage: "arrow.triangle.2.circlepath")
-          }
-          .textRole(.support, color: Theme.ink3)
-          .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 18) {
+          PageHeader(title: "Plan", subtitle: entitlements.planStatus.subtitle)
+          PlanCardsRow(config: config, onUpgrade: { center.showUpgrade($0) })
+            .padding(.top, 4)
+          settings.id("mode-settings")
         }
         .environmentObject(vm)
         .padding(.horizontal, 28)
@@ -202,7 +180,6 @@ private struct ModelsContent: View {
         .frame(maxWidth: 1040)
         .frame(maxWidth: .infinity)
       }
-      .environment(\.diagramsActive, active)
       .onAppear {
         // Preview only (`--preview-window models --preview-scroll=cleanup`).
         if !vm.live, let id = LanguageSettingsView.previewArg("--preview-scroll=") {
@@ -210,66 +187,54 @@ private struct ModelsContent: View {
         }
       }
     }
-    .sheet(isPresented: $paywall) {
-      PaywallSheet(entitlements: entitlements, live: vm.live) { paywall = false }
-    }
-    // Stop the diagram animations while the window is hidden or fully covered.
-    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
-      guard let w = note.object as? NSWindow, w.canBecomeMain else { return }
-      active = w.occlusionState.contains(.visible)
-    }
   }
 
-  /// Shown when a cloud mode is saved but the key unlock is missing (a licence that ran out, or a build without the beta
-  /// unlock): dictation then runs on this Mac.
-  @ViewBuilder private var lockedNotice: some View {
-    if !entitlements.hasBYOK {
-      HStack(alignment: .center, spacing: 10) {
-        Label("Locked. Until you unlock your own key, dictation runs on this Mac.", systemImage: "lock.fill")
-          .textRole(.support, color: Theme.danger, weight: .medium)
-          .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 8)
-        Button("Unlock") { paywall = true }.buttonStyle(PillButtonStyle(kind: .primary, filled: true))
-      }
-      ThemeDivider()
-    }
-  }
-
-  @ViewBuilder private var modeSettings: some View {
-    switch config.plan {
-    case .managed:
-      CloudSettingsCard(entitlements: entitlements, live: vm.live)
-    case .local:
-      SettingsCard {
-        SectionHeader(symbol: "cpu", title: "On this Mac",
-                      detail: "The models already on this Mac (SenseVoice and Whisper) do the work. Nothing to set up, and it works offline.")
-      }
-    case .byok:
-      SettingsCard {
-        lockedNotice
+  /// "Settings for ...": only what the plan in use needs.
+  private var settings: some View {
+    let using = config.effectivePlan
+    return SettingsCard {
+      SectionHeader(symbol: "slider.horizontal.3", title: "Settings for \(using.shortName)", titleRole: .section)
+      switch using {
+      case .local:
         HStack(alignment: .center, spacing: 12) {
-          Text("Recognition with your key").textRole(.support, color: Theme.ink2, weight: .semibold)
+          Label("Speech and tidy-up run on this Mac.", systemImage: "laptopcomputer").textRole(.body, color: Theme.ink2)
           Spacer(minLength: 8)
-          ThemeSegmented(options: [(RecognitionMode.cloudAPI, "Cloud API"), (RecognitionMode.server, "Your server")],
-                         selection: Binding(get: { config.byokMode }, set: { config.byokMode = $0 }), width: 240)
+          Button("Languages", action: openSettings).buttonStyle(PillButtonStyle(kind: .neutral))
+            .accessibilityLabel("Language settings")
         }
-        ThemeDivider()
-        if config.byokMode == .server {
-          SectionHeader(symbol: "server.rack", title: "Your server",
-                        detail: "Any server with an OpenAI-style /audio/transcriptions, such as a self-hosted Whisper.")
-          ServerFields()
-        } else {
-          SectionHeader(symbol: "cloud", title: "Cloud provider",
-                        detail: "Pick the service you have an account with. Your voice goes from this Mac straight to it.")
-          ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
-            config.speechProvider = $0
+      case .managed:
+        HStack(alignment: .center, spacing: 12) {
+          Label("Speech and tidy-up are handled for you", systemImage: "checkmark.seal.fill").textRole(.body, color: Theme.ink2)
+          Spacer(minLength: 8)
+          if let text = entitlements.licenceText, let url = LicenseService.portalURL(licence: text), entitlements.licence?.customer != nil {
+            Button("Manage") { if vm.live { NSWorkspace.shared.open(url) } }.buttonStyle(PillButtonStyle(kind: .neutral))
+              .accessibilityLabel("Manage subscription")
           }
-          ThemeDivider()
-          ProviderFields(provider: config.speechProvider, purpose: .speech)
-            .id("speech-\(config.speechProvider.rawValue)")
         }
+      case .byok:
+        byokSettings
       }
     }
+  }
+
+  @ViewBuilder private var byokSettings: some View {
+    HStack(alignment: .center, spacing: 12) {
+      Text("Speech").textRole(.support, color: Theme.ink2, weight: .semibold)
+      Spacer(minLength: 8)
+      ThemeSegmented(options: [(RecognitionMode.cloudAPI, "Cloud API"), (RecognitionMode.server, "Your server")],
+                     selection: Binding(get: { config.byokMode }, set: { config.byokMode = $0 }), width: 240)
+    }
+    if config.byokMode == .server {
+      ServerFields()
+    } else {
+      ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
+        config.speechProvider = $0
+      }
+      ProviderFields(provider: config.speechProvider, purpose: .speech)
+        .id("speech-\(config.speechProvider.rawValue)")
+    }
+    ThemeDivider()
+    CleanupSettings(config: config).id("cleanup")
   }
 }
 
@@ -277,16 +242,6 @@ private struct ModelsContent: View {
 
 private struct CleanupSettings: View {
   @ObservedObject var config: ModelConfig
-  @ObservedObject var vm: ModelsModel
-  @ObservedObject private var entitlements: Entitlements
-  let onLocked: () -> Void
-
-  init(config: ModelConfig, vm: ModelsModel, onLocked: @escaping () -> Void) {
-    self.config = config
-    self.vm = vm
-    self.entitlements = config.entitlements
-    self.onLocked = onLocked
-  }
 
   private var chosen: ModelProvider? {
     if case .provider(let p) = config.cleanup { return p }
@@ -294,7 +249,8 @@ private struct CleanupSettings: View {
   }
 
   var body: some View {
-    SettingsCard {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Tidy-up").textRole(.support, color: Theme.ink2, weight: .semibold)
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10)], alignment: .leading, spacing: 10) {
         ProviderTile(label: "This Mac", caption: "Default", selected: chosen == nil, action: { config.cleanup = .local }) {
           Image(systemName: "laptopcomputer")
@@ -302,31 +258,16 @@ private struct CleanupSettings: View {
             .foregroundStyle(chosen == nil ? Theme.blueText : Theme.ink)
         }
         ForEach(ModelProvider.allCases.filter(\.supportsCleanup)) { p in
-          ProviderTile(label: p.label, caption: entitlements.hasBYOK ? nil : "Locked", selected: chosen == p,
-                       action: { if entitlements.hasBYOK { config.cleanup = .provider(p) } else { onLocked() } }) {
+          ProviderTile(label: p.label, selected: chosen == p, action: { config.cleanup = .provider(p) }) {
             ProviderLogo(provider: p, size: 26, color: chosen == p ? Theme.blueText : Theme.ink)
           }
         }
       }
-      ThemeDivider()
       if let p = chosen {
-        if !entitlements.hasBYOK {
-          HStack(alignment: .center, spacing: 10) {
-            Label("Locked. Until you unlock your own key, tidy-up runs on this Mac.", systemImage: "lock.fill")
-              .textRole(.support, color: Theme.danger, weight: .medium)
-              .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
-            Button("Unlock", action: onLocked).buttonStyle(PillButtonStyle(kind: .primary, filled: true))
-          }
-        }
-        Label("The recognised text (not your voice) and your dictionary words go to \(p.label) to be tidied up.", systemImage: "arrow.up.forward.circle")
+        Label("Only text is sent, never audio.", systemImage: "arrow.up.forward.circle")
           .textRole(.support, color: Theme.ink2)
-          .fixedSize(horizontal: false, vertical: true)
         ProviderFields(provider: p, purpose: .cleanup)
           .id("cleanup-\(p.rawValue)")
-      } else {
-        SectionHeader(symbol: "lock.shield", title: "On this Mac",
-                      detail: "The small model on this Mac tidies your text. Nothing leaves it.")
       }
     }
   }
@@ -367,7 +308,7 @@ private struct ProviderFields: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       KeyField(account: .provider(provider), optional: !provider.needsKey, target: target,
-               hint: "Kept in the macOS Keychain on this Mac. The same key is used wherever you pick \(provider.label).")
+               hint: "Stored in your Keychain.")
       FieldRow(label: "Base URL") {
         ThemeField(placeholder: provider.defaultBaseURL.isEmpty ? "https://your-host/v1" : provider.defaultBaseURL, text: $baseURL)
           .onChange(of: baseURL) { _, v in
@@ -424,7 +365,7 @@ private struct ServerFields: View {
           }
       }
       KeyField(account: .server, optional: true, target: .server,
-               hint: "Only if your server asks for one. Kept in the macOS Keychain on this Mac.")
+               hint: "Only if your server asks. Stored in your Keychain.")
       TestRow(target: .server)
     }
     .onAppear {

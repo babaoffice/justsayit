@@ -491,6 +491,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let status = NSMenuItem(title: st, action: nil, keyEquivalent: "")
     status.isEnabled = false
     menu.addItem(status)
+    // "Plan: Free · Upgrade…" opens the upgrade sheet; on Cloud it just opens the Plan page.
+    let planStatus = Entitlements.shared.planStatus
+    let planItem = NSMenuItem(title: planStatus.menuLine, action: #selector(openPlan), keyEquivalent: "")
+    planItem.target = self
+    planItem.toolTip = planStatus.canUpgrade || planStatus.isExpired ? "See the plans" : "Open the Plan page"
+    menu.addItem(planItem)
     let help = NSMenuItem(title: keySettings.hintText, action: nil, keyEquivalent: "")
     help.isEnabled = false
     menu.addItem(help)
@@ -564,6 +570,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func openMainWindow() { MainWindowController.shared.show() }
+
+  @objc private func openPlan() {
+    let status = Entitlements.shared.planStatus
+    if status.canUpgrade || status.isExpired {
+      MainWindowController.shared.present { $0.plan.showUpgrade() }
+    } else {
+      MainWindowController.shared.show(page: .models)
+    }
+  }
 
   @objc private func editVocab() { MainWindowController.shared.show() }   // the window's Dictionary page is one click away
 

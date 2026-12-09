@@ -75,7 +75,7 @@ extension ModelConfig {
   /// `localizedDescription` is a short sentence ("HTTP 401: Incorrect API key provided").
   /// Cleanup has no server target (the server is for speech only).
   func testConnection(_ kind: ConnectionKind, target: ConnectionTarget, client: CloudClient = CloudClient()) async -> Result<String, Error> {
-    guard entitlements.hasBYOK else { return .failure(CloudError.network("Locked: unlock your own key first (Settings > Licence)")) }
+    guard entitlements.hasBYOK else { return .failure(CloudError.network("Upgrade to Your key to use this")) }
     let endpoint: CloudEndpoint
     switch (kind, target) {
     case (.speech, .provider(let p)):
