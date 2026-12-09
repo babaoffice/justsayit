@@ -400,6 +400,8 @@ enum StoreChecks {
     check(h.items.count == 1, "delete")
     h.clearAll()
     check(h.latest(5).isEmpty, "clear all")
+
+    fails += ImproveChecks.run()   // the Improvement Program (mocked server, fake Keychain, temporary files)
     return fails
   }
 }

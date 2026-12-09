@@ -33,6 +33,7 @@ struct SettingsView: View {
   @EnvironmentObject var stats: StatsStore
   @EnvironmentObject var keys: HotkeySettings
   @EnvironmentObject var history: HistoryStore
+  @EnvironmentObject var improve: ImprovementProgram
   @AppStorage("showResultCard") private var showCard = true
   @AppStorage("resultCardPosition") private var cardPosition = "centre"
   @StateObject private var login = LoginItemModel()
@@ -85,6 +86,8 @@ struct SettingsView: View {
 
         KeepRecordingsCard().id("recordings")
 
+        ImproveSettingsCard().id("improve")
+
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
             SectionHeader(symbol: "folder", title: "Your data",
@@ -127,7 +130,20 @@ struct SettingsView: View {
       if !model.live, let id = LanguageSettingsView.previewArg("--preview-scroll=") {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { proxy.scrollTo(id, anchor: .top) }
       }
+      scrollToImproveIfAsked(proxy)
     }
+    .onChange(of: improve.focusTick) { _, _ in scrollToImproveIfAsked(proxy) }
+    }
+  }
+}
+
+extension SettingsView {
+  /// The sidebar line and a `justsayit://improve` link ask for the Improvement Program card.
+  fileprivate func scrollToImproveIfAsked(_ proxy: ScrollViewProxy) {
+    guard improve.wantsFocus else { return }
+    improve.focusHandled()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+      withAnimation(reduceMotion ? nil : Theme.panel) { proxy.scrollTo("improve", anchor: .top) }
     }
   }
 }

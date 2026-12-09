@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     engine.start()
     AppUpdater.shared.start()   // Sparkle: the daily check starts here (not in the preview, which must stay offline)
     LicenseRefresher.shared.start()   // a subscription licence near its end is renewed quietly (never without a saved licence)
+    ImprovementProgram.shared.start()   // the Improvement Program: only does anything when this Mac has joined
   }
 
   /// `justsayit://license?key=…` (the "Open in JustSayIt" button on the page shown after buying) saves the licence.
@@ -123,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   func application(_ application: NSApplication, open urls: [URL]) {
     guard preview == nil, !AppUpdater.isUpdateTestCopy else { return }
     for url in urls {
+      if ImproveLink.isImproveLink(url) { ImproveActivation.handle(link: url); continue }   // justsayit://improve?code=…
       guard let key = License.key(fromURL: url), key.utf8.count <= License.maxLength else { continue }
       LicenceActivation.handle(link: key)
     }
@@ -386,7 +388,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       do {
         let r = try await engine.transcribe(samples, mode: mode)
         guard gen == generation else { return }   // cancelled with Esc meanwhile: drop it
-        deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds, samples: samples)
+        deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds, samples: samples,
+                improve: ImproveCapture(raw: r.raw, usedCloud: r.usedCloudSpeech || r.usedCloudCleanup))
         // A cloud step failed and this Mac did it instead: say so, short ("Cloud failed: timed out. Used this Mac.").
         if !r.cloudNote.isEmpty, !r.text.isEmpty { overlay.showError(r.cloudNote) }
       } catch {
@@ -398,7 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
-  private func deliver(_ text: String, lang: String?, mode: Mode, speechSeconds: Double, samples: [Float]) {
+  private func deliver(_ text: String, lang: String?, mode: Mode, speechSeconds: Double, samples: [Float], improve: ImproveCapture? = nil) {
     machine.reset()
     refreshEscapeMonitor()
     let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -418,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // History (kept as the user's retention setting says).
     let historyId = history.add(text: clean, lang: lang, mode: mode.rawValue, speechSeconds: speechSeconds > 0 ? speechSeconds : lastRecordingSeconds, date: now)
     if let historyId { history.attachRecording(samples: samples, to: historyId)   // the audio, kept as long as this row (Settings: Keep recordings)
+      ImprovementProgram.shared.noteDictation(id: historyId, text: clean, capture: improve, plan: ModelConfig.shared.effectivePlan)   // queued only when joined and not paused
     }
     switch outcome {
     case .pasted:
