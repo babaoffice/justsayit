@@ -1,0 +1,75 @@
+import Foundation
+import JSICore
+import JSIEngine
+
+// Glue between the saved Models settings (`ModelConfig`) and the cloud engine (`CloudClient` in JSICore): which
+// endpoints a dictation may use, and "Test connection" for the Models page.
+
+/// What "Test connection" checks.
+enum ConnectionKind { case speech, cleanup }
+
+/// Which saved settings to test: a provider (its base URL, key and model) or the user's own server (speech only).
+enum ConnectionTarget {
+  case provider(ModelProvider)
+  case server
+}
+
+extension ModelConfig {
+  /// The model name sent to the user's own server: the "OpenAI compatible" provider's speech model when the user has
+  /// set one (`setSpeechModel(_, for: .compatible)`), else `whisper-1`.
+  var serverSpeechModel: String {
+    let m = speechModel(.compatible).trimmingCharacters(in: .whitespacesAndNewlines)
+    return m.isEmpty ? "whisper-1" : m
+  }
+
+  /// Speech endpoint for a provider (cloud API mode).
+  func speechEndpoint(_ p: ModelProvider) -> CloudEndpoint {
+    CloudEndpoint(baseURL: baseURL(p), apiKey: apiKey(p), model: speechModel(p), requiresKey: p.needsKey, label: p.label)
+  }
+  /// Speech endpoint for server mode. The key is optional.
+  func serverEndpoint() -> CloudEndpoint {
+    CloudEndpoint(baseURL: serverURL, apiKey: serverKey, model: serverSpeechModel, requiresKey: false, label: "your server")
+  }
+  /// Chat endpoint for cleanup by a provider.
+  func cleanupEndpoint(_ p: ModelProvider) -> CloudEndpoint {
+    CloudEndpoint(baseURL: baseURL(p), apiKey: apiKey(p), model: cleanupModel(p), requiresKey: p.needsKey, label: p.label)
+  }
+
+  /// What one dictation in `mode` may send out. nil = everything stays on this Mac (the default; no Keychain read).
+  /// Raw mode has no cleanup, so its plan never has a cleanup endpoint.
+  func cloudPlan(for mode: Mode) -> CloudPlan? {
+    var speech: CloudEndpoint?
+    switch self.mode {
+    case .local: break
+    case .cloudAPI: speech = speechEndpoint(speechProvider)
+    case .server: speech = serverEndpoint()
+    }
+    var cleanupEp: CloudEndpoint?
+    if mode != .raw, case .provider(let p) = cleanup { cleanupEp = cleanupEndpoint(p) }
+    if speech == nil && cleanupEp == nil { return nil }
+    return CloudPlan(speech: speech, cleanup: cleanupEp)
+  }
+
+  /// "Test connection" of the Models page, using the saved settings. Speech sends one second of silence, cleanup sends
+  /// "Say OK". On success: a short line with the time ("Speech works (412 ms)"); on failure a `CloudError` whose
+  /// `localizedDescription` is a short sentence ("HTTP 401: Incorrect API key provided").
+  /// Cleanup has no server target (the server is for speech only).
+  func testConnection(_ kind: ConnectionKind, target: ConnectionTarget, client: CloudClient = CloudClient()) async -> Result<String, Error> {
+    let endpoint: CloudEndpoint
+    switch (kind, target) {
+    case (.speech, .provider(let p)):
+      guard p.supportsSpeech else { return .failure(CloudError.network("\(p.label) has no speech models here")) }
+      endpoint = speechEndpoint(p)
+    case (.speech, .server): endpoint = serverEndpoint()
+    case (.cleanup, .provider(let p)): endpoint = cleanupEndpoint(p)
+    case (.cleanup, .server): return .failure(CloudError.network("The server is used for speech only"))
+    }
+    return await testConnection(kind, endpoint: endpoint, client: client)
+  }
+
+  /// Same check for values that are typed but not saved yet.
+  func testConnection(_ kind: ConnectionKind, endpoint: CloudEndpoint, client: CloudClient = CloudClient()) async -> Result<String, Error> {
+    let r = kind == .speech ? await client.testSpeech(endpoint: endpoint) : await client.testCleanup(endpoint: endpoint)
+    return r.mapError { $0 as Error }
+  }
+}

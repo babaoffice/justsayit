@@ -371,6 +371,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let r = try await engine.transcribe(samples, mode: mode)
         guard gen == generation else { return }   // cancelled with Esc meanwhile: drop it
         deliver(r.text, lang: r.lang, mode: mode, speechSeconds: r.speechSeconds, samples: samples)
+        // A cloud step failed and this Mac did it instead: say so, short ("Cloud failed: timed out. Used this Mac.").
+        if !r.cloudNote.isEmpty, !r.text.isEmpty { overlay.showError(r.cloudNote) }
       } catch {
         guard gen == generation else { return }
         machine.reset()

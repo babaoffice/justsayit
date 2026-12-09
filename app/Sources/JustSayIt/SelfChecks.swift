@@ -1,4 +1,5 @@
 import Foundation
+import JSICore
 
 /// `JustSayIt --selftest-ui`: scripted checks of the pure parts (state machine, level meter), no UI, no microphone.
 /// Prints one line per check and exits 0 when all pass, 1 otherwise.
@@ -185,6 +186,28 @@ enum SelfChecks {
     for _ in 0..<10 { trace.push(0) }
     let loudBars = trace.bars.filter { $0 > 0.5 }.count
     check("trace scrolls: loud bars move left, newest on the right is flat", loudBars == 5 && trace.bars.last == 0 && trace.bars.count == 24)
+
+    // Cloud settings glue (a throwaway UserDefaults suite; local mode never reads the Keychain)
+    let suite = "justsayit.selfcheck.\(UUID().uuidString)"
+    let cfgDefaults = UserDefaults(suiteName: suite)!
+    defer { cfgDefaults.removePersistentDomain(forName: suite) }
+    let cfg = ModelConfig(defaults: cfgDefaults)
+    check("cloud plan: local recognition + local cleanup sends nothing out", cfg.cloudPlan(for: .spoken) == nil && cfg.cloudPlan(for: .raw) == nil)
+    check("server mode speech model defaults to whisper-1", cfg.serverSpeechModel == "whisper-1")
+    cfg.setSpeechModel("my-whisper", for: .compatible)
+    check("server mode speech model follows the compatible provider's speech model", cfg.serverSpeechModel == "my-whisper")
+    cfg.setBaseURL("https://example.invalid/v1", for: .compatible)
+    check("test connection without a model name or key fails before sending anything", {
+      let sem = DispatchSemaphore(value: 0)
+      nonisolated(unsafe) var ok = false
+      Task {
+        let r = await cfg.testConnection(.cleanup, endpoint: CloudEndpoint(baseURL: "https://example.invalid/v1", apiKey: nil, model: "m", label: "X"))
+        if case .failure(let e) = r, (e as? CloudError) == .noKey("X") { ok = true }
+        sem.signal()
+      }
+      sem.wait()
+      return ok
+    }())
 
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
     return failures == 0 ? 0 : 1

@@ -103,8 +103,10 @@ final class EngineController {
   }
 
   /// 16 kHz mono samples in, text out.
+  /// With the Models page set to a cloud mode, speech and/or cleanup go to the chosen provider or server (see
+  /// `CloudModels.swift`); a failed cloud call runs on this Mac instead and `cloudNote` of the result says so.
   func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil) async throws -> TranscriptionResult {
-    try await speech.transcribe(samples, mode: mode, languages: languages)
+    try await speech.transcribe(samples, mode: mode, languages: languages, cloud: ModelConfig.shared.cloudPlan(for: mode))
   }
 
   /// One short line without the home folder path.

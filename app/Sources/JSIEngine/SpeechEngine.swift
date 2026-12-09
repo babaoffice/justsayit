@@ -20,6 +20,11 @@ public struct TranscriptionResult: Sendable, Equatable {
   public var speechSeconds: Double
   /// Routing details for experiments (`--compare --cfg=dump=1`): language probabilities, Whisper confidence, which step ran.
   public var notes: String = ""
+  /// A short line for the user when a cloud step failed and this Mac did the work instead ("Cloud failed: timed out. Used this Mac."). Empty otherwise.
+  public var cloudNote: String = ""
+  /// True when the transcript came from the cloud speech API / the cleanup came from a cloud model.
+  public var usedCloudSpeech = false
+  public var usedCloudCleanup = false
 }
 
 /// How one dictation is run. The defaults are what the app does; `--compare --cfg=` changes them to try an idea.
@@ -247,7 +252,12 @@ public actor SpeechEngine {
   /// `languages` replaces the saved "Languages you speak" for this one run (Run again, voice check, `--compare`):
   /// nil = use the saved choice, [] = Auto, one code = that language without detection, several = pick among them
   /// (the first is Primary).
-  public func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil, options: EngineOptions = .default) async throws -> TranscriptionResult {
+  ///
+  /// `cloud` (nil = everything on this Mac, exactly as before): speech and/or cleanup go to the user's own provider or
+  /// server. The VAD still runs here first (only the speech is uploaded). When a cloud call fails, that step runs on
+  /// this Mac instead and `cloudNote` of the result says so: the dictation is never lost.
+  public func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil, options: EngineOptions = .default,
+                         cloud: CloudPlan? = nil) async throws -> TranscriptionResult {
     guard let vad, let senseVoice else {
       throw EngineError.notReady(readiness.errors.last ?? "Loading models")
     }
@@ -277,15 +287,37 @@ public actor SpeechEngine {
     for r in merged { speech.append(contentsOf: samples[r]) }
 
     // 2 + 3. language, then SenseVoice (Chinese / Cantonese) or Whisper (everything else)
-    var lang: String
-    var text: String
+    var lang = ""
+    var text = ""
     var alt: String?
     var tLang = 0
     var notes: [String] = []
     // "Languages you speak" (Settings), read for every dictation like the vocabulary: empty = Auto.
     let preferred = languages.map { LanguagePreference.normalized($0) } ?? LanguagePreference.stored()
     let vocab = vocabulary(options)
-    if let whisper {
+    var cloudNotes: [String] = []
+    var usedCloudSpeech = false
+    var cloudText: String?
+    if let ep = cloud?.speech, let client = cloud?.client {
+      // Cloud speech: one language when exactly one is set, else the provider detects it.
+      let single = preferred.count == 1 ? preferred[0] : nil
+      switch try await cloudAttempt({ try await client.transcribe(speech, endpoint: ep, language: single) }) {
+      case .success(let t):
+        var t = Self.dropNonSpeechTags(t)
+        if isLikelyHallucination(text: t, speechSeconds: speechSeconds) { t = "" }
+        cloudText = t
+        lang = single ?? CloudWire.guessLanguage(of: t)
+        usedCloudSpeech = true
+        notes.append("cloud-asr")
+      case .failed(let why):
+        cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
+        log("cloud speech failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+      }
+    }
+    if let cloudText {
+      text = cloudText
+      tLang = ms(since: t0)
+    } else if let whisper {
       // Language detection costs ~60 ms (short audio context, see WhisperBackend). Running SenseVoice beside it
       // "just in case" was tried: it saves ~70 ms for Chinese but slows Whisper's decode by 70-130 ms for the rest.
       var probs: [String: Float] = [:]
@@ -354,14 +386,27 @@ public actor SpeechEngine {
     let asrMs = ms(since: t0)
     if timing { log("timing: vad \(tVad) ms, +lang \(tLang - tVad) ms, +asr \(asrMs - max(tLang, tVad)) ms") }
     if raw.isEmpty {
-      return TranscriptionResult(raw: "", text: "", lang: lang, asrMs: asrMs, llmMs: 0, cleaned: false, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "))
+      return TranscriptionResult(raw: "", text: "", lang: lang, asrMs: asrMs, llmMs: 0, cleaned: false, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "),
+                                 cloudNote: cloudNotes.joined(separator: " "), usedCloudSpeech: usedCloudSpeech)
     }
 
-    // 4. cleanup
-    var out = raw, cleaned = false, llmMs = 0
-    if mode != .raw, raw.unicodeScalars.count >= 6, llm != nil {
+    // 4. cleanup: the cloud model when one is set (a failure falls back to the local model), else the local model
+    var out = raw, cleaned = false, llmMs = 0, usedCloudCleanup = false
+    if mode != .raw, raw.unicodeScalars.count >= 6 {
       let t1 = DispatchTime.now()
-      if let c = cleanup(raw, lang: lang, mode: mode, options: options, alt: alt) { out = c; cleaned = true }
+      var handled = false
+      if let ep = cloud?.cleanup, let client = cloud?.client {
+        switch try await cloudAttempt({ try await self.cleanupViaCloud(raw, lang: lang, mode: mode, options: options, endpoint: ep, client: client) }) {
+        case .success(let c):
+          handled = true   // a reply the guard rejected keeps the raw text, like the local model does
+          usedCloudCleanup = true
+          if let c { out = c; cleaned = true }
+        case .failed(let why):
+          cloudNotes.append(CloudStatus.fallbackLine(.cleanup, why, usedLocal: llm != nil))
+          log("cloud cleanup failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+        }
+      }
+      if !handled, llm != nil, let c = cleanup(raw, lang: lang, mode: mode, options: options, alt: alt) { out = c; cleaned = true }
       llmMs = ms(since: t1)
     }
     if options.itn { out = inverseTextNormalize(out) }
@@ -369,7 +414,8 @@ public actor SpeechEngine {
     #if DEBUG
     if debug { log("  raw=\(raw) text=\(out)") }
     #endif
-    return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "))
+    return TranscriptionResult(raw: raw, text: out, lang: lang, asrMs: asrMs, llmMs: llmMs, cleaned: cleaned, speechSeconds: speechSeconds, notes: notes.joined(separator: "; "),
+                               cloudNote: cloudNotes.joined(separator: " "), usedCloudSpeech: usedCloudSpeech, usedCloudCleanup: usedCloudCleanup)
   }
 
   /// The words that go into Whisper's initial prompt: the first `limit` vocabulary words, and for Chinese an optional
@@ -423,6 +469,30 @@ public actor SpeechEngine {
       return options.writtenGuard ? run(.spoken) : nil
     }
     return run(.spoken)
+  }
+
+  /// Cleanup by a cloud chat model: the same prompts, vocabulary, safety guard and written-mode logic as the local model.
+  /// Throws on a network / HTTP error (the caller falls back to the local model); nil = the reply was rejected by the guard.
+  private func cleanupViaCloud(_ raw: String, lang: String, mode: Mode, options: EngineOptions, endpoint: CloudEndpoint, client: CloudClient) async throws -> String? {
+    let vocab = vocabulary(options)
+    func run(_ m: CleanupMode) async throws -> String? {
+      let p = try buildCleanupPrompt(mode: m, lang: lang, vocab: vocab, text: raw)
+      let reply = try await client.chat(system: p.system, user: p.user, endpoint: endpoint)
+      let candidate = sanitize(stripModelOutput(reply))
+      guard !candidate.isEmpty, looksSafe(raw: raw, cleaned: candidate, lang: lang) else {
+        log("cloud cleanup rejected, using raw")
+        return nil
+      }
+      return sanitize(isChinese(lang) ? fixQuestionMark(toTraditional(candidate)) : candidate)
+    }
+    if mode == .written {
+      if let w = try await run(.written) {
+        if !options.writtenGuard || writtenKeepsContent(source: raw, written: w, vocab: vocab) { return w }
+        log("written rewrite changed the content, using the spoken cleanup")
+      }
+      return options.writtenGuard ? try await run(.spoken) : nil
+    }
+    return try await run(.spoken)
   }
 
   /// Whisper writes "[BLANK_AUDIO]", "(music)" and similar for non-speech; a transcript that is only that is empty.
