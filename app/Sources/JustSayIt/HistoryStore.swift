@@ -95,7 +95,9 @@ final class HistoryStore: ObservableObject {
     didSet {
       guard retention != oldValue else { return }
       settings?.set(retention.rawValue, forKey: Self.retentionKey)
-      if retention == .memoryOnly { deleteFile(); deleteAllRecordings() } else { prune(); save(); syncRecordings() }
+      if retention == .memoryOnly { deleteFile(); deleteAllRecordings(); return }
+      if diskNotLoaded { diskNotLoaded = false; load() }   // the file left alone at launch comes back first
+      prune(); save(); syncRecordings()
     }
   }
   /// Save the audio of every dictation next to its history row (default on). Turning it off only stops new
@@ -114,6 +116,9 @@ final class HistoryStore: ObservableObject {
   /// nil = nothing is ever written (previews and checks).
   private let url: URL?
   private let persistent: Bool
+  /// True while history.json was left unread (Retention was memory only at launch). Nothing on disk may be swept then:
+  /// the rows that own those recordings were never loaded.
+  private var diskNotLoaded = false
   /// Where the Retention and Keep recordings choices are kept: `.standard` for the app's own store only. Test and
   /// self-check stores get nil, so they can never change the user's settings (a self-check run inside a bundle with the
   /// app's identifier once set the real Retention to "memory only", and the next launch deleted the history).
@@ -221,7 +226,7 @@ final class HistoryStore: ObservableObject {
   /// Deletes the recordings no history row owns any more (after a delete, a prune, Clear all), on the write queue so
   /// it comes after any clip still being written.
   private func syncRecordings() {
-    guard let recordings, !loadFailed else { return }
+    guard let recordings, !loadFailed, !diskNotLoaded else { return }
     let keep = Set(items.map(\.audioKey))
     recordingIds.formIntersection(keep)
     queue.async { recordings.sweep(keeping: keep) }
@@ -318,7 +323,7 @@ final class HistoryStore: ObservableObject {
     guard let url else { return }
     // Memory only: choosing it in Settings deletes the file at once. A file still here at launch means the setting changed
     // some other way, so it is left alone (never deleted on launch) and simply not loaded.
-    if retention == .memoryOnly { return }
+    if retention == .memoryOnly { diskNotLoaded = true; return }
     let data: Data
     switch PrivateFiles.readCapped(url, maxBytes: Self.maxFileBytes) {
     case .missing: return
