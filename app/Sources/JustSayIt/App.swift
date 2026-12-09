@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private var recordStart = Date()
   /// Bumped when a result is no longer wanted (Esc while analysing), so a late result is dropped.
   private var generation = 0
+  /// The running dictation (upload and recognition). Esc cancels it, which also stops a cloud upload.
+  private var analysisTask: Task<Void, Never>?
   private var levelTimer: Timer?
   private var lastLevel: Float = 0
   private var staleTicks = 0
@@ -217,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       StatsStore.shared.flush()
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 10) { _exit(0) }
+    analysisTask?.cancel()
     Task {
       await engine.shutdown()
       exit(0)
@@ -291,6 +294,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     case .cancelRecording: abortRecording(message: true)
     case .cancelAnalysis:
       generation += 1
+      analysisTask?.cancel()
+      analysisTask = nil
       overlay.showCancelled()
     }
     refreshEscapeMonitor()
@@ -366,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     overlay.showAnalysing()
     let mode = self.mode
     let gen = generation
-    Task {
+    analysisTask = Task {
       do {
         let r = try await engine.transcribe(samples, mode: mode)
         guard gen == generation else { return }   // cancelled with Esc meanwhile: drop it
@@ -374,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // A cloud step failed and this Mac did it instead: say so, short ("Cloud failed: timed out. Used this Mac.").
         if !r.cloudNote.isEmpty, !r.text.isEmpty { overlay.showError(r.cloudNote) }
       } catch {
-        guard gen == generation else { return }
+        guard gen == generation, !(error is CancellationError) else { return }
         machine.reset()
         refreshEscapeMonitor()
         overlay.showError("Failed: \(error.localizedDescription)")

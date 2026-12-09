@@ -5,6 +5,7 @@ import JSIEngine
 // SpeechEngine (VAD, language, ASR, cleanup), prints the JSON result to stdout and exits.
 // JUSTSAYIT_SELFTEST_REPEAT=n runs the clip n times (n-1 warm-ups to stderr) and prints the last result,
 // which is what a long-running app sees. JUSTSAYIT_SELFTEST_MODELS overrides the models folder.
+// Everything stays on this Mac unless `--cloud` is added: then the Models page settings (provider, key) are used and the audio is uploaded.
 let args = CommandLine.arguments
 // `--preview-window [page] [light|dark] [--snap=DIR]` / `--preview-window --check-stores`: the main window with made-up data.
 if args.contains("--preview-window") || args.contains("--check-stores") { MainActor.assumeIsolated { MainWindowPreview.run(args: args) } }
@@ -18,6 +19,8 @@ if let i = args.firstIndex(of: "--selftest") {
     exit(2)
   }
   let mode = (i + 2 < args.count ? Mode(rawValue: args[i + 2]) : nil) ?? .spoken
+  let useCloud = args.contains("--cloud")
+  if useCloud { FileHandle.standardError.write("--cloud: the audio is sent to the provider or server chosen on the Models page\n".data(using: .utf8)!) }
   let repeats = max(1, Int(ProcessInfo.processInfo.environment["JUSTSAYIT_SELFTEST_REPEAT"] ?? "") ?? 1)
   let sem = DispatchSemaphore(value: 0)
   var code: Int32 = 0
@@ -36,14 +39,14 @@ if let i = args.firstIndex(of: "--selftest") {
       // JUSTSAYIT_SELFTEST_BEFORE=a.wav:b.wav runs other clips first (a different text, as in a real session).
       for path in (ProcessInfo.processInfo.environment["JUSTSAYIT_SELFTEST_BEFORE"] ?? "").split(separator: ":") {
         if let d = FileManager.default.contents(atPath: String(path)) {
-          let o = try await engine.transcribe(try WAV.samples(from: d), mode: mode)
+          let o = try await engine.transcribe(try WAV.samples(from: d), mode: mode, cloud: useCloud ? ModelConfig.shared.cloudPlan(for: mode) : nil)
           FileHandle.standardError.write("before: \(o.lang) asr \(o.asrMs) ms, llm \(o.llmMs) ms\n".data(using: .utf8)!)
         }
       }
-      var r = try await engine.transcribe(samples, mode: mode)
+      var r = try await engine.transcribe(samples, mode: mode, cloud: useCloud ? ModelConfig.shared.cloudPlan(for: mode) : nil)
       for n in 1..<repeats {
         FileHandle.standardError.write("warm-up \(n): asr \(r.asrMs) ms, llm \(r.llmMs) ms\n".data(using: .utf8)!)
-        r = try await engine.transcribe(samples, mode: mode)
+        r = try await engine.transcribe(samples, mode: mode, cloud: useCloud ? ModelConfig.shared.cloudPlan(for: mode) : nil)
       }
       let obj: [String: Any] = ["raw": r.raw, "text": r.text, "asr_ms": r.asrMs, "llm_ms": r.llmMs, "cleaned": r.cleaned, "lang": r.lang]
       let data = try JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys, .withoutEscapingSlashes])

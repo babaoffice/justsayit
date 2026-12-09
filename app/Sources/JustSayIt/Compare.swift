@@ -31,6 +31,7 @@ enum Compare {
     var mode: Mode = .spoken
     var vocabFile: String?
     var cfgs: [Cfg] = []
+    var cloud = false   // --cloud: use the Models page's cloud settings (default: everything stays on this Mac)
   }
 
   struct Cfg {
@@ -87,6 +88,8 @@ enum Compare {
         o.vocabFile = String(a.dropFirst("--vocab=".count))
       } else if a.hasPrefix("--cfg=") {
         o.cfgs.append(parseCfg(String(a.dropFirst("--cfg=".count))))
+      } else if a == "--cloud" {
+        o.cloud = true
       } else if a.hasPrefix("--mode=") {
         o.mode = Mode(rawValue: String(a.dropFirst("--mode=".count))) ?? .spoken
       } else if !a.hasPrefix("--") {
@@ -140,6 +143,9 @@ enum Compare {
     let sem = DispatchSemaphore(value: 0)
     Task {
       // The word list is fixed for the whole run: --compare never reads the saved vocab.txt.
+      // Audio and text stay on this Mac unless `--cloud` is given: then the Models page settings (provider, key) are used.
+      func plan(_ mode: Mode) -> CloudPlan? { o.cloud ? ModelConfig.shared.cloudPlan(for: mode) : nil }
+      if o.cloud { FileHandle.standardError.write(Data("--cloud: the audio is sent to the provider or server chosen on the Models page\n".utf8)) }
       let baseVocab = o.vocabFile.map { words(from: $0) } ?? Vocabulary.parse(Vocabulary.defaultText)
       let engine = SpeechEngine(files: SpeechEngine.Files(), vocabulary: baseVocab)
       do {
@@ -160,9 +166,9 @@ enum Compare {
               let samples = try RecordingStore.samples(from: url)
               if !warm {
                 warm = true
-                _ = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts)
+                _ = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts, cloud: plan(cfg.mode ?? o.mode))
               }
-              let r = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts)
+              let r = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts, cloud: plan(cfg.mode ?? o.mode))
               let row = [url.lastPathComponent, String(format: "%.1f", Double(samples.count) / 16000), cfg.name,
                          r.lang.isEmpty ? "-" : r.lang, String(r.asrMs), String(r.llmMs), cell(r.text), cell(r.raw), cell(r.notes)]
               print(row.joined(separator: "\t"))
@@ -183,14 +189,14 @@ enum Compare {
                 var opts = cfg.options
                 if let vf = cfg.vocabFile { opts.vocabulary = vf.map { words(from: $0) } ?? [] }
                 Prompts.overrideDirectory = cfg.promptDir.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-                _ = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts)
+                _ = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts, cloud: plan(cfg.mode ?? o.mode))
                 Prompts.overrideDirectory = nil
               } else {
-                _ = try await engine.transcribe(samples, mode: o.mode, languages: [])
+                _ = try await engine.transcribe(samples, mode: o.mode, languages: [], cloud: plan(o.mode))
               }
             }
             for c in configs {
-              let r = try await engine.transcribe(samples, mode: o.mode, languages: c)
+              let r = try await engine.transcribe(samples, mode: o.mode, languages: c, cloud: plan(o.mode))
               let row = [url.lastPathComponent, String(format: "%.1f", Double(samples.count) / 16000), label(c),
                          r.lang.isEmpty ? "-" : r.lang, String(r.asrMs), String(r.llmMs), cell(r.text)]
               print(row.joined(separator: "\t"))
@@ -201,7 +207,7 @@ enum Compare {
               if let vf = cfg.vocabFile { opts.vocabulary = vf.map { words(from: $0) } ?? [] }
               Prompts.overrideDirectory = cfg.promptDir.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
               defer { Prompts.overrideDirectory = nil }
-              let r = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts)
+              let r = try await engine.transcribe(samples, mode: cfg.mode ?? o.mode, languages: cfg.prefer, options: opts, cloud: plan(cfg.mode ?? o.mode))
               let row = [url.lastPathComponent, String(format: "%.1f", Double(samples.count) / 16000), cfg.name,
                          r.lang.isEmpty ? "-" : r.lang, String(r.asrMs), String(r.llmMs), cell(r.text), cell(r.raw), cell(r.notes)]
               print(row.joined(separator: "\t"))

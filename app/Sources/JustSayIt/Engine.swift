@@ -106,7 +106,11 @@ final class EngineController {
   /// With the Models page set to a cloud mode, speech and/or cleanup go to the chosen provider or server (see
   /// `CloudModels.swift`); a failed cloud call runs on this Mac instead and `cloudNote` of the result says so.
   func transcribe(_ samples: [Float], mode: Mode, languages: [String]? = nil) async throws -> TranscriptionResult {
-    try await speech.transcribe(samples, mode: mode, languages: languages, cloud: ModelConfig.shared.cloudPlan(for: mode))
+    // The Keychain read for the cloud key happens off the main thread; a key it cannot read without a dialog counts as
+    // "no key", so that dictation falls back to this Mac.
+    let plan = await ModelConfig.shared.cloudPlanInBackground(for: mode)
+    try Task.checkCancellation()
+    return try await speech.transcribe(samples, mode: mode, languages: languages, cloud: plan)
   }
 
   /// One short line without the home folder path.

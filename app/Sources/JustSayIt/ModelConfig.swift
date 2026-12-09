@@ -183,44 +183,108 @@ final class ModelConfig: ObservableObject {
 
   static let keychainService = "com.kennylim.justsayit.apikey"
 
-  func apiKey(_ p: ModelProvider) -> String? { APIKeyStore.read(service: Self.keychainService, account: p.rawValue) }
-  func setAPIKey(_ key: String?, for p: ModelProvider) {
-    objectWillChange.send()
-    let k = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if k.isEmpty { APIKeyStore.delete(service: Self.keychainService, account: p.rawValue) }
-    else { APIKeyStore.write(k, service: Self.keychainService, account: p.rawValue) }
-  }
+  /// Cached after the first read (see `APIKeyStore`), so this is cheap. The first read of a key can reach the Keychain:
+  /// call it off the main thread (`cloudPlanInBackground` does).
+  func apiKey(_ p: ModelProvider) -> String? { APIKeyStore.cachedRead(service: Self.keychainService, account: p.rawValue) }
+  /// False when the Keychain refused the change (the old key, if any, is still there).
+  @discardableResult
+  func setAPIKey(_ key: String?, for p: ModelProvider) -> Bool { store(key, account: p.rawValue) }
   /// The key for server mode is stored under this account.
   static let serverKeyAccount = "server"
-  var serverKey: String? { APIKeyStore.read(service: Self.keychainService, account: Self.serverKeyAccount) }
-  func setServerKey(_ key: String?) {
+  var serverKey: String? { APIKeyStore.cachedRead(service: Self.keychainService, account: Self.serverKeyAccount) }
+  @discardableResult
+  func setServerKey(_ key: String?) -> Bool { store(key, account: Self.serverKeyAccount) }
+
+  private func store(_ key: String?, account: String) -> Bool {
     objectWillChange.send()
     let k = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if k.isEmpty { APIKeyStore.delete(service: Self.keychainService, account: Self.serverKeyAccount) }
-    else { APIKeyStore.write(k, service: Self.keychainService, account: Self.serverKeyAccount) }
+    let status = k.isEmpty ? APIKeyStore.delete(service: Self.keychainService, account: account)
+                           : APIKeyStore.write(k, service: Self.keychainService, account: account)
+    return status == errSecSuccess
   }
 }
 
 /// Generic-password Keychain items, this device only.
+///
+/// Reads never show a system dialog (`kSecUseAuthenticationUIFail`): an item this app may not open silently counts as
+/// "no key", so a dictation falls back to this Mac instead of waiting on a prompt. Keys are cached in memory after the first
+/// read; `write` / `delete` refresh the cache, so a key saved on the Models page is used by the next dictation.
 enum APIKeyStore {
-  static func read(service: String, account: String) -> String? {
-    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                            kSecAttrAccount as String: account, kSecReturnData as String: true,
-                            kSecMatchLimit as String: kSecMatchLimitOne]
+  enum ReadResult: Equatable { case value(String), missing, blocked }
+
+  private static let lock = NSLock()
+  /// "service|account" -> key; "" = known to be missing. Blocked reads are not cached (the next dictation tries again).
+  nonisolated(unsafe) private static var cache: [String: String] = [:]
+  private static func ck(_ service: String, _ account: String) -> String { service + "|" + account }
+
+  private static func base(_ service: String, _ account: String) -> [String: Any] {
+    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+  }
+
+  /// One Keychain read, no dialog. Blocking: not for the main thread.
+  static func read(service: String, account: String) -> ReadResult {
+    var q = base(service, account)
+    q[kSecReturnData as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    q[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
     var out: AnyObject?
-    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
-    return String(data: d, encoding: .utf8)
+    switch SecItemCopyMatching(q as CFDictionary, &out) {
+    case errSecSuccess:
+      guard let d = out as? Data, let s = String(data: d, encoding: .utf8) else { return .blocked }
+      return .value(s)
+    case errSecItemNotFound: return .missing
+    default: return .blocked
+    }
   }
-  static func write(_ value: String, service: String, account: String) {
-    delete(service: service, account: account)
-    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                            kSecAttrAccount as String: account, kSecValueData as String: Data(value.utf8),
-                            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
-    SecItemAdd(q as CFDictionary, nil)
+
+  /// The key, from memory when it was read or saved before. nil = no key (or the Keychain would have asked the user).
+  static func cachedRead(service: String, account: String) -> String? {
+    let k = ck(service, account)
+    lock.lock(); let hit = cache[k]; lock.unlock()
+    if let hit { return hit.isEmpty ? nil : hit }
+    switch read(service: service, account: account) {
+    case .value(let s):
+      lock.lock(); cache[k] = s; lock.unlock()
+      return s.isEmpty ? nil : s
+    case .missing:
+      lock.lock(); cache[k] = ""; lock.unlock()
+      return nil
+    case .blocked: return nil
+    }
   }
-  static func delete(service: String, account: String) {
-    let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
-                            kSecAttrAccount as String: account]
-    SecItemDelete(q as CFDictionary)
+
+  /// Whether an item exists, from its attributes only (the key itself is not read). No dialog. Not for the main thread.
+  static func exists(service: String, account: String) -> Bool {
+    lock.lock(); let hit = cache[ck(service, account)]; lock.unlock()
+    if let hit { return !hit.isEmpty }
+    var q = base(service, account)
+    q[kSecReturnAttributes as String] = true
+    q[kSecMatchLimit as String] = kSecMatchLimitOne
+    q[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+    var out: AnyObject?
+    return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess
+  }
+
+  /// Updates the item, or adds it when there is none (so a failed save never deletes the old key first).
+  /// Runs for a click on Save, so the system may ask the user; that is fine here.
+  static func write(_ value: String, service: String, account: String) -> OSStatus {
+    let attrs: [String: Any] = [kSecValueData as String: Data(value.utf8),
+                                kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
+    var status = SecItemUpdate(base(service, account) as CFDictionary, attrs as CFDictionary)
+    if status == errSecItemNotFound {
+      status = SecItemAdd(base(service, account).merging(attrs) { a, _ in a } as CFDictionary, nil)
+    }
+    if status == errSecSuccess { lock.lock(); cache[ck(service, account)] = value; lock.unlock() }
+    return status
+  }
+
+  /// A missing item counts as removed.
+  static func delete(service: String, account: String) -> OSStatus {
+    let status = SecItemDelete(base(service, account) as CFDictionary)
+    if status == errSecSuccess || status == errSecItemNotFound {
+      lock.lock(); cache[ck(service, account)] = ""; lock.unlock()
+      return errSecSuccess
+    }
+    return status
   }
 }

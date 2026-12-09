@@ -54,6 +54,8 @@ final class ModelsModel: ObservableObject {
   let onTest: ConnectionTester
   @Published private(set) var outcomes: [TestTarget: TestOutcome] = [:]
   private var memoryKeys: [String: String] = [:]
+  /// Which keys are saved, filled in off the main thread (the page never reads the Keychain while drawing).
+  @Published private var savedFlags: [String: Bool] = [:]
 
   init(config: ModelConfig, live: Bool, onTest: @escaping ConnectionTester) {
     self.config = config
@@ -62,24 +64,42 @@ final class ModelsModel: ObservableObject {
     if !live, CommandLine.arguments.contains("--preview-keysaved") {   // preview only
       for p in ModelProvider.allCases { memoryKeys[p.rawValue] = "sk-preview" }
     }
+    if live { refreshSavedFlags() }
   }
+
+  /// Asks the Keychain (attributes only, no key data, no dialog) on a background thread, then redraws.
+  private func refreshSavedFlags() {
+    let accounts = ModelProvider.allCases.map(\.rawValue) + [ModelConfig.serverKeyAccount]
+    Task.detached(priority: .userInitiated) { [weak self] in
+      var flags: [String: Bool] = [:]
+      for a in accounts { flags[a] = APIKeyStore.exists(service: ModelConfig.keychainService, account: a) }
+      guard let self else { return }
+      await self.mergeSavedFlags(flags)
+    }
+  }
+
+  private func mergeSavedFlags(_ flags: [String: Bool]) { savedFlags.merge(flags) { _, new in new } }
 
   func hasKey(_ a: KeyAccount) -> Bool {
-    if live { return !(APIKeyStore.read(service: ModelConfig.keychainService, account: a.raw) ?? "").isEmpty }
-    return memoryKeys[a.raw] != nil
+    live ? (savedFlags[a.raw] ?? false) : memoryKeys[a.raw] != nil
   }
 
-  func setKey(_ key: String?, for a: KeyAccount) {
+  /// Saves (or, with an empty key, removes) the key. False = the Keychain refused and nothing changed.
+  @discardableResult
+  func setKey(_ key: String?, for a: KeyAccount) -> Bool {
     let k = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    var ok = true
     if live {
       switch a {
-      case .provider(let p): config.setAPIKey(k, for: p)
-      case .server: config.setServerKey(k)
+      case .provider(let p): ok = config.setAPIKey(k, for: p)
+      case .server: ok = config.setServerKey(k)
       }
+      if ok { savedFlags[a.raw] = !k.isEmpty }
     } else {
       memoryKeys[a.raw] = k.isEmpty ? nil : k
     }
     objectWillChange.send()
+    return ok
   }
 
   func outcome(_ t: TestTarget) -> TestOutcome? { outcomes[t] }
@@ -239,7 +259,7 @@ private struct CleanupSettings: View {
       }
       ThemeDivider()
       if let p = chosen {
-        Label("Your recognised text (not your voice) goes to \(p.label) to be tidied up.", systemImage: "arrow.up.forward.circle")
+        Label("The recognised text (not your voice) and your dictionary words go to \(p.label) to be tidied up.", systemImage: "arrow.up.forward.circle")
           .textRole(.support, color: Theme.ink2)
           .fixedSize(horizontal: false, vertical: true)
         ProviderFields(provider: p, purpose: .cleanup)
@@ -363,6 +383,7 @@ private struct KeyField: View {
   @EnvironmentObject private var vm: ModelsModel
   @State private var draft = ""
   @State private var replacing = false
+  @State private var keyError: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var saved: Bool { vm.hasKey(account) }
@@ -376,28 +397,42 @@ private struct KeyField: View {
           Spacer(minLength: 8)
           Button("Replace") { withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = true } }
             .buttonStyle(PillButtonStyle(kind: .neutral))
-          Button("Remove") { vm.setKey(nil, for: account); vm.clear(target) }
+          Button("Remove") {
+            if vm.setKey(nil, for: account) { keyError = nil; vm.clear(target) } else { keyError = "Couldn't remove the key" }
+          }
             .buttonStyle(PillButtonStyle(kind: .danger))
         }
         .frame(minHeight: 32)
+        errorLine
       } else {
         HStack(spacing: 8) {
           ThemeField(placeholder: "Paste your key", text: $draft, secure: true, onSubmit: save)
           if replacing {
-            Button("Cancel") { draft = ""; withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = false } }
+            Button("Cancel") { draft = ""; keyError = nil; withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = false } }
               .buttonStyle(PillButtonStyle(kind: .neutral))
           }
           Button("Save", action: save)
             .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
             .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
         }
+        errorLine
       }
+    }
+  }
+
+  @ViewBuilder private var errorLine: some View {
+    if let keyError {
+      Label(keyError, systemImage: "exclamationmark.triangle.fill")
+        .textRole(.support, color: Theme.danger, weight: .medium)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 
   private func save() {
     guard !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-    vm.setKey(draft, for: account)
+    // A failed save keeps what was typed and the old key (if any) as it was.
+    guard vm.setKey(draft, for: account) else { keyError = "Couldn't save the key"; return }
+    keyError = nil
     vm.clear(target)
     draft = ""
     withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = false }

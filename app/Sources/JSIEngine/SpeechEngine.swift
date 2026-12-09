@@ -295,6 +295,14 @@ public actor SpeechEngine {
     // "Languages you speak" (Settings), read for every dictation like the vocabulary: empty = Auto.
     let preferred = languages.map { LanguagePreference.normalized($0) } ?? LanguagePreference.stored()
     let vocab = vocabulary(options)
+    /// The recognised text after the steps every path shares (Traditional script, spelling, numbers, sanitising).
+    func finalText(_ t: String, lang: String) -> String {
+      var t = t
+      if isChinese(lang) { t = toTraditional(t) }
+      if options.orthography { t = fixCantoneseOrthography(normalizeSpokenLetters(t)) }
+      if options.itn { t = inverseTextNormalize(t) }
+      return sanitize(t)
+    }
     var cloudNotes: [String] = []
     var usedCloudSpeech = false
     var cloudText: String?
@@ -305,10 +313,18 @@ public actor SpeechEngine {
       case .success(let t):
         var t = Self.dropNonSpeechTags(t)
         if isLikelyHallucination(text: t, speechSeconds: speechSeconds) { t = "" }
-        cloudText = t
-        lang = single ?? CloudWire.guessLanguage(of: t)
-        usedCloudSpeech = true
-        notes.append("cloud-asr")
+        let cloudLang = single ?? CloudWire.guessLanguage(of: t)
+        if CloudWire.isEmptyCloudFailure(cleaned: finalText(t, lang: cloudLang), speechSeconds: speechSeconds) {
+          // Real speech came back as nothing: a failed call (a blocked or odd reply), not silence. This Mac recognises it.
+          let why = CloudError.badResponse("empty transcript")
+          cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
+          log("cloud speech returned nothing for \(String(format: "%.1f", speechSeconds)) s of speech, using this Mac")
+        } else {
+          cloudText = t
+          lang = cloudLang
+          usedCloudSpeech = true
+          notes.append("cloud-asr")
+        }
       case .failed(let why):
         cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
         log("cloud speech failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
@@ -379,10 +395,7 @@ public actor SpeechEngine {
       lang = LanguagePreference.restrictSenseVoice(reported: r.lang, preferred: preferred)
         ?? (["zh", "yue", "en", "ja", "ko"].contains(r.lang) ? r.lang : "zh")
     }
-    if isChinese(lang) { text = toTraditional(text) }
-    if options.orthography { text = fixCantoneseOrthography(normalizeSpokenLetters(text)) }
-    if options.itn { text = inverseTextNormalize(text) }
-    let raw = sanitize(text)
+    let raw = finalText(text, lang: lang)
     let asrMs = ms(since: t0)
     if timing { log("timing: vad \(tVad) ms, +lang \(tLang - tVad) ms, +asr \(asrMs - max(tLang, tVad)) ms") }
     if raw.isEmpty {

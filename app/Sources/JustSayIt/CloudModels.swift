@@ -50,6 +50,13 @@ extension ModelConfig {
     return CloudPlan(speech: speech, cleanup: cleanupEp)
   }
 
+  /// `cloudPlan(for:)` run off the main thread: building the endpoints reads the Keychain the first time, and the main
+  /// thread must never wait on that. Local recognition + local cleanup returns nil at once without a hop.
+  func cloudPlanInBackground(for mode: Mode) async -> CloudPlan? {
+    if self.mode == .local, cleanup == .local { return nil }
+    return await Task.detached(priority: .userInitiated) { [self] in cloudPlan(for: mode) }.value
+  }
+
   /// "Test connection" of the Models page, using the saved settings. Speech sends one second of silence, cleanup sends
   /// "Say OK". On success: a short line with the time ("Speech works (412 ms)"); on failure a `CloudError` whose
   /// `localizedDescription` is a short sentence ("HTTP 401: Incorrect API key provided").
@@ -59,9 +66,9 @@ extension ModelConfig {
     switch (kind, target) {
     case (.speech, .provider(let p)):
       guard p.supportsSpeech else { return .failure(CloudError.network("\(p.label) has no speech models here")) }
-      endpoint = speechEndpoint(p)
-    case (.speech, .server): endpoint = serverEndpoint()
-    case (.cleanup, .provider(let p)): endpoint = cleanupEndpoint(p)
+      endpoint = await Task.detached { [self] in speechEndpoint(p) }.value
+    case (.speech, .server): endpoint = await Task.detached { [self] in serverEndpoint() }.value
+    case (.cleanup, .provider(let p)): endpoint = await Task.detached { [self] in cleanupEndpoint(p) }.value
     case (.cleanup, .server): return .failure(CloudError.network("The server is used for speech only"))
     }
     return await testConnection(kind, endpoint: endpoint, client: client)

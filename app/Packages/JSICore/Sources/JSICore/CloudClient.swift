@@ -30,6 +30,9 @@ public enum CloudError: Error, LocalizedError, Equatable, Sendable {
   case timeout
   case network(String)
   case badResponse(String)
+  /// The address is refused for safety (plain http to an internet server, or a user name / password in the URL).
+  /// The text is a short sentence for the user.
+  case unsafeURL(String)
 
   public var errorDescription: String? {
     switch self {
@@ -40,6 +43,7 @@ public enum CloudError: Error, LocalizedError, Equatable, Sendable {
     case .timeout: return "timed out"
     case .network(let m): return m
     case .badResponse(let m): return "unexpected reply (\(m))"
+    case .unsafeURL(let m): return m
     }
   }
 }
@@ -96,13 +100,60 @@ public enum CloudWire {
     return d
   }
 
-  /// `{base}/{path}`, with the base trimmed of spaces and trailing slashes. http(s) with a host only.
+  /// `{base}/{path}`, with the base trimmed of spaces and trailing slashes. https with a host; plain http only for this
+  /// Mac, the home network and local names (`isLocalHost`). No user name / password in the address.
   public static func url(base: String, path: String) throws -> URL {
-    var b = base.trimmingCharacters(in: .whitespacesAndNewlines)
+    let typed = base.trimmingCharacters(in: .whitespacesAndNewlines)
+    var b = typed
     while b.hasSuffix("/") { b.removeLast() }
-    guard let u = URL(string: b + "/" + path), let scheme = u.scheme?.lowercased(), ["http", "https"].contains(scheme),
-          let host = u.host, !host.isEmpty else { throw CloudError.badURL(base.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    guard let comps = URLComponents(string: b), let scheme = comps.scheme?.lowercased(), ["http", "https"].contains(scheme),
+          let host = comps.host, !host.isEmpty, let u = URL(string: b + "/" + path) else { throw CloudError.badURL(typed) }
+    if comps.user != nil || comps.password != nil {
+      throw CloudError.unsafeURL("Remove the user name and password from the address")
+    }
+    if scheme == "http" && !isLocalHost(host) { throw CloudError.unsafeURL("Use https for internet servers") }
     return u
+  }
+
+  /// True for hosts where plain http is acceptable: loopback, private IPv4 (10/8, 172.16/12, 192.168/16, 169.254/16),
+  /// IPv6 loopback / unique-local (fc00::/7) / link-local (fe80::/10), `localhost`, `.local` names and names without a dot.
+  /// Number-only hosts such as `2130706433` are read the way the system reads them (as an IPv4 address).
+  public static func isLocalHost(_ rawHost: String) -> Bool {
+    var host = rawHost.lowercased()
+    if host.hasPrefix("[") && host.hasSuffix("]") { host = String(host.dropFirst().dropLast()) }
+    if let pct = host.firstIndex(of: "%") { host = String(host[..<pct]) }   // IPv6 zone id
+    while host.hasSuffix(".") { host.removeLast() }
+    if host.isEmpty { return false }
+    var v4 = in_addr()
+    if inet_aton(host, &v4) != 0 { return isPrivateIPv4(UInt32(bigEndian: v4.s_addr)) }
+    var v6 = in6_addr()
+    if inet_pton(AF_INET6, host, &v6) == 1 {
+      let b = withUnsafeBytes(of: &v6) { Array($0) }
+      if b[0..<15].allSatisfy({ $0 == 0 }) && b[15] == 1 { return true }                 // ::1
+      if b[0] & 0xFE == 0xFC { return true }                                              // fc00::/7
+      if b[0] == 0xFE && b[1] & 0xC0 == 0x80 { return true }                              // fe80::/10
+      if b[0..<10].allSatisfy({ $0 == 0 }) && b[10] == 0xFF && b[11] == 0xFF {            // ::ffff:a.b.c.d
+        return isPrivateIPv4(UInt32(b[12]) << 24 | UInt32(b[13]) << 16 | UInt32(b[14]) << 8 | UInt32(b[15]))
+      }
+      return false
+    }
+    if host.contains(":") { return false }   // some other IPv6 form we could not read
+    if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") { return true }
+    return !host.contains(".")
+  }
+
+  private static func isPrivateIPv4(_ a: UInt32) -> Bool {
+    let b0 = a >> 24, b1 = (a >> 16) & 0xFF
+    return b0 == 127 || b0 == 10 || (b0 == 172 && (16...31).contains(b1)) || (b0 == 192 && b1 == 168) || (b0 == 169 && b1 == 254)
+  }
+
+  /// Speech longer than this that comes back empty from the cloud (after cleaning) is a failed call, not silence.
+  public static let emptyTranscriptMinSpeechSeconds = 0.5
+
+  /// The cloud transcript is empty after cleaning although `speechSeconds` of speech were sent: treat it as a cloud failure
+  /// so this Mac recognises it instead (otherwise the dictation would be lost without a word).
+  public static func isEmptyCloudFailure(cleaned: String, speechSeconds: Double) -> Bool {
+    cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && speechSeconds > emptyTranscriptMinSpeechSeconds
   }
 
   /// The language the speech API gets: an ISO code, or nil. Cantonese goes as "zh": the API takes ISO 639-1 codes, and
@@ -177,15 +228,12 @@ public enum CloudWire {
 
   // MARK: responses
 
-  /// `text` from `{"text": "..."}`; a plain-text body (a server that ignores response_format) is accepted too.
+  /// `text` from `{"text": "..."}`. The request asks for JSON, so anything else with a 200 status (a captive portal's
+  /// HTML page, a proxy's text) is a failure, not a transcript.
   public static func parseTranscript(_ data: Data) throws -> String {
-    if let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-      guard let t = o["text"] as? String else { throw CloudError.badResponse("no text") }
-      return t.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-    let s = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-    if !s.isEmpty, !s.hasPrefix("<"), !s.hasPrefix("[") { return s }
-    throw CloudError.badResponse("not JSON")
+    guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw CloudError.badResponse("not JSON") }
+    guard let t = o["text"] as? String else { throw CloudError.badResponse("no text") }
+    return t.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   /// `choices[0].message.content` (a string, or a list of `{text}` parts).
@@ -222,7 +270,18 @@ public struct CloudClient: Sendable {
   public var speechTimeout: TimeInterval
   public var cleanupTimeout: TimeInterval
 
-  public init(session: URLSession = .shared, speechTimeout: TimeInterval = 20, cleanupTimeout: TimeInterval = 15) {
+  /// One ephemeral session for every cloud call (no cookies, no cache on disk). Its delegate refuses a redirect to another
+  /// host, port or scheme, so the key and the audio cannot be passed on by a server that answers with a 3xx.
+  public static let secureSession: URLSession = {
+    let c = URLSessionConfiguration.ephemeral
+    c.httpCookieStorage = nil
+    c.httpShouldSetCookies = false
+    c.urlCache = nil
+    c.requestCachePolicy = .reloadIgnoringLocalCacheData
+    return URLSession(configuration: c, delegate: RedirectGuard(), delegateQueue: nil)
+  }()
+
+  public init(session: URLSession = CloudClient.secureSession, speechTimeout: TimeInterval = 20, cleanupTimeout: TimeInterval = 15) {
     self.session = session; self.speechTimeout = speechTimeout; self.cleanupTimeout = cleanupTimeout
   }
 
@@ -287,10 +346,29 @@ public struct CloudClient: Sendable {
       }
     }
     guard let http = result.1 as? HTTPURLResponse else { throw CloudError.badResponse("no HTTP reply") }
+    if (300..<400).contains(http.statusCode) {   // only reached when `RedirectGuard` refused the redirect
+      throw CloudError.network("the server redirected to another address (refused)")
+    }
     guard (200..<300).contains(http.statusCode) else {
       throw CloudError.http(status: http.statusCode, message: CloudWire.errorMessage(result.0, redacting: key))
     }
     return result.0
+  }
+}
+
+/// Lets a redirect through only when it stays on the same scheme, host and port (compared case-insensitively, default ports
+/// filled in). Anything else is refused: the 3xx reply comes back as the response and `CloudClient` reports it.
+final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+  static func allows(from: URL?, to: URL?) -> Bool {
+    guard let a = from, let b = to, let sa = a.scheme?.lowercased(), let sb = b.scheme?.lowercased(), sa == sb,
+          let ha = a.host?.lowercased(), let hb = b.host?.lowercased(), ha == hb else { return false }
+    func port(_ u: URL, _ scheme: String) -> Int { u.port ?? (scheme == "https" ? 443 : 80) }
+    return port(a, sa) == port(b, sb)
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                  newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+    completionHandler(Self.allows(from: response.url ?? task.originalRequest?.url, to: request.url) ? request : nil)
   }
 }
 

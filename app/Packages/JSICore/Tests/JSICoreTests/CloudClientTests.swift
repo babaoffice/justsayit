@@ -159,7 +159,8 @@ final class CloudClientTests: XCTestCase {
   }
 
   func testParsers() throws {
-    XCTAssertEqual(try CloudWire.parseTranscript(Data("plain text\n".utf8)), "plain text")
+    XCTAssertEqual(try CloudWire.parseTranscript(json(["text": "  hi there \n"])), "hi there")
+    XCTAssertEqual(try CloudWire.parseTranscript(json(["text": ""])), "")
     XCTAssertThrowsError(try CloudWire.parseTranscript(Data("<html>".utf8)))
     XCTAssertThrowsError(try CloudWire.parseTranscript(json(["nope": 1])))
     XCTAssertEqual(try CloudWire.parseChat(json(["choices": [["message": ["content": [["type": "text", "text": "a"], ["text": "b"]]]]]])), "ab")
@@ -303,5 +304,129 @@ final class CloudClientTests: XCTestCase {
     XCTAssertEqual(CloudWire.guessLanguage(of: "안녕하세요 반갑습니다"), "ko")
     XCTAssertEqual(CloudWire.guessLanguage(of: "Bonjour, ça va très bien"), "")
     XCTAssertEqual(CloudWire.guessLanguage(of: ""), "")
+  }
+
+  // MARK: URL rules
+
+  func testHttpOnlyForLocalHosts() throws {
+    let allowed = ["http://localhost:11434/v1", "http://127.0.0.1:8000/v1", "http://127.5.5.5/v1", "http://10.1.2.3/v1",
+                   "http://172.16.0.1/v1", "http://172.31.255.255/v1", "http://192.168.1.5:8000/v1", "http://169.254.10.10/v1",
+                   "http://[::1]:8000/v1", "http://[fd12:3456::1]/v1", "http://[fe80::1]/v1", "http://[::ffff:192.168.1.5]/v1",
+                   "http://mac-mini.local:8000/v1", "http://nas/v1", "http://nas:8000/v1", "http://app.localhost/v1",
+                   "HTTP://LOCALHOST/v1", "http://2130706433/v1"]
+    for u in allowed { XCTAssertNoThrow(try CloudWire.url(base: u, path: "chat/completions"), u) }
+    let denied = ["http://api.openai.com/v1", "http://example.com/v1", "http://8.8.8.8/v1", "http://172.15.0.1/v1", "http://172.32.0.1/v1",
+                  "http://192.169.1.1/v1", "http://169.255.1.1/v1", "http://11.0.0.1/v1", "http://[2001:db8::1]/v1",
+                  "http://[fec0::1]/v1", "http://[::ffff:8.8.8.8]/v1", "http://134744072/v1", "http://localhost.evil.com/v1",
+                  "http://10.0.0.1.evil.com/v1", "http://server.locally/v1"]
+    for u in denied {
+      XCTAssertThrowsError(try CloudWire.url(base: u, path: "chat/completions"), u) { e in
+        XCTAssertEqual(e as? CloudError, .unsafeURL("Use https for internet servers"), u)
+      }
+    }
+    // https is fine everywhere
+    XCTAssertNoThrow(try CloudWire.url(base: "https://api.openai.com/v1/", path: "audio/transcriptions"))
+    XCTAssertNoThrow(try CloudWire.url(base: "https://8.8.8.8/v1", path: "x"))
+    XCTAssertEqual((CloudError.unsafeURL("Use https for internet servers")).errorDescription, "Use https for internet servers")
+  }
+
+  func testUserInfoRejected() {
+    for u in ["https://user:pass@api.example.com/v1", "https://user@api.example.com/v1", "http://localhost:11434@evil.com/v1",
+              "http://admin:x@localhost:8000/v1"] {
+      XCTAssertThrowsError(try CloudWire.url(base: u, path: "chat/completions"), u) { e in
+        guard case .unsafeURL = e as? CloudError else { return XCTFail("\(u): \(e)") }
+      }
+    }
+    // an @ later in the address is not user info
+    XCTAssertNoThrow(try CloudWire.url(base: "https://api.example.com/v1/@me", path: "x"))
+  }
+
+  func testOtherBadAddresses() {
+    for u in ["", "   ", "ftp://example.com/v1", "api.example.com/v1", "https://", "file:///etc/passwd"] {
+      XCTAssertThrowsError(try CloudWire.url(base: u, path: "x"), u) { e in
+        guard case .badURL = e as? CloudError else { return XCTFail("\(u): \(e)") }
+      }
+    }
+  }
+
+  func testUnsafeURLNeverSendsAnything() async {
+    MockURLProtocol.reset { _, _ in .init(status: 200, body: Data("{}".utf8)) }
+    var e = endpoint; e.baseURL = "http://api.example.com/v1"
+    do { _ = try await client().transcribe([0.1], endpoint: e, language: nil); XCTFail() }
+    catch { XCTAssertEqual(error as? CloudError, .unsafeURL("Use https for internet servers")) }
+    XCTAssertTrue(MockURLProtocol.seen.isEmpty)
+  }
+
+  // MARK: redirects
+
+  func testRedirectGuardRule() {
+    func ok(_ a: String, _ b: String) -> Bool { RedirectGuard.allows(from: URL(string: a), to: URL(string: b)) }
+    XCTAssertTrue(ok("https://api.example.com/v1/x", "https://API.example.com/v2/y"))
+    XCTAssertTrue(ok("https://api.example.com/v1/x", "https://api.example.com:443/v2/y"))
+    XCTAssertTrue(ok("http://localhost/x", "http://localhost:80/y"))
+    XCTAssertFalse(ok("https://api.example.com/x", "https://evil.example.net/x"))
+    XCTAssertFalse(ok("https://api.example.com/x", "https://api2.example.com/x"))
+    XCTAssertFalse(ok("https://api.example.com/x", "http://api.example.com/x"))
+    XCTAssertFalse(ok("http://localhost/x", "https://localhost/x"))
+    XCTAssertFalse(ok("https://api.example.com/x", "https://api.example.com:8443/x"))
+    XCTAssertFalse(RedirectGuard.allows(from: URL(string: "https://a.com"), to: nil))
+  }
+
+  func testRedirectToAnotherHostIsRefused() async throws {
+    let server = try TestHTTPServer(); defer { server.stop() }
+    server.set("/v1/chat/completions", .redirect("http://localhost:\(server.port)/v1/stolen"))
+    server.set("/v1/stolen", .body(json(["choices": [["message": ["content": "leaked"]]]])))
+    let e = CloudEndpoint(baseURL: "\(server.base)/v1", apiKey: "sk-secret-123456", model: "m", label: "Mine")
+    do { _ = try await CloudClient().chat(system: "s", user: "u", endpoint: e); XCTFail("a redirect to another host must fail") }
+    catch let err as CloudError {
+      guard case .network(let m) = err else { return XCTFail("\(err)") }
+      XCTAssertTrue(m.contains("redirect"), m)
+    }
+    XCTAssertEqual(server.requests.map(\.path), ["/v1/chat/completions"], "the other host was never asked")
+  }
+
+  func testRedirectToAnotherSchemeIsRefused() async throws {
+    let server = try TestHTTPServer(); defer { server.stop() }
+    server.set("/v1/audio/transcriptions", .redirect("https://127.0.0.1:\(server.port)/v1/audio/transcriptions"))
+    let e = CloudEndpoint(baseURL: "\(server.base)/v1", apiKey: "k", model: "m", requiresKey: false)
+    do { _ = try await CloudClient().transcribe([0.1], endpoint: e, language: nil); XCTFail() }
+    catch let err as CloudError { guard case .network = err else { return XCTFail("\(err)") } }
+    XCTAssertEqual(server.requests.count, 1)
+  }
+
+  func testRedirectOnTheSameHostIsFollowed() async throws {
+    let server = try TestHTTPServer(); defer { server.stop() }
+    server.set("/v1/chat/completions", .redirect("/v1/moved"))
+    server.set("/v1/moved", .body(json(["choices": [["message": ["content": "fine"]]]])))
+    let e = CloudEndpoint(baseURL: "\(server.base)/v1", apiKey: "k", model: "m", requiresKey: false)
+    let text = try await CloudClient().chat(system: "s", user: "u", endpoint: e)
+    XCTAssertEqual(text, "fine")
+  }
+
+  // MARK: empty transcripts
+
+  func testEmptyCloudTranscriptOfRealSpeechIsAFailure() {
+    XCTAssertTrue(CloudWire.isEmptyCloudFailure(cleaned: "", speechSeconds: 2.0))
+    XCTAssertTrue(CloudWire.isEmptyCloudFailure(cleaned: " \n", speechSeconds: 0.51))
+    XCTAssertFalse(CloudWire.isEmptyCloudFailure(cleaned: "", speechSeconds: 0.5), "half a second or less may really be a cough")
+    XCTAssertFalse(CloudWire.isEmptyCloudFailure(cleaned: "", speechSeconds: 0.2))
+    XCTAssertFalse(CloudWire.isEmptyCloudFailure(cleaned: "hello", speechSeconds: 3))
+    // the line the user sees
+    let line = CloudStatus.fallbackLine(.speech, CloudError.badResponse("empty transcript"))
+    XCTAssertEqual(line, "Cloud failed: unexpected reply (empty transcript). Used this Mac.")
+  }
+
+  // MARK: non-JSON replies
+
+  func testNonJSONSpeechReplyIsAFailure() async {
+    // a captive portal answers 200 with a login page; a proxy may answer 200 with plain text
+    for body in ["<html><body>Please log in to the Wi-Fi</body></html>", "Welcome to the hotel network", "[1,2,3]", ""] {
+      MockURLProtocol.reset { _, _ in .init(status: 200, body: Data(body.utf8)) }
+      do { _ = try await client().transcribe([0.1], endpoint: endpoint, language: nil); XCTFail("accepted: \(body)") }
+      catch { guard case .badResponse = error as? CloudError else { return XCTFail("\(error)") } }
+    }
+    MockURLProtocol.reset { _, _ in .init(status: 200, body: self.json(["text": "real transcript"])) }
+    let t = try? await client().transcribe([0.1], endpoint: endpoint, language: nil)
+    XCTAssertEqual(t, "real transcript")
   }
 }
