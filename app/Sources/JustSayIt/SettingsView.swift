@@ -112,6 +112,7 @@ struct SettingsView: View {
             }
           }
         }
+        LicenceSettingsView().id("licence")
         UpdatesSettingsView()
       }
       .padding(.horizontal, 28)

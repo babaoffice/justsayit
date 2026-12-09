@@ -123,10 +123,16 @@ enum CleanupBackend: Equatable {
 
 /// The saved choice. Settings live in UserDefaults; API keys only in the Keychain.
 final class ModelConfig: ObservableObject {
-  static let shared = ModelConfig()
+  static let shared = ModelConfig(defaults: .standard, entitlements: .shared)
 
   private let defaults: UserDefaults
-  init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+  /// What this copy may use: Cloud API and Your server need the paid key unlock (or a beta build). See Entitlements.swift.
+  /// A config on its own UserDefaults suite (the preview, the self-checks) gets entitlements on that same suite.
+  let entitlements: Entitlements
+  init(defaults: UserDefaults = .standard, entitlements: Entitlements? = nil) {
+    self.defaults = defaults
+    self.entitlements = entitlements ?? Entitlements(defaults: defaults)
+  }
 
   enum Key {
     static let mode = "recognitionMode"             // RecognitionMode raw value

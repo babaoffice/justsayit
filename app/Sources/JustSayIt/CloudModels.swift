@@ -37,7 +37,10 @@ extension ModelConfig {
 
   /// What one dictation in `mode` may send out. nil = everything stays on this Mac (the default; no Keychain read).
   /// Raw mode has no cleanup, so its plan never has a cleanup endpoint.
+  /// Cloud API and Your server need the paid unlock (`entitlements.hasBYOK`; beta builds are unlocked). Locked = nil here,
+  /// so the dictation runs on this Mac like in the default mode: a dictation is never lost to the paywall.
   func cloudPlan(for mode: Mode) -> CloudPlan? {
+    guard entitlements.hasBYOK else { return nil }
     var speech: CloudEndpoint?
     switch self.mode {
     case .local: break
@@ -54,6 +57,7 @@ extension ModelConfig {
   /// thread must never wait on that. Local recognition + local cleanup returns nil at once without a hop.
   func cloudPlanInBackground(for mode: Mode) async -> CloudPlan? {
     if self.mode == .local, cleanup == .local { return nil }
+    if !entitlements.hasBYOK { return nil }   // locked: no Keychain read, no hop
     return await Task.detached(priority: .userInitiated) { [self] in cloudPlan(for: mode) }.value
   }
 
@@ -62,6 +66,7 @@ extension ModelConfig {
   /// `localizedDescription` is a short sentence ("HTTP 401: Incorrect API key provided").
   /// Cleanup has no server target (the server is for speech only).
   func testConnection(_ kind: ConnectionKind, target: ConnectionTarget, client: CloudClient = CloudClient()) async -> Result<String, Error> {
+    guard entitlements.hasBYOK else { return .failure(CloudError.network("Locked: unlock your own key first (Settings > Licence)")) }
     let endpoint: CloudEndpoint
     switch (kind, target) {
     case (.speech, .provider(let p)):

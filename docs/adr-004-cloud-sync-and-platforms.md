@@ -110,7 +110,7 @@ Kenny replaced all earlier prices (sections 1 and 6 above, and the 2026-12-08 ev
 | Tier | Price | What it is |
 |---|---|---|
 | **Local** | **Free** | Recognition and tidy-up run on the user's computer, Mac or Windows, **no device limit**. Requirements line: "Uses about 2 GB of memory and 3 GB of disk for the models" (measured: peak footprint 1.9 GB, models 3.1 GB). |
-| **Bring your own key (BYOK)** | **US$1, one time** | Unlocks Cloud API mode (own OpenAI / Groq / Gemini / DeepSeek / OpenRouter / Qwen / GLM / Doubao / Ollama / any OpenAI-compatible key) and "Your server" mode, for recognition and tidy-up. The user pays the provider directly; JustSayIt never sees usage or audio. |
+| **Bring your own key (BYOK)** | **US$1 a month, billed yearly (US$12/year), auto-renewing** (changed from one-time on 2026-12-09; offline-checked signed licence with an end date, renewed quietly, see beta/README.md) | Unlocks Cloud API mode (own OpenAI / Groq / Gemini / DeepSeek / OpenRouter / Qwen / GLM / Doubao / Ollama / any OpenAI-compatible key) and "Your server" mode, for recognition and tidy-up. The user pays the provider directly; JustSayIt never sees usage or audio. |
 | **JustSayIt Cloud** | **US$5 a month, billed yearly (US$60/year)** | Unlimited use, every device including phones, nothing to set up, bigger models (and nicer formatting such as lists and paragraphs, mentioned as a Cloud benefit). |
 
 No more "Desktop licence", "2 devices" limit, "pay once" for the desktop app, or "yearly Cloud includes Desktop" (the PROPOSAL marker is gone).

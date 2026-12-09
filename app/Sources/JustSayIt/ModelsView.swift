@@ -150,12 +150,16 @@ struct ModelsView: View {
 
 private struct ModelsContent: View {
   @ObservedObject var config: ModelConfig
+  @ObservedObject private var entitlements: Entitlements
   @StateObject private var vm: ModelsModel
   @State private var active = true
+  /// The "Unlock your own key" sheet, shown when a locked choice is picked.
+  @State private var paywall = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(config: ModelConfig, live: Bool, onTest: @escaping ConnectionTester) {
     self.config = config
+    self.entitlements = config.entitlements
     _vm = StateObject(wrappedValue: ModelsModel(config: config, live: live, onTest: onTest))
   }
 
@@ -168,13 +172,13 @@ private struct ModelsContent: View {
           SectionHeader(symbol: "waveform", title: "Speech recognition", detail: "Pick where your voice is recognised.",
                         titleRole: .section)
             .padding(.top, 6)
-          ModeCardsRow(config: config)
+          ModeCardsRow(config: config, onLocked: { paywall = true })
           modeSettings.id("mode-settings")
 
           SectionHeader(symbol: "wand.and.stars", title: "Tidy-up (AI cleanup)",
                         detail: "Adds punctuation and smooths the wording after your voice is recognised.", titleRole: .section)
             .padding(.top, 14)
-          CleanupSettings(config: config, vm: vm).id("cleanup")
+          CleanupSettings(config: config, vm: vm, onLocked: { paywall = true }).id("cleanup")
           VStack(alignment: .leading, spacing: 4) {
             Label("Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
             Label("“Run again” in History and the Voice check use the recognition you chose here.", systemImage: "arrow.triangle.2.circlepath")
@@ -197,10 +201,28 @@ private struct ModelsContent: View {
         }
       }
     }
+    .sheet(isPresented: $paywall) {
+      PaywallSheet(entitlements: entitlements, live: vm.live) { paywall = false }
+    }
     // Stop the diagram animations while the window is hidden or fully covered.
     .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
       guard let w = note.object as? NSWindow, w.canBecomeMain else { return }
       active = w.occlusionState.contains(.visible)
+    }
+  }
+
+  /// Shown when a cloud mode is saved but the key unlock is missing (a licence that ran out, or a build without the beta
+  /// unlock): dictation then runs on this Mac.
+  @ViewBuilder private var lockedNotice: some View {
+    if !entitlements.hasBYOK {
+      HStack(alignment: .center, spacing: 10) {
+        Label("Locked. Until you unlock your own key, dictation runs on this Mac.", systemImage: "lock.fill")
+          .textRole(.support, color: Theme.danger, weight: .medium)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 8)
+        Button("Unlock") { paywall = true }.buttonStyle(PillButtonStyle(kind: .primary, filled: true))
+      }
+      ThemeDivider()
     }
   }
 
@@ -213,6 +235,7 @@ private struct ModelsContent: View {
       }
     case .cloudAPI:
       SettingsCard {
+        lockedNotice
         SectionHeader(symbol: "cloud", title: "Cloud provider",
                       detail: "Pick the service you have an account with. Your voice goes from this Mac straight to it.")
         ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
@@ -224,6 +247,7 @@ private struct ModelsContent: View {
       }
     case .server:
       SettingsCard {
+        lockedNotice
         SectionHeader(symbol: "server.rack", title: "Your server",
                       detail: "Any server with an OpenAI-style /audio/transcriptions, such as a self-hosted Whisper.")
         ServerFields()
@@ -237,6 +261,15 @@ private struct ModelsContent: View {
 private struct CleanupSettings: View {
   @ObservedObject var config: ModelConfig
   @ObservedObject var vm: ModelsModel
+  @ObservedObject private var entitlements: Entitlements
+  let onLocked: () -> Void
+
+  init(config: ModelConfig, vm: ModelsModel, onLocked: @escaping () -> Void) {
+    self.config = config
+    self.vm = vm
+    self.entitlements = config.entitlements
+    self.onLocked = onLocked
+  }
 
   private var chosen: ModelProvider? {
     if case .provider(let p) = config.cleanup { return p }
@@ -252,13 +285,23 @@ private struct CleanupSettings: View {
             .foregroundStyle(chosen == nil ? Theme.blueText : Theme.ink)
         }
         ForEach(ModelProvider.allCases.filter(\.supportsCleanup)) { p in
-          ProviderTile(label: p.label, selected: chosen == p, action: { config.cleanup = .provider(p) }) {
+          ProviderTile(label: p.label, caption: entitlements.hasBYOK ? nil : "Locked", selected: chosen == p,
+                       action: { if entitlements.hasBYOK { config.cleanup = .provider(p) } else { onLocked() } }) {
             ProviderLogo(provider: p, size: 26, color: chosen == p ? Theme.blueText : Theme.ink)
           }
         }
       }
       ThemeDivider()
       if let p = chosen {
+        if !entitlements.hasBYOK {
+          HStack(alignment: .center, spacing: 10) {
+            Label("Locked. Until you unlock your own key, tidy-up runs on this Mac.", systemImage: "lock.fill")
+              .textRole(.support, color: Theme.danger, weight: .medium)
+              .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("Unlock", action: onLocked).buttonStyle(PillButtonStyle(kind: .primary, filled: true))
+          }
+        }
         Label("The recognised text (not your voice) and your dictionary words go to \(p.label) to be tidied up.", systemImage: "arrow.up.forward.circle")
           .textRole(.support, color: Theme.ink2)
           .fixedSize(horizontal: false, vertical: true)

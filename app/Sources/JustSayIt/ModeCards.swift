@@ -19,7 +19,16 @@ private let diagramDark = Color(light: 0x101827, dark: 0x2B3347)
 /// Three cards in a row; when the window is too narrow they stack.
 struct ModeCardsRow: View {
   @ObservedObject var config: ModelConfig
+  @ObservedObject private var entitlements: Entitlements
+  /// Called instead of switching when a locked mode (Cloud API, Your server) is picked: the page shows the paywall.
+  let onLocked: () -> Void
   @State private var width: CGFloat = 1000
+
+  init(config: ModelConfig, onLocked: @escaping () -> Void = {}) {
+    self.config = config
+    self.entitlements = config.entitlements
+    self.onLocked = onLocked
+  }
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -40,8 +49,10 @@ struct ModeCardsRow: View {
 
   private func card(_ m: RecognitionMode, wide: Bool) -> some View {
     // Narrow columns wrap the headline to two lines: reserve them so the three diagrams line up.
-    ModeCard(mode: m, selected: config.mode == m, reserveHeadline: wide && width < 780) {
+    let locked = m != .local && !entitlements.hasBYOK
+    return ModeCard(mode: m, selected: config.mode == m, locked: locked, reserveHeadline: wide && width < 780) {
       guard config.mode != m else { return }
+      if locked { onLocked(); return }
       config.mode = m
     }
     .frame(minWidth: wide ? 210 : nil, idealWidth: wide ? 210 : nil, maxWidth: .infinity, maxHeight: wide ? .infinity : nil)
@@ -51,6 +62,8 @@ struct ModeCardsRow: View {
 struct ModeCard: View {
   let mode: RecognitionMode
   let selected: Bool
+  /// Needs the paid key unlock (shows a small lock).
+  var locked = false
   /// Reserve two lines for the headline so the diagrams of cards side by side line up.
   let reserveHeadline: Bool
   let action: () -> Void
@@ -66,6 +79,9 @@ struct ModeCard: View {
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(selected ? Theme.blueText : Theme.ink2)
           Text(mode.title).textRole(.support, color: selected ? Theme.blueText : Theme.ink2, weight: .semibold)
+          if locked {
+            Image(systemName: "lock.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.ink3)
+          }
           Spacer(minLength: 4)
           if selected {
             Text("Selected")

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import JSICore
 
@@ -208,6 +209,47 @@ enum SelfChecks {
       sem.wait()
       return ok
     }())
+
+    // Paid unlock (throwaway suite and a throwaway key; the real licence key and settings are never touched)
+    do {
+      let signer = Curve25519.Signing.PrivateKey()
+      func licence(_ json: String) -> String {
+        let bytes = Data(json.utf8)
+        return License.base64URLEncode(bytes) + "." + License.base64URLEncode(try! signer.signature(for: bytes))
+      }
+      let day = 86_400.0
+      let nowSec = Int(Date().timeIntervalSince1970)
+      let eSuite = "justsayit.selfcheck.ent.\(UUID().uuidString)"
+      let eDefaults = UserDefaults(suiteName: eSuite)!
+      defer { eDefaults.removePersistentDomain(forName: eSuite) }
+      let locked = Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: signer.publicKey)
+      check("entitlements: nothing saved and no beta flag = locked", !locked.hasBYOK && locked.licenceState == .none)
+      check("entitlements: beta unlock opens everything", Entitlements(defaults: eDefaults, betaUnlock: true, publicKey: signer.publicKey).hasBYOK)
+      check("entitlements: garbage is refused and nothing is saved", {
+        if case .failure = locked.setLicence("garbage") { return !locked.hasBYOK && locked.licenceText == nil }
+        return false
+      }())
+      let good = licence(#"{"v":1,"id":"lic_t","entitlements":["byok"],"issued":1,"expires":\#(nowSec + 100 * 86_400),"customer":"cus_t","subscription":"sub_t"}"#)
+      check("entitlements: a good licence unlocks", { if case .success = locked.setLicence(good) { return locked.hasBYOK && locked.licenceGrantsBYOK }; return false }())
+      check("cloud plan: locked config returns nil even in Cloud API mode", {
+        let lockedCfg = ModelConfig(defaults: cfgDefaults, entitlements: Entitlements(defaults: cfgDefaults, betaUnlock: false, publicKey: signer.publicKey))
+        lockedCfg.mode = .cloudAPI
+        lockedCfg.cleanup = .provider(.openai)
+        defer { lockedCfg.mode = .local; lockedCfg.cleanup = .local }
+        return lockedCfg.cloudPlan(for: .spoken) == nil && lockedCfg.cloudPlan(for: .raw) == nil
+      }())
+      let past = Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: signer.publicKey, now: { Date().addingTimeInterval(200 * day) })
+      check("entitlements: past its end the same licence is locked and shown as expired", !past.hasBYOK && { if case .expired = past.licenceState { return true }; return false }())
+      locked.removeLicence()
+      check("entitlements: Remove locks again", !locked.hasBYOK && locked.licenceText == nil)
+      let old = licence(#"{"v":1,"id":"lic_o","entitlements":["byok"],"issued":1,"expires":\#(nowSec - 10)}"#)
+      check("entitlements: an expired licence cannot be added", { if case .failure(.expired) = locked.setLicence(old) { return !locked.hasBYOK }; return false }())
+      let forever = licence(#"{"v":1,"id":"lic_f","entitlements":["byok"],"issued":1}"#)
+      _ = locked.setLicence(forever)
+      check("entitlements: a licence without an end date does not expire", Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: signer.publicKey, now: { Date().addingTimeInterval(9_000 * day) }).hasBYOK)
+      let other = Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: Curve25519.Signing.PrivateKey().publicKey)
+      check("entitlements: a licence signed by another key is locked", !other.hasBYOK)
+    }
 
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
     return failures == 0 ? 0 : 1

@@ -115,6 +115,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     engine.start()
     AppUpdater.shared.start()   // Sparkle: the daily check starts here (not in the preview, which must stay offline)
+    LicenseRefresher.shared.start()   // a subscription licence near its end is renewed quietly (never without a saved licence)
+  }
+
+  /// `justsayit://license?key=…` (the "Open in JustSayIt" button on the page shown after buying) saves the licence.
+  /// Other URLs, the preview and the update-test copy are ignored. The key is never logged.
+  func application(_ application: NSApplication, open urls: [URL]) {
+    guard preview == nil, !AppUpdater.isUpdateTestCopy else { return }
+    for url in urls {
+      guard let key = License.key(fromURL: url), key.utf8.count <= License.maxLength else { continue }
+      LicenceActivation.handle(link: key)
+    }
   }
 
   /// Makes `key` the live dictation key (no restart). Returns a sentence when the system refuses it.

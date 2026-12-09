@@ -8,6 +8,9 @@
 # In-app updates (Sparkle 2): Sparkle.framework is embedded and signed inside-out; Info.plist gets the feed URL
 # (SUFeedURL, built from ~/.config/justsayit/update.key), the EdDSA public key (tools/sparkle-public-key.txt) and the
 # check settings. Test builds: JSI_BUNDLE_ID=<id ending .updatetest>, JSI_FEED_URL=<url>, JSI_TEST_AUTOINSTALL=1 (tools/release.sh passes them on).
+# Paid unlock ("Your key", a yearly subscription): JSI_BETA_UNLOCK=1 (the default, for now) builds an app where every user is
+# unlocked, so each beta build stays fully open. JSI_BETA_UNLOCK=0 builds the paywall version: Cloud API and Your server
+# then need a licence (Entitlements.swift). The flag goes into Info.plist as JSIBetaUnlock.
 # The app holds only code (about 40 MB). The speech models (about 3.3 GB) download on first run.
 # Signing (see docs/release-signing.md): by default ad hoc. SIGN_IDENTITY="<certificate name>" signs with that
 # certificate instead (a local self-signed one from tools/make-local-cert.sh, or a Developer ID Application one).
@@ -27,6 +30,15 @@ while [ $# -gt 0 ]; do
 done
 case "$VERSION" in [0-9]*.[0-9]*) ;; *) echo "version \"$VERSION\" is not like 0.5.0" >&2; exit 2 ;; esac
 BUNDLE_ID="${JSI_BUNDLE_ID:-com.kennylim.justsayit}"
+BETA_UNLOCK="${JSI_BETA_UNLOCK:-1}"
+case "$BETA_UNLOCK" in 1) BETA_UNLOCK_PLIST="<true/>" ;; 0) BETA_UNLOCK_PLIST="<false/>" ;; *) echo "JSI_BETA_UNLOCK must be 1 or 0" >&2; exit 2 ;; esac
+echo "Beta unlock: $([ "$BETA_UNLOCK" = 1 ] && echo "ON (every user unlocked)" || echo "OFF (paywall applies)")"
+# The justsayit:// link (licence page > "Open in JustSayIt") belongs to the real app only: a test copy with another bundle
+# ID (e.g. the update test) must not take the scheme over.
+URL_PLIST=""
+if [ "$BUNDLE_ID" = "com.kennylim.justsayit" ]; then
+  URL_PLIST="  <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>$BUNDLE_ID.licence</string><key>CFBundleURLSchemes</key><array><string>justsayit</string></array></dict></array>"
+fi
 if [ "$BUNDLE_ID" != "com.kennylim.justsayit" ] && [ "$INSTALL" = 1 ]; then
   echo "a build with another bundle ID ($BUNDLE_ID) is never installed over ~/Applications/JustSayIt.app: use --no-install" >&2; exit 2
 fi
@@ -133,6 +145,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>JSIBetaUnlock</key>$BETA_UNLOCK_PLIST
+$URL_PLIST
   <key>NSMicrophoneUsageDescription</key><string>JustSayIt listens while you hold the push-to-talk key, to turn your speech into text.</string>
 $UPDATE_PLIST
 </dict></plist>

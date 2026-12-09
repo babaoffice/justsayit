@@ -1,0 +1,18 @@
+{
+  "note": "TEST ONLY. A throwaway key pair, not the real licence key. Signed in JS (src/license.js), verified in Swift (LicenseTests.swift) and in JS (license.test.js).",
+  "testPrivateKeyPkcs8": "MC4CAQAwBQYDK2VwBCIEIERWkE4QrCz+MqC801VlbpMGPAr4V7tZGOT70sqGq0Sn",
+  "testPublicKey": "f3kWFGHoHVTOJePB7PeIILMLJNhuS565HRVRb4OpSK4=",
+  "payload": {
+    "id": "lic_0123456789ab",
+    "email": "buyer@example.com",
+    "entitlements": [
+      "byok"
+    ],
+    "issued": 1770000000,
+    "expires": 1801536000,
+    "customer": "cus_TEST0123456789",
+    "subscription": "sub_TEST0123456789",
+    "checkout": "cs_test_a1B2c3D4e5F6g7H8i9J0"
+  },
+  "licence": "eyJ2IjoxLCJpZCI6ImxpY18wMTIzNDU2Nzg5YWIiLCJlbWFpbCI6ImJ1eWVyQGV4YW1wbGUuY29tIiwiZW50aXRsZW1lbnRzIjpbImJ5b2siXSwiaXNzdWVkIjoxNzcwMDAwMDAwLCJleHBpcmVzIjoxODAxNTM2MDAwLCJjdXN0b21lciI6ImN1c19URVNUMDEyMzQ1Njc4OSIsInN1YnNjcmlwdGlvbiI6InN1Yl9URVNUMDEyMzQ1Njc4OSIsImNoZWNrb3V0IjoiY3NfdGVzdF9hMUIyYzNENGU1RjZnN0g4aTlKMCJ9.SMwIJzdcaqK2-efUzSCn1M-tltLwPZhoXf3mI5wV0eTagkzfW9A5xRz0rfTWO78rwj6B0QOlwcWR4uNiVcJfAg"
+}
