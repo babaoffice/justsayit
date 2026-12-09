@@ -52,27 +52,20 @@ struct SettingsView: View {
 
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("After pasting, show the result").textRole(.body, weight: .semibold)
-              Text("A small card with the text and Copy, gone after a few seconds. If a paste can't land, the card always stays until you close it.")
-                .textRole(.support, color: Theme.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+            SectionHeader(symbol: "text.bubble", title: "After pasting, show the result",
+                          detail: "A small card with the text and Copy, gone after a few seconds. If a paste can't land, the card always stays until you close it.")
             Spacer(minLength: 8)
             ThemeSegmented(options: [(true, "Briefly"), (false, "Never")], selection: $showCard, width: 170)
           }
           ThemeDivider()
           HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Result card position").textRole(.body, weight: .semibold)
-              Text("The centre of the screen, or just above the bottom edge.")
-                .textRole(.support, color: Theme.ink2)
-            }
+            SectionHeader(symbol: "rectangle.bottomthird.inset.filled", title: "Result card position",
+                          detail: "The centre of the screen, or just above the bottom edge.")
             Spacer(minLength: 8)
             ThemeSegmented(options: [("centre", "Centre"), ("bottom", "Bottom")], selection: $cardPosition, width: 170)
           }
           ThemeDivider()
-          ToggleRow(title: "Launch at login",
+          ToggleRow(symbol: "power", title: "Launch at login",
                     detail: login.note ?? "Start JustSayIt in the menu bar when you log in.",
                     isOn: Binding(get: { model.live ? login.enabled : previewLaunchAtLogin },
                                   set: { if model.live { login.set($0) } else { previewLaunchAtLogin = $0 } }),
@@ -81,17 +74,10 @@ struct SettingsView: View {
 
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Keep history").textRole(.body, weight: .semibold)
-              Text("Results are saved on this Mac only, never synced or uploaded.")
-                .textRole(.support, color: Theme.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-              if history.retention == .memoryOnly {
-                Text("Daily word counts still kept for Insights")
-                  .textRole(.support, color: Theme.ink2)
-                  .fixedSize(horizontal: false, vertical: true)
-              }
-            }
+            SectionHeader(symbol: "clock.arrow.circlepath", title: "Keep history",
+                          detail: history.retention == .memoryOnly
+                            ? "Results are saved on this Mac only, never synced or uploaded. Daily word counts still kept for Insights"
+                            : "Results are saved on this Mac only, never synced or uploaded.")
             Spacer(minLength: 8)
             RetentionPicker()
           }
@@ -101,11 +87,8 @@ struct SettingsView: View {
 
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Your data").textRole(.body, weight: .semibold)
-              Text("History, statistics and the dictionary live in one private folder.")
-                .textRole(.support, color: Theme.ink2)
-            }
+            SectionHeader(symbol: "folder", title: "Your data",
+                          detail: "History, statistics and the dictionary live in one private folder.")
             Spacer(minLength: 8)
             Button { NSWorkspace.shared.activateFileViewerSelecting([JSIPaths.supportDirectory]) } label: {
               Label("Open data folder", systemImage: "folder")
@@ -115,11 +98,8 @@ struct SettingsView: View {
           }
           ThemeDivider()
           HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Reset statistics").textRole(.body, weight: .semibold)
-              Text("Sets the totals, streaks and activity map back to zero. History is not touched.")
-                .textRole(.support, color: Theme.ink2)
-            }
+            SectionHeader(symbol: "arrow.counterclockwise", title: "Reset statistics",
+                          detail: "Sets the totals, streaks and activity map back to zero. History is not touched.", tint: .danger)
             Spacer(minLength: 8)
             if confirmingReset {
               HStack(spacing: 8) {
@@ -168,7 +148,7 @@ struct KeepRecordingsCard: View {
 
   var body: some View {
     SettingsCard {
-      ToggleRow(title: "Keep recordings", detail: detail,
+      ToggleRow(symbol: "waveform", title: "Keep recordings", detail: detail,
                 isOn: Binding(get: { history.keepRecordings }, set: choose))
       if usage.count > 0 || asking {
         Text(usageLine).textRole(.support, color: Theme.ink3)
@@ -226,6 +206,8 @@ struct SettingsCard<Content: View>: View {
 }
 
 struct ToggleRow: View {
+  var symbol: String?
+  var tint: IconTint = .blue
   let title: String
   let detail: String
   @Binding var isOn: Bool
@@ -233,10 +215,15 @@ struct ToggleRow: View {
 
   var body: some View {
     HStack(alignment: .center, spacing: 16) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title).textRole(.body, weight: .semibold)
-        Text(detail).textRole(.support, color: warn ? Theme.danger : Theme.ink2)
-          .fixedSize(horizontal: false, vertical: true)
+      if let symbol {
+        SectionHeader(symbol: symbol, title: title, detail: detail, tint: warn ? .danger : tint,
+                      detailColor: warn ? Theme.danger : Theme.ink2)
+      } else {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(title).textRole(.body, weight: .semibold)
+          Text(detail).textRole(.support, color: warn ? Theme.danger : Theme.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       Spacer(minLength: 8)
       Toggle("", isOn: $isOn)

@@ -1,0 +1,15 @@
+Provider logos used on the Models page
+=====================================
+
+Source:   the npm package "simple-icons" 16.40.0 (https://simpleicons.org, https://github.com/simple-icons/simple-icons)
+Licence:  CC0 1.0 Universal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
+Files:    googlegemini.svg  deepseek.svg  openrouter.svg  qwen.svg  ollama.svg
+          Copied unchanged from node_modules/simple-icons/icons/. The app draws them as one-colour template images
+          (tinted with the app's own colours); the files themselves are not edited.
+
+Trademarks: the logos are trademarks of their owners (Google, DeepSeek, OpenRouter, Alibaba Cloud / Qwen, Ollama).
+They are shown only to identify the service a user can connect with their own account. JustSayIt is not affiliated
+with or endorsed by any of them. This is the notice simple-icons asks its users to keep (its DISCLAIMER.md).
+
+Not bundled (no logo in simple-icons, or none we may use): OpenAI, Groq, Zhipu GLM, Doubao. These get a plain
+monogram tile drawn in code (ProviderIcons.swift). "OpenAI compatible" uses an SF Symbol.

@@ -84,6 +84,9 @@ done < <(find "$SPARKLE_FW/Versions" -type f -print0)
 cp -R "$BIN/JSICore_JSICore.bundle" "$APP/Contents/Resources/JSICore_JSICore.bundle"
 cp Resources/Icon/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Icon/MenuBarTemplate.png Resources/Icon/MenuBarTemplate@2x.png "$APP/Contents/Resources/"
+# Provider logos for the Models page (simple-icons, CC0; see Resources/ProviderIcons/LICENSE.txt), loaded with Bundle.main.
+mkdir -p "$APP/Contents/Resources/ProviderIcons"
+cp Resources/ProviderIcons/*.svg Resources/ProviderIcons/LICENSE.txt "$APP/Contents/Resources/ProviderIcons/"
 
 # In-app update settings. The feed URL carries the update key (a light gate, see the beta site's worker). The key stays
 # out of the repository (~/.config/justsayit/update.key); the Ed25519 PUBLIC key is in tools/sparkle-public-key.txt (public by

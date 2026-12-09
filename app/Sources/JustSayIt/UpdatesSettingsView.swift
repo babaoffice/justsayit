@@ -18,12 +18,9 @@ struct UpdatesSettingsView: View {
   var body: some View {
     SettingsCard {
       HStack(alignment: .center, spacing: 16) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Version \(AppUpdater.versionText)").textRole(.body, weight: .semibold)
-          Text(configured ? lastCheckText : "This build has no update feed, so it cannot update itself.")
-            .textRole(.support, color: configured ? Theme.ink2 : Theme.danger)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        SectionHeader(symbol: "arrow.down.app", title: "Version \(AppUpdater.versionText)",
+                      detail: configured ? lastCheckText : "This build has no update feed, so it cannot update itself.",
+                      tint: configured ? .blue : .danger, detailColor: configured ? Theme.ink2 : Theme.danger)
         Spacer(minLength: 8)
         Button { updater.checkNow() } label: {
           Label("Check now", systemImage: "arrow.triangle.2.circlepath")
@@ -32,7 +29,7 @@ struct UpdatesSettingsView: View {
         .disabled(!model.live || !configured || !updater.canCheck)
       }
       ThemeDivider()
-      ToggleRow(title: "Automatically check for updates",
+      ToggleRow(symbol: "clock", title: "Automatically check for updates",
                 detail: "Once a day. An update is only installed after you click Install.",
                 isOn: Binding(get: { model.live ? updater.automaticChecks : previewAutomatic },
                               set: { if model.live { updater.automaticChecks = $0 } else { previewAutomatic = $0 } }))

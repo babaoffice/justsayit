@@ -1,0 +1,459 @@
+import AppKit
+import SwiftUI
+
+// The Models page: where speech is recognised (three modes), the settings of the chosen mode, and what tidies the text up.
+// Everything is read and written through `ModelConfig`; API keys only through its Keychain functions. The preview hands in
+// a ModelConfig on a private UserDefaults suite and keeps keys in memory, so it never touches the real settings.
+
+// MARK: - connection test
+
+/// What the Test button checks.
+enum TestTarget: Hashable {
+  /// A provider's speech-to-text endpoint (Cloud API mode).
+  case speech(ModelProvider)
+  /// The user's own server (Server mode).
+  case server
+  /// A provider's chat endpoint, used for tidy-up.
+  case cleanup(ModelProvider)
+}
+
+/// Runs one connection test with the saved settings. On success return a short detail ("OK · 420 ms"); an empty string
+/// makes the page print "OK" with the time it measured itself. On failure throw / return the reason in plain words.
+typealias ConnectionTester = (TestTarget) async -> Result<String, Error>
+
+enum ConnectionTestError: LocalizedError {
+  case notConnected
+  var errorDescription: String? { "Not connected yet" }
+}
+
+enum TestOutcome: Equatable {
+  case running
+  case ok(String)
+  case failed(String)
+  /// The engine isn't wired in yet (neutral grey, not a red error).
+  case unavailable(String)
+}
+
+/// Which Keychain item: a provider's key, or the one for Server mode.
+enum KeyAccount: Hashable {
+  case provider(ModelProvider)
+  case server
+  var raw: String {
+    switch self {
+    case .provider(let p): return p.rawValue
+    case .server: return ModelConfig.serverKeyAccount
+    }
+  }
+}
+
+@MainActor
+final class ModelsModel: ObservableObject {
+  let config: ModelConfig
+  /// False in the preview: keys stay in memory, the Keychain is never read or written.
+  let live: Bool
+  let onTest: ConnectionTester
+  @Published private(set) var outcomes: [TestTarget: TestOutcome] = [:]
+  private var memoryKeys: [String: String] = [:]
+
+  init(config: ModelConfig, live: Bool, onTest: @escaping ConnectionTester) {
+    self.config = config
+    self.live = live
+    self.onTest = onTest
+    if !live, CommandLine.arguments.contains("--preview-keysaved") {   // preview only
+      for p in ModelProvider.allCases { memoryKeys[p.rawValue] = "sk-preview" }
+    }
+  }
+
+  func hasKey(_ a: KeyAccount) -> Bool {
+    if live { return !(APIKeyStore.read(service: ModelConfig.keychainService, account: a.raw) ?? "").isEmpty }
+    return memoryKeys[a.raw] != nil
+  }
+
+  func setKey(_ key: String?, for a: KeyAccount) {
+    let k = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    if live {
+      switch a {
+      case .provider(let p): config.setAPIKey(k, for: p)
+      case .server: config.setServerKey(k)
+      }
+    } else {
+      memoryKeys[a.raw] = k.isEmpty ? nil : k
+    }
+    objectWillChange.send()
+  }
+
+  func outcome(_ t: TestTarget) -> TestOutcome? { outcomes[t] }
+  func clear(_ t: TestTarget) { if outcomes[t] != .running { outcomes[t] = nil } }
+
+  func test(_ t: TestTarget) {
+    guard outcomes[t] != .running else { return }
+    outcomes[t] = .running
+    let start = Date()
+    Task { [onTest] in
+      let result = await onTest(t)
+      let ms = Int(Date().timeIntervalSince(start) * 1000)
+      switch result {
+      case .success(let detail): outcomes[t] = .ok(detail.isEmpty ? "OK · \(ms) ms" : detail)
+      case .failure(let error as ConnectionTestError): outcomes[t] = .unavailable(error.localizedDescription)
+      case .failure(let error): outcomes[t] = .failed(error.localizedDescription)
+      }
+    }
+  }
+}
+
+// MARK: - page
+
+struct ModelsView: View {
+  @EnvironmentObject var model: MainModel
+  /// The one-line swap for the engine: `ModelsView(onTest: { await engine.testConnection($0) })` in MainWindow.swift.
+  var onTest: ConnectionTester = ModelsView.notConnected
+
+  static let notConnected: ConnectionTester = { _ in .failure(ConnectionTestError.notConnected) }
+
+  var body: some View {
+    ModelsContent(config: model.config, live: model.live, onTest: onTest)
+  }
+}
+
+private struct ModelsContent: View {
+  @ObservedObject var config: ModelConfig
+  @StateObject private var vm: ModelsModel
+  @State private var active = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  init(config: ModelConfig, live: Bool, onTest: @escaping ConnectionTester) {
+    self.config = config
+    _vm = StateObject(wrappedValue: ModelsModel(config: config, live: live, onTest: onTest))
+  }
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          PageHeader(title: "Models", subtitle: "Where your voice is turned into text, and what tidies it up.")
+
+          SectionHeader(symbol: "waveform", title: "Speech recognition", detail: "Pick where your voice is recognised.",
+                        titleRole: .section)
+            .padding(.top, 6)
+          ModeCardsRow(config: config)
+          modeSettings.id("mode-settings")
+
+          SectionHeader(symbol: "wand.and.stars", title: "Tidy-up (AI cleanup)",
+                        detail: "Adds punctuation and smooths the wording after your voice is recognised.", titleRole: .section)
+            .padding(.top, 14)
+          CleanupSettings(config: config, vm: vm).id("cleanup")
+          Label("Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
+            .textRole(.support, color: Theme.ink3)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .environmentObject(vm)
+        .padding(.horizontal, 28)
+        .padding(.top, 44)
+        .padding(.bottom, 28)
+        .frame(maxWidth: 1040)
+        .frame(maxWidth: .infinity)
+      }
+      .environment(\.diagramsActive, active)
+      .onAppear {
+        // Preview only (`--preview-window models --preview-scroll=cleanup`).
+        if !vm.live, let id = LanguageSettingsView.previewArg("--preview-scroll=") {
+          DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { proxy.scrollTo(id, anchor: .top) }
+        }
+      }
+    }
+    // Stop the diagram animations while the window is hidden or fully covered.
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+      guard let w = note.object as? NSWindow, w.canBecomeMain else { return }
+      active = w.occlusionState.contains(.visible)
+    }
+  }
+
+  @ViewBuilder private var modeSettings: some View {
+    switch config.mode {
+    case .local:
+      SettingsCard {
+        SectionHeader(symbol: "cpu", title: "On this Mac",
+                      detail: "The models already on this Mac (SenseVoice and Whisper) do the work. Nothing to set up, and it works offline.")
+      }
+    case .cloudAPI:
+      SettingsCard {
+        SectionHeader(symbol: "cloud", title: "Cloud provider",
+                      detail: "Pick the service you have an account with. Your voice goes from this Mac straight to it.")
+        ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
+          config.speechProvider = $0
+        }
+        ThemeDivider()
+        ProviderFields(provider: config.speechProvider, purpose: .speech)
+          .id("speech-\(config.speechProvider.rawValue)")
+      }
+    case .server:
+      SettingsCard {
+        SectionHeader(symbol: "server.rack", title: "Your server",
+                      detail: "Any server with an OpenAI-style /audio/transcriptions, such as a self-hosted Whisper.")
+        ServerFields()
+      }
+    }
+  }
+}
+
+// MARK: - tidy-up
+
+private struct CleanupSettings: View {
+  @ObservedObject var config: ModelConfig
+  @ObservedObject var vm: ModelsModel
+
+  private var chosen: ModelProvider? {
+    if case .provider(let p) = config.cleanup { return p }
+    return nil
+  }
+
+  var body: some View {
+    SettingsCard {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10)], alignment: .leading, spacing: 10) {
+        ProviderTile(label: "This Mac", caption: "Default", selected: chosen == nil, action: { config.cleanup = .local }) {
+          Image(systemName: "laptopcomputer")
+            .font(.system(size: 21, weight: .regular))
+            .foregroundStyle(chosen == nil ? Theme.blueText : Theme.ink)
+        }
+        ForEach(ModelProvider.allCases.filter(\.supportsCleanup)) { p in
+          ProviderTile(label: p.label, selected: chosen == p, action: { config.cleanup = .provider(p) }) {
+            ProviderLogo(provider: p, size: 26, color: chosen == p ? Theme.blueText : Theme.ink)
+          }
+        }
+      }
+      ThemeDivider()
+      if let p = chosen {
+        Label("Your recognised text (not your voice) goes to \(p.label) to be tidied up.", systemImage: "arrow.up.forward.circle")
+          .textRole(.support, color: Theme.ink2)
+          .fixedSize(horizontal: false, vertical: true)
+        ProviderFields(provider: p, purpose: .cleanup)
+          .id("cleanup-\(p.rawValue)")
+      } else {
+        SectionHeader(symbol: "lock.shield", title: "On this Mac",
+                      detail: "The small model on this Mac tidies your text. Nothing leaves it.")
+      }
+    }
+  }
+}
+
+// MARK: - provider grid and fields
+
+private struct ProviderGrid: View {
+  let providers: [ModelProvider]
+  let selection: ModelProvider
+  let choose: (ModelProvider) -> Void
+
+  var body: some View {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: 10)], alignment: .leading, spacing: 10) {
+      ForEach(providers) { p in
+        ProviderTile(label: p.label, selected: selection == p, action: { choose(p) }) {
+          ProviderLogo(provider: p, size: 26, color: selection == p ? Theme.blueText : Theme.ink)
+        }
+      }
+    }
+  }
+}
+
+private enum FieldPurpose { case speech, cleanup }
+
+/// API key, base URL, model and Test for one provider. Base URL and model are saved as you type (empty = the default,
+/// shown as the placeholder); the key is saved with Save / Return, and then only shown as "Saved in Keychain".
+private struct ProviderFields: View {
+  let provider: ModelProvider
+  let purpose: FieldPurpose
+  @EnvironmentObject private var vm: ModelsModel
+  @State private var baseURL = ""
+  @State private var modelName = ""
+
+  private var target: TestTarget { purpose == .speech ? .speech(provider) : .cleanup(provider) }
+  private var defaultModel: String { purpose == .speech ? provider.defaultSpeechModel : provider.defaultCleanupModel }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      KeyField(account: .provider(provider), optional: !provider.needsKey, target: target,
+               hint: "Kept in the macOS Keychain on this Mac. The same key is used wherever you pick \(provider.label).")
+      FieldRow(label: "Base URL") {
+        ThemeField(placeholder: provider.defaultBaseURL.isEmpty ? "https://your-host/v1" : provider.defaultBaseURL, text: $baseURL)
+          .onChange(of: baseURL) { _, v in
+            let t = v.trimmingCharacters(in: .whitespaces)
+            guard (t.isEmpty ? provider.defaultBaseURL : t) != vm.config.baseURL(provider) else { return }   // nothing changed (the initial fill)
+            vm.config.setBaseURL(t, for: provider)
+            vm.clear(target)
+          }
+      }
+      FieldRow(label: "Model") {
+        ThemeField(placeholder: defaultModel.isEmpty ? (provider == .doubao ? "Your endpoint ID" : "Model name") : defaultModel, text: $modelName)
+          .onChange(of: modelName) { _, v in
+            let t = v.trimmingCharacters(in: .whitespaces)
+            let current = purpose == .speech ? vm.config.speechModel(provider) : vm.config.cleanupModel(provider)
+            guard (t.isEmpty ? defaultModel : t) != current else { return }
+            if purpose == .speech { vm.config.setSpeechModel(t, for: provider) } else { vm.config.setCleanupModel(t, for: provider) }
+            vm.clear(target)
+          }
+      }
+      TestRow(target: target)
+    }
+    .onAppear {
+      let url = vm.config.baseURL(provider)
+      baseURL = url == provider.defaultBaseURL ? "" : url
+      let m = purpose == .speech ? vm.config.speechModel(provider) : vm.config.cleanupModel(provider)
+      modelName = m == defaultModel ? "" : m
+    }
+  }
+}
+
+private struct ServerFields: View {
+  @EnvironmentObject private var vm: ModelsModel
+  @State private var url = ""
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      FieldRow(label: "Server URL") {
+        ThemeField(placeholder: "http://192.168.1.10:8000/v1", text: $url)
+          .onChange(of: url) { _, v in
+            let t = v.trimmingCharacters(in: .whitespaces)
+            guard t != vm.config.serverURL else { return }
+            vm.config.serverURL = t
+            vm.clear(.server)
+          }
+      }
+      KeyField(account: .server, optional: true, target: .server,
+               hint: "Only if your server asks for one. Kept in the macOS Keychain on this Mac.")
+      TestRow(target: .server)
+    }
+    .onAppear { url = vm.config.serverURL }
+  }
+}
+
+/// The API key row. Nothing secret is ever shown: once saved it reads "Saved in Keychain" with Replace and Remove.
+private struct KeyField: View {
+  let account: KeyAccount
+  let optional: Bool
+  let target: TestTarget
+  let hint: String
+  @EnvironmentObject private var vm: ModelsModel
+  @State private var draft = ""
+  @State private var replacing = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  private var saved: Bool { vm.hasKey(account) }
+
+  var body: some View {
+    FieldRow(label: optional ? "API key (optional)" : "API key", hint: hint) {
+      if saved && !replacing {
+        HStack(spacing: 10) {
+          Label("Saved in Keychain", systemImage: "checkmark.circle.fill")
+            .textRole(.support, color: Theme.greenText, weight: .medium)
+          Spacer(minLength: 8)
+          Button("Replace") { withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = true } }
+            .buttonStyle(PillButtonStyle(kind: .neutral))
+          Button("Remove") { vm.setKey(nil, for: account); vm.clear(target) }
+            .buttonStyle(PillButtonStyle(kind: .danger))
+        }
+        .frame(minHeight: 32)
+      } else {
+        HStack(spacing: 8) {
+          ThemeField(placeholder: "Paste your key", text: $draft, secure: true, onSubmit: save)
+          if replacing {
+            Button("Cancel") { draft = ""; withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = false } }
+              .buttonStyle(PillButtonStyle(kind: .neutral))
+          }
+          Button("Save", action: save)
+            .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
+            .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+      }
+    }
+  }
+
+  private func save() {
+    guard !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+    vm.setKey(draft, for: account)
+    vm.clear(target)
+    draft = ""
+    withAnimation(reduceMotion ? nil : Theme.feedback) { replacing = false }
+  }
+}
+
+/// "Test" and its result, inline: a green "OK · 420 ms" or the error in red.
+private struct TestRow: View {
+  let target: TestTarget
+  @EnvironmentObject private var vm: ModelsModel
+
+  var body: some View {
+    let outcome = vm.outcome(target)
+    HStack(spacing: 10) {
+      Button { vm.test(target) } label: { Label("Test", systemImage: "bolt.horizontal") }
+        .buttonStyle(PillButtonStyle(kind: .primary))
+        .disabled(outcome == .running)
+      switch outcome {
+      case .none: EmptyView()
+      case .running:
+        HStack(spacing: 6) {
+          ProgressView().controlSize(.small)
+          Text("Testing…").textRole(.support, color: Theme.ink2)
+        }
+      case .ok(let text):
+        Label(text, systemImage: "checkmark.circle.fill").textRole(.support, color: Theme.greenText, weight: .medium)
+      case .failed(let text):
+        Label(text, systemImage: "exclamationmark.triangle.fill").textRole(.support, color: Theme.danger, weight: .medium)
+          .fixedSize(horizontal: false, vertical: true)
+      case .unavailable(let text):
+        Label(text, systemImage: "info.circle").textRole(.support, color: Theme.ink3, weight: .medium)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.leading, FieldRow<EmptyView>.labelWidth + 12)
+    .animation(.easeOut(duration: 0.18), value: outcome)
+  }
+}
+
+/// A label on the left and the control on the right; an optional hint under the control.
+private struct FieldRow<Content: View>: View {
+  static var labelWidth: CGFloat { 124 }
+  let label: String
+  var hint: String?
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      Text(label)
+        .textRole(.support, color: Theme.ink2, weight: .semibold)
+        .frame(width: Self.labelWidth, height: 32, alignment: .leading)
+      VStack(alignment: .leading, spacing: 5) {
+        content
+        if let hint {
+          Text(hint).textRole(.support, color: Theme.ink3).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+}
+
+/// A text field in the app's look: a soft fill, a blue edge while it has focus.
+struct ThemeField: View {
+  let placeholder: String
+  @Binding var text: String
+  var secure = false
+  var onSubmit: (() -> Void)?
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    Group {
+      if secure {
+        SecureField(placeholder, text: $text).onSubmit { onSubmit?() }
+      } else {
+        TextField(placeholder, text: $text).onSubmit { onSubmit?() }
+      }
+    }
+    .textFieldStyle(.plain)
+    .textRole(.body)
+    .focused($focused)
+    .padding(.horizontal, 10)
+    .frame(height: 32)
+    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+      .stroke(focused ? Theme.blue : Theme.border, lineWidth: focused ? 1.5 : 1))
+  }
+}

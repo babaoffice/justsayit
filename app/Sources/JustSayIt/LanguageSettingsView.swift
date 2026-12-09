@@ -41,12 +41,8 @@ struct LanguageSettingsView: View {
   var body: some View {
     SettingsCard {
       HStack(alignment: .top, spacing: 16) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Languages you speak").textRole(.body, weight: .semibold)
-          Text("JustSayIt only picks from these. Choose Auto to detect all 99 languages.")
-            .textRole(.support, color: Theme.ink2)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        SectionHeader(symbol: "globe", title: "Languages you speak",
+                      detail: "JustSayIt only picks from these. Choose Auto to detect all 99 languages.")
         Spacer(minLength: 8)
         ThemeSegmented(options: [(false, "Auto"), (true, "My languages")], selection: Binding(get: { custom }, set: setCustom), width: 210)
       }
@@ -67,12 +63,8 @@ struct LanguageSettingsView: View {
 
       ThemeDivider()
       HStack(alignment: .center, spacing: 16) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Test my voice").textRole(.body, weight: .semibold)
-          Text("About a minute: read 3 short sentences. JustSayIt shows what Auto heard next to what your languages heard.")
-            .textRole(.support, color: Theme.ink2)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        SectionHeader(symbol: "mic", title: "Test my voice",
+                      detail: "About a minute: read 3 short sentences. JustSayIt shows what Auto heard next to what your languages heard.")
         Spacer(minLength: 8)
         Button { model.voiceCheckLanguages = voiceCheckSet } label: { Label("Test my voice", systemImage: "waveform") }
           .buttonStyle(PillButtonStyle(kind: .primary))

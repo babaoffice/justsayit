@@ -6,13 +6,14 @@ import SwiftUI
 // MARK: - model
 
 enum MainPage: String, CaseIterable, Identifiable {
-  case home, history, dictionary, settings
+  case home, history, dictionary, models, settings
   var id: String { rawValue }
   var title: String {
     switch self {
     case .home: return "Home"
     case .history: return "History"
     case .dictionary: return "Dictionary"
+    case .models: return "Models"
     case .settings: return "Settings"
     }
   }
@@ -21,6 +22,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     case .home: return "house"
     case .history: return "clock.arrow.circlepath"
     case .dictionary: return "character.book.closed"
+    case .models: return "brain"
     case .settings: return "gearshape"
     }
   }
@@ -55,6 +57,9 @@ final class MainModel: ObservableObject {
   let status: StatusModel
   let mode: ModeModel
   let keys: HotkeySettings
+  /// Recognition mode, providers and cleanup choice (Models page). The preview hands in its own, kept in a separate
+  /// UserDefaults suite, so nothing it does reaches the real settings or Keychain.
+  let config: ModelConfig
   /// False in the preview: nothing it does may reach the real data.
   let live: Bool
   /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
@@ -63,13 +68,14 @@ final class MainModel: ObservableObject {
   @Published var voiceCheckLanguages: [String]?
 
   init(history: HistoryStore, stats: StatsStore, vocab: VocabularyStore, status: StatusModel,
-       mode: ModeModel, keys: HotkeySettings, live: Bool) {
+       mode: ModeModel, keys: HotkeySettings, config: ModelConfig = .shared, live: Bool) {
     self.history = history
     self.stats = stats
     self.vocab = vocab
     self.status = status
     self.mode = mode
     self.keys = keys
+    self.config = config
     self.live = live
     // The preview never reads the real defaults: `--preview-firstrun` shows the card, `--preview-voicecheck=…` the check.
     showLanguageSetup = live ? !LanguagePreference.isSet() : CommandLine.arguments.contains("--preview-firstrun")
@@ -192,6 +198,7 @@ struct MainView: View {
     case .home: HomeView()
     case .history: HistoryView()
     case .dictionary: DictionaryView()
+    case .models: ModelsView()   // pass `onTest:` here to connect the engine's connection test
     case .settings: SettingsView()
     }
   }
@@ -329,7 +336,7 @@ extension PageHeader where Trailing == EmptyView {
 
 // MARK: - preview
 
-/// `JustSayIt --preview-window [home|history|dictionary|settings] [light|dark] [--snap=DIR] [--size=WxH]`
+/// `JustSayIt --preview-window [home|history|dictionary|models|settings] [light|dark] [--snap=DIR] [--size=WxH]`
 ///
 /// Opens the main window with made-up data held in memory only: the stores are in-memory copies, so
 /// `history.json`, `stats.json` and `vocab.txt` are never read or written. With `--snap=DIR` the window renders itself
@@ -370,7 +377,9 @@ enum MainWindowPreview {
     }
     if let snapDir {
       DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
-        snapshot(c, to: "\(snapDir)/\(dark ? "dark" : "light")-\(page.rawValue).png")
+        let tag = args.first { $0.hasPrefix("--snap-name=") }.map { "-" + $0.dropFirst(12) } ?? ""
+        snapshot(c, to: "\(snapDir)/\(dark ? "dark" : "light")-\(page.rawValue)\(tag).png")
+        UserDefaults(suiteName: previewSuite)?.removePersistentDomain(forName: previewSuite)
         exit(0)
       }
     }
@@ -388,6 +397,27 @@ enum MainWindowPreview {
     try? png.write(to: URL(fileURLWithPath: path))
     print("SNAP \(path)")
     fflush(stdout)
+  }
+
+  private static let previewSuite = "com.kennylim.justsayit.preview.\(getpid())"
+
+  /// The Models page's settings for a preview: a UserDefaults suite of its own (removed again when the snapshot is done),
+  /// never the real settings. `--preview-models=local|cloud|server`, `--preview-provider=groq`, `--preview-cleanup=local|gemini`.
+  private static func previewConfig() -> ModelConfig {
+    let d = UserDefaults(suiteName: previewSuite)!
+    d.removePersistentDomain(forName: previewSuite)
+    let c = ModelConfig(defaults: d)
+    func arg(_ prefix: String) -> String? { CommandLine.arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) } }
+    switch arg("--preview-models=") {
+    case "cloud": c.mode = .cloudAPI
+    case "server": c.mode = .server
+    default: break
+    }
+    if let p = arg("--preview-provider=").flatMap({ ModelProvider(rawValue: $0) }) { c.speechProvider = p }
+    if let raw = arg("--preview-cleanup=") {
+      if raw == "local" { c.cleanup = .local } else if let p = ModelProvider(rawValue: raw) { c.cleanup = .provider(p) }
+    }
+    return c
   }
 
   private static func sampleModel() -> MainModel {
@@ -431,7 +461,8 @@ enum MainWindowPreview {
     modeModel.persist = false
     return MainModel(history: history, stats: stats,
                      vocab: VocabularyStore(inMemory: ["JustSayIt", "Claude", "Claude Code", "ChatDaddy", "WhatsApp", "Dr.BaBa", "Kenny Lim", "Central", "BabaTerm"]),
-                     status: StatusModel { ("Ready", true) }, mode: modeModel, keys: HotkeySettings(persist: false), live: false)
+                     status: StatusModel { ("Ready", true) }, mode: modeModel, keys: HotkeySettings(persist: false),
+                     config: previewConfig(), live: false)
   }
 }
 

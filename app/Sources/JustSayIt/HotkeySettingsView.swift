@@ -37,13 +37,9 @@ struct HotkeySettingsView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text("Dictation key")
-        .font(.system(size: 15, weight: .semibold))
-      Text("Pick the key. How it starts and ends a recording is set under “Recording style” below. Esc cancels.")
-        .font(.system(size: 12))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 8)
+      SectionHeader(symbol: "keyboard", title: "Dictation key",
+                    detail: "Pick the key. How it starts and ends a recording is set under “Recording style” below. Esc cancels.")
+        .padding(.bottom, 10)
 
       ForEach(ModifierKey.allCases, id: \.self) { m in
         row(selected: settings.key == .modifier(m), action: { settings.stopRecording(); settings.select(.modifier(m)) }) {
@@ -105,14 +101,10 @@ struct HotkeySettingsView: View {
       }
       .padding(.top, 10)
 
-      Text("Recording style")
-        .font(.system(size: 15, weight: .semibold))
+      SectionHeader(symbol: "hand.tap", title: "Recording style",
+                    detail: "What the key does. Tap mode lets you type or switch windows while it records.")
         .padding(.top, 18)
-      Text("What the key does. Tap mode lets you type or switch windows while it records.")
-        .font(.system(size: 12))
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
       ForEach(RecordingStyle.allCases, id: \.self) { style in
         row(selected: settings.recordingStyle == style, action: { settings.recordingStyle = style }) {
           VStack(alignment: .leading, spacing: 1) {
