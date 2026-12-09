@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.7</title>
+      <pubDate>Wed, 09 Dec 2026 13:55:48 -0000</pubDate>
+      <sparkle:version>0.5.7</sparkle:version>
+      <sparkle:shortVersionString>0.5.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>A short welcome tour for new users.</li><li>News: see what changed in each version.</li><li>Improvement Program (invite only): share recordings and corrections.</li><li>Report a problem from the Help menu. Crash reports stay off unless you turn them on.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.7.zip" length="17935977" type="application/octet-stream" sparkle:edSignature="Ds3/3uv9K3jQtp7pu+y/ICzdq3GBruA84JuIUUf79siHRKsGbFdNduyOYFtOSh591V8TTYQz2qUiej6b8OvyCg=="/>
+    </item>
+    <item>
       <title>Version 0.5.6</title>
       <pubDate>Wed, 09 Dec 2026 11:32:21 -0000</pubDate>
       <sparkle:version>0.5.6</sparkle:version>

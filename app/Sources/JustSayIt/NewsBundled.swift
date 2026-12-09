@@ -3,6 +3,23 @@ let newsBundledJSON = #"""
 {
   "posts": [
     {
+      "id": "v0.5.7",
+      "version": "0.5.7",
+      "date": "2026-12-09",
+      "title": "Welcome tour, News and reports",
+      "bullets": [
+        "A short welcome tour for new users.",
+        "News: see what changed in each version.",
+        "Improvement Program (invite only): share recordings and corrections to help us improve.",
+        "Report a problem from the Help menu. Crash reports are off unless you turn them on."
+      ],
+      "tag": "release",
+      "link": {
+        "label": "Open Settings",
+        "url": "app:settings"
+      }
+    },
+    {
       "id": "v0.5.6",
       "version": "0.5.6",
       "date": "2026-12-09",
@@ -14,7 +31,10 @@ let newsBundledJSON = #"""
         "Closing the window with ⌘W keeps JustSayIt running."
       ],
       "tag": "release",
-      "link": { "label": "Open Plan page", "url": "app:plan" }
+      "link": {
+        "label": "Open Plan page",
+        "url": "app:plan"
+      }
     },
     {
       "id": "cloud-is-here",
@@ -27,7 +47,10 @@ let newsBundledJSON = #"""
         "Free and Your key stay just as they are."
       ],
       "tag": "news",
-      "link": { "label": "See plans", "url": "app:plan" }
+      "link": {
+        "label": "See plans",
+        "url": "app:plan"
+      }
     },
     {
       "id": "windows-beta",
@@ -40,7 +63,10 @@ let newsBundledJSON = #"""
         "Download it from the website."
       ],
       "tag": "news",
-      "link": { "label": "Open the website", "url": "https://justsayit-beta.justsayit.workers.dev/" }
+      "link": {
+        "label": "Open the website",
+        "url": "https://justsayit-beta.justsayit.workers.dev/"
+      }
     },
     {
       "id": "tip-hold-key",
@@ -53,7 +79,10 @@ let newsBundledJSON = #"""
         "Pick either in Settings, under Recording style. Esc cancels."
       ],
       "tag": "tip",
-      "link": { "label": "Open Settings", "url": "app:settings" }
+      "link": {
+        "label": "Open Settings",
+        "url": "app:settings"
+      }
     },
     {
       "id": "tip-dictionary",
@@ -65,7 +94,10 @@ let newsBundledJSON = #"""
         "JustSayIt spells them your way from then on."
       ],
       "tag": "tip",
-      "link": { "label": "Open Dictionary", "url": "app:dictionary" }
+      "link": {
+        "label": "Open Dictionary",
+        "url": "app:dictionary"
+      }
     },
     {
       "id": "v0.5.5",
@@ -78,7 +110,10 @@ let newsBundledJSON = #"""
         "Settings > Licence: buy, enter, manage or cancel in one place."
       ],
       "tag": "release",
-      "link": { "label": "Open Plan page", "url": "app:plan" }
+      "link": {
+        "label": "Open Plan page",
+        "url": "app:plan"
+      }
     },
     {
       "id": "v0.5.4",
@@ -105,7 +140,10 @@ let newsBundledJSON = #"""
         "Icons on every Settings section."
       ],
       "tag": "release",
-      "link": { "label": "Open Plan page", "url": "app:plan" }
+      "link": {
+        "label": "Open Plan page",
+        "url": "app:plan"
+      }
     },
     {
       "id": "v0.5.2",
@@ -118,7 +156,10 @@ let newsBundledJSON = #"""
         "A warning when History is set to keep nothing."
       ],
       "tag": "release",
-      "link": { "label": "Open History", "url": "app:history" }
+      "link": {
+        "label": "Open History",
+        "url": "app:history"
+      }
     },
     {
       "id": "v0.5.1",
@@ -132,7 +173,10 @@ let newsBundledJSON = #"""
         "New versions now arrive inside the app."
       ],
       "tag": "release",
-      "link": { "label": "Open History", "url": "app:history" }
+      "link": {
+        "label": "Open History",
+        "url": "app:history"
+      }
     },
     {
       "id": "v0.4.1",
