@@ -348,6 +348,39 @@ enum StoreChecks {
     check(rstore.ids() == [orphan], "unreadable history: recordings are kept")
     rstore.deleteAll()
 
+    // Notes on rows (for the test set): old files decode, and notes persist, clear and stay with their own row.
+    let nfile = tdir.appendingPathComponent("notes-history.json")
+    let oldJSON = """
+      {"version":1,"items":[{"id":"6F0F1E36-2B7A-4C55-9D3B-8D5C7B3E8A11","date":"2026-12-01T08:30:00Z","text":"old row","lang":"yue","mode":"spoken","speechSeconds":2.5}]}
+      """
+    try? Data(oldJSON.utf8).write(to: nfile)
+    let nh = HistoryStore(url: nfile, retention: .forever)
+    check(nh.items.count == 1 && nh.items[0].text == "old row", "an old history.json without notes still loads")
+    check(nh.items[0].trueLang == nil && nh.items[0].correctText == nil && nh.items[0].note == nil
+          && nh.items[0].annotatedAt == nil && !nh.items[0].hasAnnotation, "an old row has no note")
+    let rowId = nh.items[0].id
+    let when = Date(timeIntervalSince1970: 1_800_000_000)
+    check(nh.annotate(id: rowId, trueLang: "yue", correctText: "  new text ", note: " ChatDaddy was dropped ", at: when), "annotate finds the row")
+    check(nh.items[0].trueLang == "yue" && nh.items[0].correctText == "new text" && nh.items[0].note == "ChatDaddy was dropped"
+          && nh.items[0].annotatedAt == when && nh.annotatedItems.count == 1, "a note is stored (trimmed)")
+    nh.flush()
+    let nh2 = HistoryStore(url: nfile, retention: .forever)
+    check(nh2.items.first.map { $0.trueLang == "yue" && $0.correctText == "new text" && $0.note == "ChatDaddy was dropped"
+                                  && $0.annotatedAt == when } == true, "a note survives a restart")
+    let again = nh2.add(text: "run again", lang: "zh", mode: "spoken", speechSeconds: 1, rerunOf: rowId)!
+    check(nh2.items.first { $0.id == again }?.hasAnnotation == false, "a re-run row does not inherit the note")
+    check(!nh2.annotate(id: UUID(), trueLang: "en", correctText: nil, note: nil), "annotate on an unknown row does nothing")
+    nh2.annotate(id: rowId, trueLang: "  ", correctText: "", note: nil)
+    check(nh2.annotatedItems.isEmpty, "a note with nothing in it clears the row")
+    nh2.annotate(id: rowId, trueLang: "mixed", correctText: nil, note: nil)
+    check(nh2.clearAnnotation(id: rowId) && nh2.annotatedItems.isEmpty, "clear removes the note")
+    nh2.flush()
+    let nh3 = HistoryStore(url: nfile, retention: .forever)
+    check(nh3.items.count == 2 && nh3.annotatedItems.isEmpty, "a cleared note stays cleared after a restart")
+    let rawNotes = (try? String(contentsOf: nfile, encoding: .utf8)) ?? ""
+    check(!rawNotes.contains("trueLang") && !rawNotes.contains("annotatedAt"), "a row without a note writes no note keys")
+    nh3.clearAll(); nh3.flush()
+
     // In-memory stores never touch the disk.
     let st = StatsStore(url: nil, calendar: cal)
     st.record(words: 50, speechSeconds: 20, date: today)

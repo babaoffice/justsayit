@@ -11,10 +11,28 @@ struct HistoryItem: Identifiable, Codable, Equatable {
   var speechSeconds: Double
   /// Set on a "Run again" result: the id of the dictation whose recording it was made from (its audio is shared).
   var rerunOf: UUID?
+  // A note Kenny makes on a row (for a test set of mistakes). All optional, so an old `history.json` decodes unchanged.
+  // It belongs to this row only: a "Run again" result is a new row and starts without one.
+  /// What language it really was: yue, zh, en or mixed.
+  var trueLang: String?
+  /// What it should have said.
+  var correctText: String?
+  /// A one-line comment.
+  var note: String?
+  var annotatedAt: Date?
 
   /// The id the saved audio is stored under: this row's own, or the original's for a re-run.
   var audioKey: UUID { rerunOf ?? id }
   var isRerun: Bool { rerunOf != nil }
+  /// True when this row has a note.
+  var hasAnnotation: Bool { annotatedAt != nil || trueLang != nil || correctText != nil || note != nil }
+}
+
+/// The languages a note can say a row really was.
+enum AnnotationLanguage {
+  static let options: [(code: String, label: String)] = [("yue", "Cantonese"), ("zh", "Mandarin"), ("en", "English"), ("mixed", "Mixed")]
+
+  static func label(_ code: String?) -> String? { options.first { $0.code == code }?.label }
 }
 
 /// How long results are kept.
@@ -202,6 +220,42 @@ final class HistoryStore: ObservableObject {
     recordingIds.formIntersection(keep)
     queue.async { recordings.sweep(keeping: keep) }
   }
+
+  // MARK: notes (test set)
+
+  /// Saves a note on the row `id`. Empty values count as not set; with nothing set the note is cleared.
+  /// Returns false when there is no such row.
+  @discardableResult
+  func annotate(id: UUID, trueLang: String?, correctText: String?, note: String?, at date: Date = Date()) -> Bool {
+    guard let i = items.firstIndex(where: { $0.id == id }) else { return false }
+    func clean(_ s: String?) -> String? {
+      let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      return t.isEmpty ? nil : t
+    }
+    let lang = clean(trueLang), correct = clean(correctText), comment = clean(note)
+    guard lang != nil || correct != nil || comment != nil else { return clearAnnotation(id: id) }
+    items[i].trueLang = lang
+    items[i].correctText = correct
+    items[i].note = comment
+    items[i].annotatedAt = date
+    save()
+    return true
+  }
+
+  /// Removes the note of the row `id`. Returns false when there is no such row.
+  @discardableResult
+  func clearAnnotation(id: UUID) -> Bool {
+    guard let i = items.firstIndex(where: { $0.id == id }) else { return false }
+    items[i].trueLang = nil
+    items[i].correctText = nil
+    items[i].note = nil
+    items[i].annotatedAt = nil
+    save()
+    return true
+  }
+
+  /// The rows that have a note.
+  var annotatedItems: [HistoryItem] { items.filter(\.hasAnnotation) }
 
   func latest(_ n: Int) -> [HistoryItem] { Array(items.prefix(max(0, n))) }
 

@@ -406,6 +406,8 @@ enum MainWindowPreview {
       ("The invoice was sent on Monday; I will chase it again next week.", "en", "written", 9 * 24 * 60, 6),
     ]
     var rows = items.map { HistoryItem(date: ago($0.3), text: $0.0, lang: $0.1, mode: $0.2, speechSeconds: $0.4) }
+    // One row with a note, so the preview shows the marker and "Export test set…" is enabled.
+    rows[2].trueLang = "yue"; rows[2].correctText = rows[2].text; rows[2].note = "Heard as Mandarin"; rows[2].annotatedAt = now
     // Recordings: the first rows have one (made-up: ids only, no audio file), plus a "re-run" result of the first row.
     let withAudio = Set(rows.prefix(4).map(\.id)).union([rows[6].id])
     rows.append(HistoryItem(date: ago(1), text: "各位同事早晨，今日 meeting 會喺三點喺 Central 開，記得帶埋 Claude Code 嘅 demo。第一部分係 launch plan，之後再逐步開放俾所有 beta users。",

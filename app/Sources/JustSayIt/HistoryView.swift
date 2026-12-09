@@ -89,6 +89,7 @@ struct ResultRow: View {
   @State private var expanded = false
   @State private var truncated = false
   @State private var hovering = false
+  @State private var noteOpen = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -113,6 +114,7 @@ struct ResultRow: View {
               .background(Capsule(style: .continuous).fill(Theme.hover))
           }
           if let l = languageName(item.lang) { Text(l).textRole(.support, color: Theme.ink3) }
+          if item.hasAnnotation { NoteMarker(item: item) }
           Spacer(minLength: 0)
         }
         ExpandableText(text: item.text, expanded: expanded, truncated: $truncated)
@@ -134,6 +136,7 @@ struct ResultRow: View {
           PlayButton(item: item, url: url)
           RerunMenu(item: item, preferred: preferredLanguages)
         }
+        if recordingActions { NoteButton(item: item, open: $noteOpen) }
         CopyButton(text: item.text)
         if let onDelete {
           Button(action: onDelete) {
@@ -145,7 +148,7 @@ struct ResultRow: View {
           .help("Delete this result")
         }
       }
-      .opacity(actionsOnHover && !hovering && rerun.running != item.id ? 0 : 1)
+      .opacity(actionsOnHover && !hovering && rerun.running != item.id && !noteOpen ? 0 : 1)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
@@ -291,6 +294,8 @@ struct HistoryView: View {
   private var preferred: [String] { LanguageSettingsView.currentPreferred(live: model.live) }
   @State private var query = ""
   @State private var confirmingClear = false
+  @State private var exportMessage: String?
+  @State private var exporting = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var filtered: [HistoryItem] {
@@ -306,6 +311,10 @@ struct HistoryView: View {
       HStack(spacing: 12) {
         SearchField(text: $query, prompt: "Search your results")
         Spacer(minLength: 0)
+        if let exportMessage {
+          Text(exportMessage).textRole(.support, color: Theme.ink2, weight: .medium).transition(.opacity)
+        }
+        exportControl
         clearControl
       }
       content
@@ -315,6 +324,30 @@ struct HistoryView: View {
     .padding(.bottom, 20)
     .frame(maxWidth: 1040, maxHeight: .infinity, alignment: .top)
     .frame(maxWidth: .infinity)
+  }
+
+  private var annotatedCount: Int { history.items.filter(\.hasAnnotation).count }
+
+  private var exportControl: some View {
+    Button(action: exportTestSet) {
+      Label("Export test set…", systemImage: "square.and.arrow.up")
+    }
+    .buttonStyle(PillButtonStyle(kind: .primary))
+    .disabled(annotatedCount == 0 || exporting)
+    .help(annotatedCount == 0 ? "Add a note to a result first (Note button on a row)"
+                              : "Save the \(annotatedCount) result\(annotatedCount == 1 ? "" : "s") with a note, and their recordings, to a folder")
+  }
+
+  private func exportTestSet() {
+    exporting = true
+    Task {
+      let message = await TestSetPanel.run(history: history)
+      exporting = false
+      guard let message else { return }
+      withAnimation(reduceMotion ? nil : Theme.feedback) { exportMessage = message }
+      try? await Task.sleep(nanoseconds: 8_000_000_000)
+      withAnimation(reduceMotion ? nil : Theme.feedback) { if exportMessage == message { exportMessage = nil } }
+    }
   }
 
   @ViewBuilder private var clearControl: some View {
