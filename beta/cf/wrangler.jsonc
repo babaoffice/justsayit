@@ -3,6 +3,6 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
-  "vars": { "DMG_NAME": "JustSayIt-0.5.5-arm64.dmg", "PUBLIC": "1" },
+  "vars": { "DMG_NAME": "JustSayIt-0.5.5-arm64.dmg", "PUBLIC": "1", "WIN_NAME": "JustSayIt-Windows-beta-x64-setup.exe" },
   "observability": { "enabled": true }
 }

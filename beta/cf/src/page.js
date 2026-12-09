@@ -22,14 +22,15 @@ background:#101827;color:#fff;padding:8px 8px 8px 18px;border-radius:999px;box-s
 .jsi-beta a svg,.btn svg.ic{flex:none}.jsi-beta a{display:inline-flex;align-items:center;gap:8px}.jsi-beta a svg{width:16px;height:16px;fill:currentColor}
 @media(max-width:420px){.nav .btn .jsi-b{display:none}}
 </style>
-<div class="jsi-beta"><span>Beta<span class="long"> · Mac (Apple silicon) · free during beta</span></span><a href="/download"><svg aria-hidden="true"><use href="#b-apple"/></svg>Download for Mac</a></div>
-<div class="jsi-toast" id="jsiToast">Cloud and Windows aren't open yet. The Mac app is free; your own key is US$12 a year.</div>
+<div class="jsi-beta"><span>Beta<span class="long"> · free during beta</span></span><a href="/download"><svg aria-hidden="true"><use href="#b-apple"/></svg>Mac</a><a href="/download/windows"><svg aria-hidden="true"><use href="#b-windows"/></svg>Windows</a></div>
+<div class="jsi-toast" id="jsiToast">JustSayIt Cloud isn't open yet. The app is free on Mac and Windows; your own key is US$12 a year.</div>
 <script>
 (function(){
   var t=document.getElementById('jsiToast');
   function toast(){t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(function(){t.style.display='none'},3500)}
-  document.querySelectorAll('a.btn[href="#buy"]').forEach(function(a){a.href='/download';
-    a.innerHTML='<svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg><span>Download for Mac<span class="jsi-b"> (beta)</span></span>';
+  var win=/Windows/i.test(navigator.userAgent);
+  document.querySelectorAll('a.btn[href="#buy"]').forEach(function(a){a.href=win?'/download/windows':'/download';
+    a.innerHTML='<svg class="ic" aria-hidden="true"><use href="'+(win?'#b-windows':'#b-apple')+'"/></svg><span>Download for '+(win?'Windows':'Mac')+'<span class="jsi-b"> (beta)</span></span>';
   });
   document.querySelectorAll('a.btn[href="#byok"]').forEach(function(a){a.href='/buy/byok'});
   document.querySelectorAll('a.btn[href="#cloud"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();toast()})});

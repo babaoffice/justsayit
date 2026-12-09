@@ -110,6 +110,16 @@ export default {
         "X-Robots-Tag": "noindex, nofollow",
       } });
     }
+    if (path === "/download/windows" && env.WIN_NAME) {
+      console.log(JSON.stringify({ event: "download_windows", code, ip }));
+      const file = await env.ASSETS.fetch(new Request(new URL(`/_files/${env.WIN_NAME}`, url)));
+      if (!file.ok) return new Response("Not found", { status: 404 });
+      return new Response(file.body, { headers: {
+        "Content-Type": "application/vnd.microsoft.portable-executable",
+        "Content-Disposition": `attachment; filename="${env.WIN_NAME}"`,
+        "X-Robots-Tag": "noindex, nofollow",
+      } });
+    }
     if (path.startsWith("/_files/")) return new Response("Not found", { status: 404 });
 
     if (path === "/" || path === "/index.html") {
