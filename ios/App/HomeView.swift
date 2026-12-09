@@ -61,17 +61,28 @@ struct HomeView: View {
   }
 
   private var readyNow: Bool {
-    settings.mode == .cloudAPI ? settings.cloudReady : model.speechInstalled
+    settings.mode == .onDevice ? model.speechInstalled : settings.cloudReady
   }
 
   private var statusText: String {
     let langs = LanguagePreference.stored().map { LanguagePreference.englishName($0) }.joined(separator: " + ")
-    let where_ = settings.mode == .cloudAPI ? "Cloud · \(settings.speechProvider.label)" : "On this iPhone"
-    let tidy = settings.mode == .cloudAPI && settings.tidyStyle != .off && settings.tidyProvider != nil ? " · Tidy-up" : ""
+    let where_: String
+    switch settings.mode {
+    case .justsayitCloud: where_ = "JustSayIt Cloud"
+    case .cloudAPI: where_ = "Cloud · \(settings.speechProvider.label)"
+    case .onDevice: where_ = "On this iPhone"
+    }
+    let tidy = (settings.mode == .justsayitCloud && settings.tidyStyle != .off)
+      || (settings.mode == .cloudAPI && settings.tidyStyle != .off && settings.tidyProvider != nil) ? " · Tidy-up" : ""
     return "\(where_)\(tidy) · \(langs.isEmpty ? "Auto language" : langs)"
   }
 
   private var setupBanner: AnyView? {
+    if settings.mode == .justsayitCloud && !settings.hasCloud {
+      return AnyView(banner(icon: "sparkles", title: settings.licenceExpired ? "Your JustSayIt Cloud licence has expired" : "JustSayIt Cloud needs a licence",
+                            text: "US$5 a month, billed yearly. Our server recognises and tidies your speech: no API key, nothing to set up.",
+                            action: "Add licence") { model.showLicence = true })
+    }
     if settings.mode == .cloudAPI && !settings.cloudReady {
       return AnyView(banner(icon: "key.fill", title: "Add your \(settings.speechProvider.label) API key",
                             text: "JustSayIt sends your voice to the provider you choose, with your own key. Nothing goes through our servers.",

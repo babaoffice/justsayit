@@ -37,6 +37,12 @@ final class AppModel: ObservableObject {
   /// True right after the keyboard opened the app: show "Session is on, swipe back".
   @Published var showSessionHandoff = false
 
+  // MARK: licence (JustSayIt Cloud)
+  /// The licence screen is open (from Settings, the Home banner, or a `justsayit://license?key=` link).
+  @Published var showLicence = false
+  /// What happened to a licence that arrived by link ("JustSayIt Cloud is on", or why it was refused).
+  @Published var licenceMessage: String?
+
   // MARK: models
   @Published private(set) var downloadStatus: ModelManager.Status?
   @Published private(set) var speechInstalled = false
@@ -141,7 +147,7 @@ final class AppModel: ObservableObject {
     let plan = settings.cloudPlan()
     let style = settings.tidyStyle
     let languages = LanguagePreference.stored()
-    let fallback = settings.fallbackOnDevice && settings.mode == .cloudAPI
+    let fallback = settings.fallbackOnDevice && (settings.mode == .cloudAPI || settings.mode == .justsayitCloud)
     // Keep running if the user swipes away while the text is being made.
     var bg = UIBackgroundTaskIdentifier.invalid
     bg = UIApplication.shared.beginBackgroundTask(withName: "JustSayIt transcribe") { UIApplication.shared.endBackgroundTask(bg) }
@@ -182,6 +188,11 @@ final class AppModel: ObservableObject {
   /// False (with a notice) when the chosen mode cannot run yet.
   private func readyToDictate() -> Bool {
     switch settings.mode {
+    case .justsayitCloud:
+      if !settings.hasCloud {
+        notice = settings.licenceExpired ? "Your JustSayIt Cloud licence has expired (Settings > Licence)." : "JustSayIt Cloud needs a licence (Settings > Licence)."
+        return false
+      }
     case .cloudAPI:
       if !settings.cloudReady {
         notice = "Add your \(settings.speechProvider.label) API key first (Settings)."
@@ -299,10 +310,30 @@ final class AppModel: ObservableObject {
   /// `justsayit://dictate` (from the keyboard) and friends.
   func handle(url: URL) {
     guard url.scheme == "justsayit" else { return }
+    if url.host == "license", let key = License.key(fromURL: url) {
+      applyLicence(key)
+      return
+    }
     if url.host == "dictate" {
       guard settings.onboarded else { return }
       showSessionHandoff = true
       Task { await startSession() }
+    }
+  }
+
+  /// A pasted licence or a `justsayit://license?key=` link: saves it and shows the result on the licence screen.
+  @discardableResult
+  func applyLicence(_ text: String) -> Bool {
+    switch settings.setLicence(text) {
+    case .success(let p):
+      licenceMessage = p.has("cloud") ? "JustSayIt Cloud is on" + (p.paidUntil.map { ", paid until \($0.formatted(date: .abbreviated, time: .omitted))." } ?? ".")
+                                       : "Licence saved. It does not include JustSayIt Cloud."
+      showLicence = true
+      return true
+    case .failure(let e):
+      licenceMessage = e.message
+      showLicence = true
+      return false
     }
   }
 

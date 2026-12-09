@@ -61,6 +61,9 @@ struct RootView: View {
     .sheet(isPresented: $showDownload) {
       ModelDownloadView().environmentObject(model)
     }
+    .sheet(isPresented: $model.showLicence) {
+      LicenceView().environmentObject(model).environmentObject(settings)
+    }
     .fullScreenCover(isPresented: $model.showSessionHandoff) {
       SessionHandoffView().environmentObject(model)
     }
@@ -68,6 +71,7 @@ struct RootView: View {
       #if DEBUG
       switch DebugArgs.screen {
       case "settings": showSettings = true
+      case "licence": model.showLicence = true
       case "download": showDownload = true
       case "handoff": model.handle(url: AppGroup.dictateURL)   // the real path: opens the mic session
       default: break
