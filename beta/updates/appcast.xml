@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.2</title>
+      <pubDate>Wed, 09 Dec 2026 04:59:22 -0000</pubDate>
+      <sparkle:version>0.5.2</sparkle:version>
+      <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>History: add a Note to any result (the language it really was, the correct text, a comment).</li><li>Export test set: save your noted results with their recordings in one folder.</li><li>Warns when History is set to keep nothing.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.2.zip" length="16791676" type="application/octet-stream" sparkle:edSignature="c6FmSqowzZVdh3ZPT/7QxFI3bjWuYzg3/lMiSqv1xgxoA6Vb0w3VIb/zfRXYvJXIbXA2iFvkd0ZuUYBPW4ZkAQ=="/>
+    </item>
+    <item>
       <title>Version 0.5.1</title>
       <pubDate>Tue, 08 Dec 2026 17:46:09 -0000</pubDate>
       <sparkle:version>0.5.1</sparkle:version>

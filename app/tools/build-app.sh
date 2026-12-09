@@ -15,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 INSTALL=1
-DEFAULT_VERSION="0.5.1"   # the real version (build-dmg.sh reads this line); --version / JSI_VERSION only override it for one build
+DEFAULT_VERSION="0.5.2"   # the real version (build-dmg.sh reads this line); --version / JSI_VERSION only override it for one build
 VERSION="${JSI_VERSION:-$DEFAULT_VERSION}"
 while [ $# -gt 0 ]; do
   case "$1" in
