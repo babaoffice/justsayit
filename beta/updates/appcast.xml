@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.4</title>
+      <pubDate>Wed, 09 Dec 2026 07:07:16 -0000</pubDate>
+      <sparkle:version>0.5.4</sparkle:version>
+      <sparkle:shortVersionString>0.5.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>Safer cloud mode: Esc stops an upload, internet servers must use https, redirects to other servers are refused.</li><li>If the cloud returns nothing, that dictation is redone on this Mac.</li><li>API keys are read in the background, and a failed save keeps your old key.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.4.zip" length="17019090" type="application/octet-stream" sparkle:edSignature="UgBI+cVJHIBOBJ7kKz09GB2Y902r7ExEbMrEfCsdQmP74g/k2ArndldL3fyTxEpXwldQGxgiU1cJ+F/+LceyAQ=="/>
+    </item>
+    <item>
       <title>Version 0.5.3</title>
       <pubDate>Wed, 09 Dec 2026 06:56:51 -0000</pubDate>
       <sparkle:version>0.5.3</sparkle:version>
