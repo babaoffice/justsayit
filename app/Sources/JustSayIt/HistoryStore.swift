@@ -113,6 +113,10 @@ final class HistoryStore: ObservableObject {
   /// nil = no recordings at all (previews and checks).
   let recordings: RecordingStore?
 
+  /// Called with the ids of rows the user deleted on purpose (one row, or Clear all), before they are gone. The Improvement
+  /// Program uses it to take their copies off the server. Not called for retention pruning.
+  var onUserDelete: (([UUID]) -> Void)?
+
   /// nil = nothing is ever written (previews and checks).
   private let url: URL?
   private let persistent: Bool
@@ -271,12 +275,14 @@ final class HistoryStore: ObservableObject {
   func latest(_ n: Int) -> [HistoryItem] { Array(items.prefix(max(0, n))) }
 
   func delete(id: UUID) {
+    onUserDelete?([id])
     items.removeAll { $0.id == id }
     save()
     syncRecordings()   // a clip goes with its row (a re-run row keeps the original's clip until it goes too)
   }
 
   func clearAll() {
+    onUserDelete?(items.map(\.id))
     items.removeAll()
     save()
     deleteLeftovers()
@@ -299,6 +305,11 @@ final class HistoryStore: ObservableObject {
 
   /// Waits until every pending write has reached the disk.
   func flush() { queue.sync {} }
+
+  /// Returns once the writes queued so far (a recording being encoded, the history file) are done, without blocking a thread.
+  func waitForWrites() async {
+    await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { c.resume() } }
+  }
 
   // MARK: retention
 

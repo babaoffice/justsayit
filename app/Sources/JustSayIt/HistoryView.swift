@@ -85,6 +85,7 @@ struct ResultRow: View {
   var recordingActions = false
   var preferredLanguages: [String] = []
   @EnvironmentObject private var history: HistoryStore
+  @EnvironmentObject private var improve: ImprovementProgram
   @ObservedObject private var rerun = RerunModel.shared
   @State private var expanded = false
   @State private var truncated = false
@@ -97,6 +98,7 @@ struct ResultRow: View {
       VStack(alignment: .leading, spacing: 0) {
         Text(Self.time(item.date)).textRole(.body, color: Theme.ink, weight: .medium).monospacedDigit()
         if showDate { Text(Self.dayLabel(item.date)).textRole(.support, color: Theme.ink3) }
+        ShareMarker(item: item, menu: recordingActions).padding(.top, 3)   // only on rows in the Improvement Program
       }
       .frame(width: 74, alignment: .leading)
 

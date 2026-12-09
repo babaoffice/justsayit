@@ -417,6 +417,8 @@ enum StoreChecks {
     h.clearAll()
     check(h.latest(5).isEmpty, "clear all")
     for r in NewsChecks.run() where !r.ok { fails.append(r.name) }   // news feed, fetch gate, first-run tour (NewsChecks.swift)
+
+    fails += ImproveChecks.run()   // the Improvement Program (mocked server, fake Keychain, temporary files)
     return fails
   }
 }

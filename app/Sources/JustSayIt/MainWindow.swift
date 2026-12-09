@@ -70,13 +70,15 @@ final class MainModel: ObservableObject {
   /// News page, sidebar dot and the "What's new" card (News.swift), and the first-run tour (Onboarding.swift).
   let news: NewsStore
   let onboarding: OnboardingCenter
+  /// The Improvement Program (ImprovementProgram.swift). The preview gets a made-up one that never reaches the real server.
+  let improve: ImprovementProgram
   /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
   @Published var showLanguageSetup: Bool
   /// Non-nil while the voice check is open: the languages it compares Auto with.
   @Published var voiceCheckLanguages: [String]?
 
   init(history: HistoryStore, stats: StatsStore, vocab: VocabularyStore, status: StatusModel,
-       mode: ModeModel, keys: HotkeySettings, config: ModelConfig = .shared, live: Bool) {
+       mode: ModeModel, keys: HotkeySettings, config: ModelConfig = .shared, improve: ImprovementProgram? = nil, live: Bool) {
     self.history = history
     self.stats = stats
     self.vocab = vocab
@@ -86,6 +88,7 @@ final class MainModel: ObservableObject {
     self.config = config
     self.live = live
     self.plan = PlanCenter(live: live, entitlements: config.entitlements)
+    self.improve = improve ?? (live ? .shared : .preview(history: history))
     // The preview never reads the real defaults: `--preview-onboarding=N` (1...6) shows that step of the tour, `--preview-whatsnew`
     // the card after an update, `--preview-news-unseen` the sidebar dot, `--preview-version=0.5.6` the running version.
     let args = CommandLine.arguments
@@ -210,6 +213,7 @@ struct MainView: View {
     .environmentObject(model.vocab)
     .environmentObject(model.mode)
     .environmentObject(model.keys)
+    .environmentObject(model.improve)
     .modifier(PlanSheets(center: model.plan, config: model.config, keys: model.keys, openPlanPage: { model.page = .models }))
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       model.vocab.reloadIfChanged()
@@ -343,6 +347,7 @@ struct SidebarFooter: View {
         // Free, Your key and expired go to the upgrade sheet; Cloud has nothing to buy, so it opens the Plan page.
         if status.canUpgrade || status.isExpired { model.plan.showUpgrade() } else { model.page = .models }
       }
+      ImproveSidebarLine(improve: model.improve) { model.page = .settings; model.improve.focusCard() }
       VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .top, spacing: 8) {
           Image(systemName: "circle.fill")
@@ -606,6 +611,9 @@ enum MainWindowPreview {
       width = 480
       view = AnyView(SuccessSheet(tier: name == "success-cloud" ? .cloud : .byok, key: model.keys.key, onAddKey: {}, dismiss: {},
                                   confettiFrozenAt: Double(arg("--confetti=") ?? "") ?? 1.3))
+    case "improve-join":
+      width = 460
+      view = AnyView(ImproveJoinSheet(program: model.improve, initialCode: arg("--improve-code=") ?? "", dismiss: {}))
     case "chip":
       width = 208
       view = AnyView(SidebarFooter(model: model).background(Theme.sidebar))
