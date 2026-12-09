@@ -3,6 +3,8 @@
 //
 //   POST   /improve/join          {code, device?, appVersion?}  -> {participant, token}   (403 bad code, 429 too many tries)
 //   POST   /improve/upload        Bearer; multipart: meta (JSON) + optional audio (m4a, <= 10 MB)   -> {ok:true}
+//                                 meta may carry the user's correction: correctText, correctLang, mistake. Uploading the same id
+//                                 again updates the stored JSON (the audio is kept when the update has none).
 //   DELETE /improve/item?id=<uuid> Bearer                        -> {ok:true}
 //   GET    /improve/status        Bearer                        -> {joined, items, since}
 //   POST   /improve/leave         Bearer                        -> {ok:true, deleted:n}
@@ -21,6 +23,8 @@ export const ITEMS_PER_DAY = 1000;
 export const JOINS_PER_HOUR = 10;
 const MAX_BODY_BYTES = MAX_AUDIO_BYTES + MAX_META_BYTES + 100_000;   // audio + meta + multipart framing
 const ENGINES = new Set(["local", "byok", "cloud"]);
+export const MISTAKES = new Set(["wrong_word", "missed_word", "extra_word", "punctuation", "language", "ok", "other"]);
+const MAX_LANG_CHARS = 16;
 const PARTICIPANT_RE = /^p_[A-Z2-7]{16}$/;
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const DATE_RE = /^(\d{4}-\d{2}-\d{2})/;
@@ -161,19 +165,27 @@ function parseMeta(raw) {
   const date = typeof m.date === "string" ? m.date : "";
   const day = DATE_RE.exec(date)?.[1];
   if (!day || Number.isNaN(Date.parse(date)) || new Date(day).toISOString().slice(0, 10) !== day) return { error: [400, "bad_meta", "meta.date must be an ISO date."] };
-  for (const f of ["rawText", "finalText"]) if (typeof m[f] !== "string") return { error: [400, "bad_meta", `meta.${f} must be text.`] };
+  // rawText and engine may be left out of an update of a stored item (the app no longer knows them): the stored ones are kept.
+  if (typeof m.finalText !== "string") return { error: [400, "bad_meta", "meta.finalText must be text."] };
+  if (m.rawText != null && typeof m.rawText !== "string") return { error: [400, "bad_meta", "meta.rawText must be text."] };
   if (m.note != null && typeof m.note !== "string") return { error: [400, "bad_meta", "meta.note must be text."] };
-  for (const f of ["rawText", "finalText", "note"]) {
+  if (m.correctText != null && typeof m.correctText !== "string") return { error: [400, "bad_meta", "meta.correctText must be text."] };
+  if (m.correctLang != null && typeof m.correctLang !== "string") return { error: [400, "bad_meta", "meta.correctLang must be text."] };
+  if (m.correctLang != null && scalars(m.correctLang.trim()) > MAX_LANG_CHARS) return { error: [400, "bad_meta", `meta.correctLang is longer than ${MAX_LANG_CHARS} characters.`] };
+  if (m.mistake != null && !MISTAKES.has(m.mistake)) return { error: [400, "bad_meta", "meta.mistake is not one of the known tags."] };
+  for (const f of ["rawText", "finalText", "note", "correctText"]) {
     if (m[f] != null && scalars(m[f]) > MAX_TEXT_CHARS) return { error: [413, "too_big", `meta.${f} is longer than ${MAX_TEXT_CHARS} characters.`] };
   }
-  if (!ENGINES.has(m.engine)) return { error: [400, "bad_meta", "meta.engine must be local, byok or cloud."] };
+  if (m.engine != null && !ENGINES.has(m.engine)) return { error: [400, "bad_meta", "meta.engine must be local, byok or cloud."] };
   const seconds = Number(m.speechSeconds);
   return {
     day,
     item: {
-      id: m.id.toLowerCase(), date, lang: short(m.lang, 20), mode: short(m.mode, 20), engine: m.engine, appVersion: short(m.appVersion, 40),
+      id: m.id.toLowerCase(), date, lang: short(m.lang, 20), mode: short(m.mode, 20), engine: m.engine ?? undefined, appVersion: typeof m.appVersion === "string" ? short(m.appVersion, 40) : undefined,
       speechSeconds: Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, 36000) : 0,
-      rawText: m.rawText, finalText: m.finalText, ...(m.note ? { note: m.note } : {}),
+      rawText: m.rawText ?? undefined, finalText: m.finalText, ...(m.note ? { note: m.note } : {}),
+      ...(m.correctText ? { correctText: m.correctText } : {}), ...(m.correctLang?.trim() ? { correctLang: m.correctLang.trim() } : {}),
+      ...(m.mistake ? { mistake: m.mistake } : {}),
     },
   };
 }
@@ -198,22 +210,35 @@ async function upload(req, env, now) {
 
   const { day, item } = parsed;
   const base = `items/${auth.id}/${day}/${item.id}`;
-  if (await env.IMPROVE.head(`${base}.json`)) return json({ ok: true });   // idempotent: already stored
+  // The same id again is an update (corrections usually come later): the stored JSON is replaced, the audio is kept
+  // when this upload has none, rawText / engine / appVersion may be left out to keep the stored ones, and an update does not count towards the daily limit.
+  const prior = await env.IMPROVE.get(`${base}.json`);
+  const before = prior ? await prior.json().catch(() => null) : null;
+  if (prior && !before) return fail(500, "stored_item_unreadable", "That item could not be updated.");   // never overwrite what we cannot read
+
+  for (const f of ["rawText", "engine", "appVersion"]) {
+    if (item[f] !== undefined) continue;
+    if (before) item[f] = before[f];
+    else if (f === "appVersion") item[f] = "";
+    else return fail(400, "bad_meta", `meta.${f} is missing.`);
+  }
 
   const dk = dayKey(auth.id, now);
   const used = num(await env.CLOUD_KV.get(dk));
-  if (used >= ITEMS_PER_DAY) {
+  if (!before && used >= ITEMS_PER_DAY) {
     return fail(429, "daily_limit", "Too many items today. Try again tomorrow.", { "Retry-After": String(86400 - (now % 86400)) });
   }
   if (hasAudio) {
     await env.IMPROVE.put(`${base}.m4a`, await audio.arrayBuffer(), { httpMetadata: { contentType: "audio/mp4" } });
   }
+  const keepAudio = hasAudio || before?.hasAudio === true;
   // the .json goes last, so its presence means the item is complete
   await env.IMPROVE.put(`${base}.json`, JSON.stringify({
-    ...item, participant: auth.id, receivedAt: new Date(now * 1000).toISOString(), hasAudio,
+    ...item, participant: auth.id, receivedAt: before?.receivedAt || new Date(now * 1000).toISOString(),
+    ...(before ? { updatedAt: new Date(now * 1000).toISOString() } : {}), hasAudio: keepAudio,
   }), { httpMetadata: { contentType: "application/json" } });
-  await env.CLOUD_KV.put(dk, String(used + 1), { expirationTtl: 2 * 86400 });
-  log("upload", { participant: auth.id, audio: hasAudio });
+  if (!before) await env.CLOUD_KV.put(dk, String(used + 1), { expirationTtl: 2 * 86400 });
+  log(before ? "update" : "upload", { participant: auth.id, audio: hasAudio });
   return json({ ok: true });
 }
 

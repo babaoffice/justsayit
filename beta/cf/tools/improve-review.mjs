@@ -5,7 +5,9 @@
 //
 // 1. Downloads items you do not have yet to ~/JustSayIt-Improve/<participant>/<date>/<id>.json (+ .m4a).
 // 2. Removes local copies of anything a participant has deleted or left (they were promised deletion). --no-prune skips this.
-// 3. Builds ~/JustSayIt-Improve/review.html: one card per item with audio, raw-vs-final diff, a mistake tag and a note.
+//    Items people correct later are downloaded again (their .json changed on the server).
+// 3. Builds ~/JustSayIt-Improve/review.html: one card per item with audio, raw-vs-final diff, the participant's own correction
+//    (correctText) with a final-vs-correct diff, a mistake tag (pre-filled from the participant's own tag) and a note.
 //    Tags and notes live in the browser (localStorage); "Export JSON" saves them.
 //
 // Options: --since YYYY-MM-DD, --participant p_..., --no-prune, --no-download, --dir <folder> (default ~/JustSayIt-Improve),
@@ -62,7 +64,8 @@ audio{width:100%;height:36px}
 <main id="list"></main>
 <script>
 var DATA=/*DATA*/null;
-var TAGS=["wrong word","missed word","punctuation","language","OK"];
+var TAGS=["wrong word","missed word","extra word","punctuation","language","OK","other"];
+var MISTAKE={wrong_word:"wrong word",missed_word:"missed word",extra_word:"extra word",punctuation:"punctuation",language:"language",ok:"OK",other:"other"};
 var LS="jsi-improve-review-v1";
 var store={};try{store=JSON.parse(localStorage.getItem(LS)||"{}")}catch(e){}
 function save(){try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}}
@@ -100,9 +103,12 @@ function box(ops,keep,cls){var d=el("div","txt");ops.forEach(function(o){if(o[0]
 
 function card(it){
   var st=store[it.id]||(store[it.id]={tag:"",note:""});
+  var pre=MISTAKE[it.mistake];   // the participant's own tag fills in until the reviewer picks or clears one
+  if(pre&&!st.tag&&!st.touched)st.tag=pre;
   var c=el("div","card");
   var m=el("div","meta");
   [it.participant,(it.date||"").replace("T"," ").slice(0,16),it.lang||"-",it.mode||"-",it.engine,"v"+(it.appVersion||"?"),(it.speechSeconds||0).toFixed(1)+"s"].forEach(function(t,i){m.appendChild(el("span",i>=2&&i<=4?"chip":"",t))});
+  if(it.correctLang)m.appendChild(el("span","chip","correct: "+it.correctLang));
   c.appendChild(m);
   if(it.audio){var a=el("audio");a.controls=true;a.preload="none";a.src=it.audio.split("/").map(encodeURIComponent).join("/");c.appendChild(a)}
   else c.appendChild(el("div","usernote","No audio for this item."));
@@ -110,11 +116,17 @@ function card(it){
   l.appendChild(el("h4",null,"Raw (what the engine heard)"));l.appendChild(box(ops,"-","del"));
   r.appendChild(el("h4",null,"Final (what was typed)"));r.appendChild(box(ops,"+","ins"));
   cols.appendChild(l);cols.appendChild(r);c.appendChild(cols);
+  if(it.correctText){
+    var cops=diff(it.finalText||"",it.correctText),ccols=el("div","cols"),fl=el("div","col"),cr=el("div","col");
+    fl.appendChild(el("h4",null,"Final vs correct (what was typed)"));fl.appendChild(box(cops,"-","del"));
+    cr.appendChild(el("h4",null,"Correct (what it really was)"));cr.appendChild(box(cops,"+","ins"));
+    ccols.appendChild(fl);ccols.appendChild(cr);c.appendChild(ccols);
+  }
   if(it.note)c.appendChild(el("div","usernote","Participant note: "+it.note));
   var row=el("div","row");
   TAGS.forEach(function(t){
     var b=el("button","tag"+(st.tag===t?" on":""),t);b.dataset.t=t;
-    b.onclick=function(){st.tag=st.tag===t?"":t;save();Array.prototype.forEach.call(row.querySelectorAll(".tag"),function(x){x.classList.toggle("on",x.dataset.t===st.tag)});if(fg.value)apply(true)};
+    b.onclick=function(){st.tag=st.tag===t?"":t;st.touched=true;save();Array.prototype.forEach.call(row.querySelectorAll(".tag"),function(x){x.classList.toggle("on",x.dataset.t===st.tag)});if(fg.value)apply(true)};
     row.appendChild(b)});
   var ta=el("textarea");ta.placeholder="Notes";ta.value=st.note||"";
   ta.oninput=function(){st.note=ta.value;save()};
@@ -133,7 +145,7 @@ function matches(it){
   var t=(store[it.id]||{}).tag||"";
   if(fg.value==="_none"){if(t!=="")return false}else if(fg.value&&t!==fg.value)return false;
   var q=fq.value.trim().toLowerCase();
-  if(q&&((it.rawText||"")+" "+(it.finalText||"")+" "+((store[it.id]||{}).note||"")).toLowerCase().indexOf(q)<0)return false;
+  if(q&&((it.rawText||"")+" "+(it.finalText||"")+" "+(it.correctText||"")+" "+((store[it.id]||{}).note||"")).toLowerCase().indexOf(q)<0)return false;
   return true;
 }
 function apply(keep){
@@ -146,7 +158,7 @@ function apply(keep){
 }
 [fp,fd,ft,fg].forEach(function(e){e.onchange=function(){apply()}});fq.oninput=function(){apply()};
 document.getElementById("exp").onclick=function(){
-  var out=items.filter(function(i){var s=store[i.id];return s&&(s.tag||s.note)}).map(function(i){var s=store[i.id];return{id:i.id,participant:i.participant,date:i.date,lang:i.lang,mode:i.mode,engine:i.engine,tag:s.tag,note:s.note,rawText:i.rawText,finalText:i.finalText}});
+  var out=items.filter(function(i){var s=store[i.id];return s&&(s.tag||s.note)}).map(function(i){var s=store[i.id];return{id:i.id,participant:i.participant,date:i.date,lang:i.lang,mode:i.mode,engine:i.engine,tag:s.tag,note:s.note,rawText:i.rawText,finalText:i.finalText,correctText:i.correctText,correctLang:i.correctLang,mistake:i.mistake}});
   var a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download="improve-review-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();
 };
 apply();
@@ -175,7 +187,7 @@ const api = async (path) => {
   return res;
 };
 const exists = (p) => stat(p).then(() => true, () => false);
-const parseKey = (key) => { const m = /^items\/(p_[A-Z2-7]{16})\/(\d{4}-\d{2}-\d{2})\/([0-9a-f-]{36})\.(json|m4a)$/.exec(key); return m && { participant: m[1], date: m[2], id: m[3], ext: m[4], key }; };
+const parseKey = (o) => { const m = /^items\/(p_[A-Z2-7]{16})\/(\d{4}-\d{2}-\d{2})\/([0-9a-f-]{36})\.(json|m4a)$/.exec(o.key); return m && { participant: m[1], date: m[2], id: m[3], ext: m[4], key: o.key, size: o.size, uploaded: Date.parse(o.uploaded) || 0 }; };
 
 // ---- 1. what the server has
 const participants = (await (await api("/improve/admin/participants")).json()).participants;
@@ -186,26 +198,33 @@ for (let cursor = null, first = true; first || cursor; first = false) {
   if (only) q.set("participant", only);
   if (cursor) q.set("cursor", cursor);
   const page = await (await api(`/improve/admin/list?${q}`)).json();
-  for (const o of page.items) { const k = parseKey(o.key); if (k) remote.push(k); }
+  for (const o of page.items) { const k = parseKey(o); if (k) remote.push(k); }
   cursor = page.cursor;
 }
 console.log(`Server: ${participants.length} participants, ${remote.filter((k) => k.ext === "json").length} items${only ? ` for ${only}` : ""}.`);
 
 // ---- 2. download what is new
 await mkdir(DIR, { recursive: true });
-let downloaded = 0;
+let downloaded = 0, updated = 0;
 if (!flag("--no-download")) {
   for (const k of remote) {
     if (since && k.date < since) continue;
     const file = join(DIR, k.participant, k.date, `${k.id}.${k.ext}`);
-    if (await exists(file)) continue;
+    let isUpdate = false;
+    if (await exists(file)) {
+      // audio never changes; a .json changes when the participant adds or edits a correction later
+      if (k.ext !== "json") continue;
+      const local = await stat(file);
+      if (local.size === k.size && !(k.uploaded > local.mtimeMs)) continue;
+      isUpdate = true;
+    }
     const res = await api(`/improve/admin/file?key=${encodeURIComponent(k.key)}`);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, Buffer.from(await res.arrayBuffer()));
-    if (k.ext === "json") downloaded++;
+    if (k.ext === "json") { if (isUpdate) updated++; else downloaded++; }
   }
 }
-console.log(`Downloaded ${downloaded} new items to ${DIR}`);
+console.log(`Downloaded ${downloaded} new items to ${DIR}${updated ? ` (${updated} updated with later corrections)` : ""}`);
 
 // ---- 3. keep our promise: what people deleted or left is deleted here too
 if (!flag("--no-prune")) {

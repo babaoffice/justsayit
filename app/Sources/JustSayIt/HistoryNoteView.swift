@@ -1,3 +1,4 @@
+import JSICore
 import SwiftUI
 
 /// "Note" on a History row: mark what language it really was and what it should have said, for a test set.
@@ -56,6 +57,7 @@ struct NoteEditor: View {
   @State private var lang: String?
   @State private var correct: String
   @State private var comment: String
+  @State private var mistake: String?
 
   init(item: HistoryItem, close: @escaping () -> Void) {
     self.item = item
@@ -63,6 +65,7 @@ struct NoteEditor: View {
     _lang = State(initialValue: item.trueLang)
     _correct = State(initialValue: item.correctText ?? item.text)
     _comment = State(initialValue: item.note ?? "")
+    _mistake = State(initialValue: item.mistake)
   }
 
   /// Tapping the chosen language again takes the choice back.
@@ -71,7 +74,7 @@ struct NoteEditor: View {
   }
 
   private var canSave: Bool {
-    lang != nil
+    lang != nil || mistake != nil
       || !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       || correct.trimmingCharacters(in: .whitespacesAndNewlines) != item.text.trimmingCharacters(in: .whitespacesAndNewlines)
   }
@@ -93,6 +96,15 @@ struct NoteEditor: View {
           .padding(6)
           .frame(height: 96)
           .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.field))
+      }
+
+      VStack(alignment: .leading, spacing: 6) {
+        Text("What went wrong?").textRole(.support, color: Theme.ink2, weight: .medium)
+        FlowLayout(spacing: 6, lineSpacing: 6) {
+          ForEach(ImproveMistake.allCases, id: \.rawValue) { m in
+            MistakeChip(label: m.label, selected: mistake == m.rawValue) { mistake = (mistake == m.rawValue) ? nil : m.rawValue }
+          }
+        }
       }
 
       VStack(alignment: .leading, spacing: 6) {
@@ -129,7 +141,7 @@ struct NoteEditor: View {
         .disabled(!item.hasAnnotation)
         Spacer(minLength: 0)
         Button("Save") {
-          history.annotate(id: item.id, trueLang: lang, correctText: correct, note: comment)
+          history.annotate(id: item.id, trueLang: lang, correctText: correct, note: comment, mistake: mistake)
           close()
         }
         .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
@@ -138,5 +150,26 @@ struct NoteEditor: View {
     }
     .padding(16)
     .frame(width: 360)
+  }
+}
+
+/// One small choice in the note editor: tap to pick, tap again to take it back.
+private struct MistakeChip: View {
+  let label: String
+  let selected: Bool
+  let action: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button(action: action) {
+      Text(label)
+        .textRole(.support, color: selected ? Theme.blueText : Theme.ink2, weight: .medium)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 26)
+        .background(Capsule(style: .continuous).fill(selected ? Theme.blueWashStrong : (hovering ? Theme.blueWash : Theme.field)))
+    }
+    .buttonStyle(PressScaleStyle())
+    .onHover { hovering = $0 }
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

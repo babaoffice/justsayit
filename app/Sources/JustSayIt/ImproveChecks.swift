@@ -106,6 +106,12 @@ enum ImproveChecks {
       return result
     }
 
+    /// The `meta` JSON of an upload body, as a dictionary.
+    func metaObject(_ body: String) -> [String: Any] {
+      guard let start = body.range(of: "Content-Type: application/json\r\n\r\n"), let end = body.range(of: "\r\n--", range: start.upperBound..<body.endIndex) else { return [:] }
+      return (try? JSONSerialization.jsonObject(with: Data(body[start.upperBound..<end.lowerBound].utf8))) as? [String: Any] ?? [:]
+    }
+
     // MARK: the invite link
     check(ImproveLink.code(from: URL(string: "justsayit://improve?code=AB12-cd_9")!) == "AB12-cd_9", "link: the code is read, case kept")
     check(ImproveLink.isImproveLink(URL(string: "justsayit://improve")!) && ImproveLink.code(from: URL(string: "justsayit://improve")!) == nil, "link: no code is still an improve link")
@@ -153,6 +159,17 @@ enum ImproveChecks {
       check(ImproveWire.uploadRequest(base: "http://improve.test", token: "tok", meta: meta, audio: nil) == nil
             && ImproveWire.joinRequest(base: "http://improve.test", code: "x", device: "d", appVersion: "1") == nil
             && ImproveWire.url(base: "https://user:pw@improve.test", path: "/improve/join") == nil, "only https, no user name in the address")
+      // The correction rides in the same `meta`; an update leaves out what the app no longer has.
+      var corrected = meta
+      corrected.correctText = "final 你好!"; corrected.correctLang = "yue"; corrected.mistake = ImproveMistake.wrongWord.rawValue
+      let cBody = String(decoding: ImproveWire.uploadRequest(base: base, token: "tok", meta: corrected, audio: nil, boundary: "BOUND")?.httpBody ?? Data(), as: UTF8.self)
+      let cObj = metaObject(cBody)
+      check(Set(cObj.keys) == ["id", "date", "lang", "mode", "rawText", "finalText", "engine", "appVersion", "speechSeconds", "note", "correctText", "correctLang", "mistake"]
+            && cObj["correctText"] as? String == "final 你好!" && cObj["correctLang"] as? String == "yue" && cObj["mistake"] as? String == "wrong_word", "upload: correctText, correctLang and mistake are in the multipart meta")
+      corrected.update = true
+      let uObj = metaObject(String(decoding: ImproveWire.uploadRequest(base: base, token: "tok", meta: corrected, audio: nil, boundary: "BOUND")?.httpBody ?? Data(), as: UTF8.self))
+      check(Set(uObj.keys) == ["id", "date", "lang", "mode", "finalText", "speechSeconds", "note", "correctText", "correctLang", "mistake"], "upload: an update leaves out rawText, engine and appVersion")
+      check(Set(ImproveMistake.allCases.map(\.rawValue)) == ["wrong_word", "missed_word", "extra_word", "punctuation", "language", "ok", "other"], "mistake tags match the server list")
       let del = ImproveWire.deleteRequest(base: base, token: "tok", id: id)
       check(del?.httpMethod == "DELETE" && del?.url?.absoluteString == base + "/improve/item?id=" + id && del?.value(forHTTPHeaderField: "Authorization") == "Bearer tok", "delete: DELETE /improve/item?id=<uuid> with Bearer")
       check(ImproveWire.statusRequest(base: base, token: "t")?.httpMethod == "GET" && ImproveWire.statusRequest(base: base, token: "t")?.url?.path == "/improve/status"
@@ -224,6 +241,8 @@ enum ImproveChecks {
       return id
     }
     func uploads() -> [ImproveMockProtocol.Seen] { ImproveMockProtocol.seen.filter { $0.path == "/improve/upload" } }
+    func bodyText(_ r: ImproveMockProtocol.Seen) -> String { String(decoding: r.body, as: UTF8.self) }
+    func hasAudioPart(_ r: ImproveMockProtocol.Seen) -> Bool { bodyText(r).contains("name=\"audio\"") }
     func ok(_ body: String = "{}") -> ImproveMockProtocol.Reply { (200, body, [:]) }
     func sendNow(_ f: Fixture, advance: TimeInterval = 10) {
       clock.t = clock.t.addingTimeInterval(advance)
@@ -308,6 +327,152 @@ enum ImproveChecks {
       }
       check(f.store.snapshot.pending.isEmpty && f.program.isShared(withAudio) && f.program.isShared(textOnly) && f.program.sentCount == 2, "send: sent ones are marked Shared and counted")
       f.store.flush()
+    }
+
+    // Corrections: sent with the upload, and a note added or edited later goes again as an update of the same item.
+    do {
+      ImproveMockProtocol.reset { _ in ok() }
+      let f = fixture(joined: true)
+      let a = addRow(f, text: "send me please", audio: true)
+      let c = addRow(f, text: "note before sending", audio: false)
+      f.history.annotate(id: c, trueLang: "yue", correctText: "Note before sending.", note: nil, mistake: "punctuation")   // not queued yet: nothing to do
+      check(f.store.snapshot.pending.isEmpty, "correction: a note on a row that is not queued does not queue it")
+      f.program.noteDictation(id: a, text: "send me please", capture: ImproveCapture(raw: "send me pleas", usedCloud: false), plan: .local)
+      f.program.noteDictation(id: c, text: "note before sending", capture: nil, plan: .local)
+      sendNow(f)
+      var ups = uploads()
+      check(ups.count == 2, "correction: both rows are sent (got \(ups.count))")
+      if ups.count == 2 {
+        let oa = metaObject(bodyText(ups[0])), oc = metaObject(bodyText(ups[1]))
+        check(oa["correctText"] == nil && oa["correctLang"] == nil && oa["mistake"] == nil && hasAudioPart(ups[0]), "correction: no note, no correction fields")
+        check(oc["correctText"] as? String == "Note before sending." && oc["correctLang"] as? String == "yue" && oc["mistake"] as? String == "punctuation"
+              && oc["rawText"] as? String == "note before sending", "correction: a note written before sending goes with the first upload")
+      }
+      check(f.store.snapshot.audioSent == [a.uuidString.lowercased()], "correction: remembers whose recording was sent")
+
+      // A note added to a shared row: the same id again, text only because its recording went already.
+      f.history.annotate(id: a, trueLang: "en", correctText: "Send me, please.", note: "comma", mistake: "wrong_word")
+      let q = f.store.snapshot.pending
+      check(q.count == 1 && q[0].id == a.uuidString.lowercased() && q[0].isUpdate && q[0].textOnly && f.program.isShared(a) && f.program.pendingCount == 1, "edit: a note on a shared row queues it again as a text-only update")
+      sendNow(f, advance: 1)
+      check(uploads().count == 2, "edit: the update waits a few seconds, so more edits can join it")
+      sendNow(f, advance: 10)
+      ups = uploads()
+      check(ups.count == 3, "edit: the update is sent (got \(ups.count))")
+      if ups.count == 3 {
+        let o = metaObject(bodyText(ups[2]))
+        check(!hasAudioPart(ups[2]) && o["id"] as? String == a.uuidString.lowercased() && o["correctText"] as? String == "Send me, please." && o["correctLang"] as? String == "en"
+              && o["mistake"] as? String == "wrong_word" && o["note"] as? String == "comma" && o["finalText"] as? String == "send me please"
+              && o["rawText"] == nil && o["engine"] == nil && o["appVersion"] == nil, "edit: same id, correction fields, no audio, no rawText / engine / appVersion")
+      }
+      check(f.store.snapshot.pending.isEmpty && f.program.sentCount == 2 && f.program.isShared(a), "edit: sent once more, not counted as a new item")
+
+      // Editing again, then clearing the note: each goes out, and the last one has no correction fields.
+      f.history.annotate(id: a, trueLang: "en", correctText: "Send me, please!", note: nil, mistake: "ok")
+      f.history.annotate(id: a, trueLang: nil, correctText: nil, note: nil)   // nothing left: the note is cleared
+      check(f.store.snapshot.pending.count == 1, "edit: several edits before it is sent make one update")
+      sendNow(f)
+      ups = uploads()
+      if ups.count == 4 {
+        let o = metaObject(bodyText(ups[3]))
+        check(o["correctText"] == nil && o["correctLang"] == nil && o["mistake"] == nil && o["note"] == nil && o["id"] as? String == a.uuidString.lowercased(), "edit: clearing the note sends the item again without the correction")
+      } else {
+        fails.append("improve: edit: clearing the note was not sent (got \(ups.count) uploads)")
+      }
+
+      // "Correct text" equal to what was typed is not a correction, unless the person said it was all good.
+      let same = addRow(f, text: "already right", audio: false)
+      f.history.annotate(id: same, trueLang: "en", correctText: "already right", note: nil)
+      f.program.noteDictation(id: same, text: "already right", capture: nil, plan: .local)
+      let tick = ImproveMockProtocol.seen.count
+      sendNow(f)
+      let sameUp = ImproveMockProtocol.seen.dropFirst(tick).first { $0.path == "/improve/upload" }
+      check(sameUp.map { metaObject(bodyText($0))["correctText"] == nil && metaObject(bodyText($0))["correctLang"] as? String == "en" } == true, "correction: unchanged text is not sent as a correction")
+      f.history.annotate(id: same, trueLang: "en", correctText: "already right", note: nil, mistake: "ok")
+      sendNow(f)
+      let okUp = uploads().last
+      check(okUp.map { metaObject(bodyText($0))["correctText"] as? String == "already right" && metaObject(bodyText($0))["mistake"] as? String == "ok" } == true, "correction: 'All good' sends the text as confirmed")
+
+      // Longer than the server takes: cut at 20,000 characters, not refused.
+      let long = addRow(f, text: "short", audio: false)
+      f.history.annotate(id: long, trueLang: nil, correctText: String(repeating: "字", count: 20_050), note: nil)
+      f.program.noteDictation(id: long, text: "short", capture: nil, plan: .local)
+      sendNow(f)
+      check((uploads().last.map { (metaObject(bodyText($0))["correctText"] as? String)?.unicodeScalars.count } ?? nil) == 20_000, "correction: cut at 20,000 characters")
+
+      // Edited while waiting: no second entry, the latest note is read when it is sent.
+      let w = addRow(f, text: "waiting row", audio: false)
+      f.program.noteDictation(id: w, text: "waiting row", capture: nil, plan: .local)
+      f.history.annotate(id: w, trueLang: nil, correctText: "Waiting row.", note: nil, mistake: "punctuation")
+      check(f.store.snapshot.pending.filter { $0.id == w.uuidString.lowercased() }.count == 1 && f.store.snapshot.pending.last?.revision == 1 && f.store.snapshot.pending.last?.isUpdate == false, "edit: a row still waiting stays one entry")
+      sendNow(f)
+      check(uploads().last.map { metaObject(bodyText($0))["correctText"] as? String == "Waiting row." } == true, "edit: a waiting row goes with its latest note")
+
+      // A note changed while the upload is running is not lost.
+      var st = ImproveState()
+      st.pending = [ImproveEntry(id: "x", engine: "local", enqueued: clock.t, notBefore: clock.t, revision: 1)]
+      st.markSent("x", audio: true, revision: 0)
+      check(st.pending.count == 1 && st.pending[0].isUpdate && st.pending[0].textOnly && st.sent == ["x"] && st.audioSent == ["x"] && st.sentCount == 1, "edit during a send: stays queued as a text-only update")
+      st.markSent("x", revision: 1)
+      check(st.pending.isEmpty && st.sentCount == 1, "no edit during the send: the entry is done")
+    }
+
+    // An edit queues nothing when the person is not joined, or has paused. A row that was never shared is not touched.
+    do {
+      ImproveMockProtocol.reset { _ in ok() }
+      let off = fixture(joined: false)
+      let o = addRow(off, text: "not in the program", audio: true)
+      off.store.mutate { $0.sent.append(o.uuidString.lowercased()) }   // even a stale mark must not send anything
+      off.history.annotate(id: o, trueLang: "en", correctText: "Not in the program.", note: "x", mistake: "other")
+      sendNow(off)
+      check(off.store.snapshot.pending.isEmpty && ImproveMockProtocol.seen.isEmpty, "edit: not joined: nothing is queued or sent")
+
+      let f = fixture(joined: true)
+      let a = addRow(f, text: "shared before pause", audio: false)
+      f.program.noteDictation(id: a, text: "shared before pause", capture: nil, plan: .local)
+      sendNow(f)
+      let sentSoFar = uploads().count
+      f.program.setPaused(true)
+      f.history.annotate(id: a, trueLang: "en", correctText: "Shared before pause.", note: nil, mistake: "punctuation")
+      sendNow(f)
+      check(f.store.snapshot.pending.isEmpty && uploads().count == sentSoFar, "edit: paused: nothing is queued or sent")
+      f.program.setPaused(false)
+      f.history.annotate(id: a, trueLang: "en", correctText: "Shared before pause!", note: nil, mistake: "punctuation")
+      check(f.store.snapshot.pending.count == 1, "edit: after resuming, an edit is queued again")
+
+      ImproveMockProtocol.reset { _ in ok() }
+      let g = fixture(joined: true)
+      let never = addRow(g, text: "never shared", audio: false)
+      g.history.annotate(id: never, trueLang: "en", correctText: "Never shared.", note: nil, mistake: "other")
+      sendNow(g)
+      check(g.store.snapshot.pending.isEmpty && ImproveMockProtocol.seen.isEmpty, "edit: a row that was never queued is not sent")
+      let insecure = fixture(joined: true, base: "http://improve.test")
+      let h = addRow(insecure, text: "plain http", audio: false)
+      insecure.store.mutate { $0.sent.append(h.uuidString.lowercased()) }
+      insecure.history.annotate(id: h, trueLang: "en", correctText: "Plain http.", note: nil)
+      check(insecure.store.snapshot.pending.isEmpty, "edit: http: nothing is queued")
+    }
+
+    // A shared row whose recording did not go the first time sends it with the update.
+    do {
+      let box = NSLock()
+      var n = 0
+      ImproveMockProtocol.reset { r in
+        guard r.path == "/improve/upload" else { return ok() }
+        box.lock(); defer { box.unlock() }
+        n += 1
+        return n == 1 ? (413, "{}", [:]) : ok()   // the first try (with the recording) is too big, the second (text only) goes
+      }
+      let f = fixture(joined: true)
+      let a = addRow(f, text: "big recording", audio: true)
+      f.program.noteDictation(id: a, text: "big recording", capture: nil, plan: .local)
+      sendNow(f)
+      check(f.program.isShared(a) && f.store.snapshot.audioSent.isEmpty, "update with audio: the item went text only, so no recording is on the server")
+      f.history.annotate(id: a, trueLang: "en", correctText: "Big recording.", note: nil, mistake: "other")
+      check(f.store.snapshot.pending.first.map { $0.isUpdate && !$0.textOnly } == true, "update with audio: the update is not text only")
+      sendNow(f)
+      let u = uploads()
+      check(u.count == 3 && hasAudioPart(u[2]) && metaObject(bodyText(u[2]))["correctText"] as? String == "Big recording." && f.store.snapshot.audioSent == [a.uuidString.lowercased()], "update with audio: sent with its recording this time")
     }
 
     // Paused: nothing is queued, and what was queued does not go until it is resumed.

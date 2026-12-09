@@ -19,13 +19,15 @@ struct HistoryItem: Identifiable, Codable, Equatable {
   var correctText: String?
   /// A one-line comment.
   var note: String?
+  /// What went wrong, one of `ImproveMistake`'s raw values (wrong_word, missed_word, ...).
+  var mistake: String?
   var annotatedAt: Date?
 
   /// The id the saved audio is stored under: this row's own, or the original's for a re-run.
   var audioKey: UUID { rerunOf ?? id }
   var isRerun: Bool { rerunOf != nil }
   /// True when this row has a note.
-  var hasAnnotation: Bool { annotatedAt != nil || trueLang != nil || correctText != nil || note != nil }
+  var hasAnnotation: Bool { annotatedAt != nil || trueLang != nil || correctText != nil || note != nil || mistake != nil }
 }
 
 /// The languages a note can say a row really was.
@@ -116,6 +118,10 @@ final class HistoryStore: ObservableObject {
   /// Called with the ids of rows the user deleted on purpose (one row, or Clear all), before they are gone. The Improvement
   /// Program uses it to take their copies off the server. Not called for retention pruning.
   var onUserDelete: (([UUID]) -> Void)?
+
+  /// Called with the id of a row whose note the user just saved or cleared. The Improvement Program uses it to send the
+  /// correction again for a row that is already shared.
+  var onAnnotate: ((UUID) -> Void)?
 
   /// nil = nothing is ever written (previews and checks).
   private let url: URL?
@@ -241,19 +247,21 @@ final class HistoryStore: ObservableObject {
   /// Saves a note on the row `id`. Empty values count as not set; with nothing set the note is cleared.
   /// Returns false when there is no such row.
   @discardableResult
-  func annotate(id: UUID, trueLang: String?, correctText: String?, note: String?, at date: Date = Date()) -> Bool {
+  func annotate(id: UUID, trueLang: String?, correctText: String?, note: String?, mistake: String? = nil, at date: Date = Date()) -> Bool {
     guard let i = items.firstIndex(where: { $0.id == id }) else { return false }
     func clean(_ s: String?) -> String? {
       let t = s?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       return t.isEmpty ? nil : t
     }
-    let lang = clean(trueLang), correct = clean(correctText), comment = clean(note)
-    guard lang != nil || correct != nil || comment != nil else { return clearAnnotation(id: id) }
+    let lang = clean(trueLang), correct = clean(correctText), comment = clean(note), tag = clean(mistake)
+    guard lang != nil || correct != nil || comment != nil || tag != nil else { return clearAnnotation(id: id) }
     items[i].trueLang = lang
     items[i].correctText = correct
     items[i].note = comment
+    items[i].mistake = tag
     items[i].annotatedAt = date
     save()
+    onAnnotate?(id)
     return true
   }
 
@@ -264,8 +272,10 @@ final class HistoryStore: ObservableObject {
     items[i].trueLang = nil
     items[i].correctText = nil
     items[i].note = nil
+    items[i].mistake = nil
     items[i].annotatedAt = nil
     save()
+    onAnnotate?(id)
     return true
   }
 

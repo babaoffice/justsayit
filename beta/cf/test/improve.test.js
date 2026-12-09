@@ -135,14 +135,106 @@ test("upload: no, garbled or forged token -> 401", async () => {
   assert.equal(env.IMPROVE.keys().filter((k) => k.startsWith("items/")).length, 0);
 });
 
-test("upload: idempotent per id, and the daily counter only counts new items", async () => {
+const readItem = (env, participant, n) => JSON.parse(new TextDecoder().decode(env.IMPROVE.m.get(`items/${participant}/2026-12-09/${UUID(n)}.json`).bytes));
+
+test("upload: the same id again updates the stored JSON, and the daily counter only counts new items", async () => {
   const env = mkEnv();
   const { participant, token } = await doJoin(env);
-  assert.equal((await call(uploadReq(token, meta(3, { finalText: "first" }), m4a()), env)).status, 200);
-  assert.equal((await call(uploadReq(token, meta(3, { finalText: "second" }), m4a()), env)).status, 200);
-  const stored = JSON.parse(new TextDecoder().decode(env.IMPROVE.m.get(`items/${participant}/2026-12-09/${UUID(3)}.json`).bytes));
-  assert.equal(stored.finalText, "first");
+  assert.equal((await call(uploadReq(token, meta(3, { finalText: "first" }), m4a()), env, NOW)).status, 200);
+  assert.equal((await call(uploadReq(token, meta(3, { finalText: "second" }), m4a()), env, NOW + 60)).status, 200);
+  const stored = readItem(env, participant, 3);
+  assert.equal(stored.finalText, "second");
+  assert.equal(stored.receivedAt, new Date(NOW * 1000).toISOString(), "receivedAt stays the first time");
+  assert.equal(stored.updatedAt, new Date((NOW + 60) * 1000).toISOString());
   assert.equal(env.CLOUD_KV.m.get([...env.CLOUD_KV.m.keys()].find((k) => k.startsWith("improve:day:"))), "1");
+});
+
+test("upload: a correction can arrive later as a text-only update; the audio and its flag are kept", async () => {
+  const env = mkEnv();
+  const { participant, token } = await doJoin(env);
+  assert.equal((await call(uploadReq(token, meta(4), m4a(321)), env)).status, 200);
+  assert.equal(readItem(env, participant, 4).correctText, undefined);
+  const upd = meta(4, { correctText: "我想問下。", correctLang: "yue", mistake: "missed_word", note: "added" });
+  assert.equal((await call(uploadReq(token, upd), env)).status, 200);
+  const stored = readItem(env, participant, 4);
+  assert.equal(stored.correctText, "我想問下。");
+  assert.equal(stored.correctLang, "yue");
+  assert.equal(stored.mistake, "missed_word");
+  assert.equal(stored.note, "added");
+  assert.equal(stored.hasAudio, true);
+  assert.equal(env.IMPROVE.m.get(`items/${participant}/2026-12-09/${UUID(4)}.m4a`).bytes.length, 321);
+  // an update that carries audio replaces it; a later text-only update with the fields removed clears them
+  assert.equal((await call(uploadReq(token, upd, m4a(77)), env)).status, 200);
+  assert.equal(env.IMPROVE.m.get(`items/${participant}/2026-12-09/${UUID(4)}.m4a`).bytes.length, 77);
+  assert.equal((await call(uploadReq(token, meta(4)), env)).status, 200);
+  const cleared = readItem(env, participant, 4);
+  assert.equal(cleared.correctText, undefined);
+  assert.equal(cleared.mistake, undefined);
+  assert.equal(cleared.hasAudio, true);
+});
+
+test("upload: an update may leave out rawText, engine and appVersion: the stored ones are kept; a new item may not", async () => {
+  const env = mkEnv();
+  const { participant, token } = await doJoin(env);
+  assert.equal((await call(uploadReq(token, meta(60, { rawText: "the raw", engine: "cloud", appVersion: "0.5.1" }), m4a()), env)).status, 200);
+  const upd = meta(60, { correctText: "fixed" });
+  delete upd.rawText; delete upd.engine; delete upd.appVersion;
+  assert.equal((await call(uploadReq(token, upd), env)).status, 200);
+  const stored = readItem(env, participant, 60);
+  assert.equal(stored.rawText, "the raw");
+  assert.equal(stored.engine, "cloud");
+  assert.equal(stored.appVersion, "0.5.1");
+  assert.equal(stored.correctText, "fixed");
+  assert.equal(stored.hasAudio, true);
+  const fresh = meta(61); delete fresh.rawText;
+  assert.equal((await call(uploadReq(token, fresh), env)).status, 400, "no stored item to take rawText from");
+  const fresh2 = meta(62); delete fresh2.engine;
+  assert.equal((await call(uploadReq(token, fresh2), env)).status, 400);
+  assert.equal((await call(uploadReq(token, meta(60, { engine: "magic" })), env)).status, 400);
+  assert.equal((await call(uploadReq(token, meta(63, { rawText: 5 })), env)).status, 400);
+  const fresh3 = meta(64); delete fresh3.appVersion;
+  assert.equal((await call(uploadReq(token, fresh3), env)).status, 200, "appVersion stays optional for a new item");
+  assert.equal(readItem(env, participant, 64).appVersion, "");
+});
+
+test("upload: an update to a text-only item stays text-only; updates do not use up the daily limit", async () => {
+  const env = mkEnv();
+  const { participant, token } = await doJoin(env);
+  const dk = `improve:day:${participant}:${new Date(NOW * 1000).toISOString().slice(0, 10)}`;
+  env.CLOUD_KV.m.set(dk, String(ITEMS_PER_DAY - 1));
+  assert.equal((await call(uploadReq(token, meta(5)), env)).status, 200);
+  assert.equal((await call(uploadReq(token, meta(6)), env)).status, 429);
+  assert.equal((await call(uploadReq(token, meta(5, { correctText: "x" })), env)).status, 200, "an update still works at the limit");
+  assert.equal(readItem(env, participant, 5).hasAudio, false);
+  assert.equal(env.CLOUD_KV.m.get(dk), String(ITEMS_PER_DAY));
+});
+
+test("upload: correction fields are stored when valid, trimmed, and dropped when empty", async () => {
+  const env = mkEnv();
+  const { participant, token } = await doJoin(env);
+  assert.equal((await call(uploadReq(token, meta(7, { correctText: "x".repeat(MAX_TEXT_CHARS), correctLang: " zh-Hant ", mistake: "ok" })), env)).status, 200);
+  const a = readItem(env, participant, 7);
+  assert.equal(a.correctText.length, MAX_TEXT_CHARS);
+  assert.equal(a.correctLang, "zh-Hant");
+  assert.equal(a.mistake, "ok");
+  assert.equal((await call(uploadReq(token, meta(8, { correctText: "", correctLang: "  " })), env)).status, 200);
+  const b = readItem(env, participant, 8);
+  assert.ok(!("correctText" in b) && !("correctLang" in b) && !("mistake" in b));
+  for (const mistake of ["wrong_word", "missed_word", "extra_word", "punctuation", "language", "ok", "other"]) {
+    assert.equal((await call(uploadReq(token, meta(9, { mistake })), env)).status, 200, mistake);
+  }
+});
+
+test("upload: bad correction fields -> 400 or 413, and nothing is stored", async () => {
+  const env = mkEnv();
+  const { token } = await doJoin(env);
+  for (const over of [{ correctText: 5 }, { correctLang: 5 }, { correctLang: "x".repeat(17) }, { mistake: "typo" }, { mistake: 3 }, { mistake: "" }]) {
+    assert.equal((await call(uploadReq(token, meta(50, over)), env)).status, 400, JSON.stringify(over));
+  }
+  assert.equal((await call(uploadReq(token, meta(51, { correctText: "x".repeat(MAX_TEXT_CHARS + 1) })), env)).status, 413);
+  assert.equal((await call(uploadReq(token, meta(52, { correctText: "字".repeat(MAX_TEXT_CHARS + 1) })), env)).status, 413);
+  assert.equal((await call(uploadReq(token, meta(53, { correctLang: "x".repeat(16) })), env)).status, 200);
+  assert.equal(env.IMPROVE.keys().filter((k) => k.startsWith("items/")).length, 1);
 });
 
 test("upload: 1,000 items a day per participant, then 429; another participant is unaffected", async () => {
@@ -353,7 +445,8 @@ test("logs carry event names, counts and participant ids only: never text, audio
   let creds;
   const lines = await captureLogs(async () => {
     creds = await doJoin(env, "Alpha-1", { device: "SECRET-DEVICE" });
-    await call(uploadReq(creds.token, meta(120, { rawText: "TOP-SECRET-RAW", finalText: "TOP-SECRET-FINAL", note: "TOP-SECRET-NOTE" }), m4a()), env);
+    await call(uploadReq(creds.token, meta(120, { rawText: "TOP-SECRET-RAW", finalText: "TOP-SECRET-FINAL", note: "TOP-SECRET-NOTE", correctText: "TOP-SECRET-CORRECT" }), m4a()), env);
+    await call(uploadReq(creds.token, meta(120, { correctText: "TOP-SECRET-CORRECT-2", mistake: "other" })), env);
     await call(joinReq({ code: "bad-code-xyz" }, "203.0.113.99"), env);
     await call(authed("/improve/status", creds.token), env);
     await call(authed(`/improve/item?id=${UUID(120)}`, creds.token, "DELETE"), env);

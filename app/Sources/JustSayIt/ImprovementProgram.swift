@@ -151,6 +151,7 @@ final class ImprovementProgram: ObservableObject {
     guard !started else { return }
     started = true
     historyProvider()?.onUserDelete = { [weak self] ids in self?.historyRowsDeleted(ids) }
+    historyProvider()?.onAnnotate = { [weak self] id in self?.noteEdited(id: id) }
     worker = Task { [weak self, signals] in
       for await _ in signals {
         guard let self else { return }
@@ -211,6 +212,27 @@ final class ImprovementProgram: ObservableObject {
     kick(after: Self.sendDelay + 0.2)
   }
 
+  /// The person added, changed or cleared the note on a History row. A row already on the server is queued again under the
+  /// same id (the server updates it): text only when its recording went already, with the recording when it did not. A row
+  /// still waiting reads the note when it is sent, so it only needs to know that the note changed. Nothing is queued when
+  /// the person is not joined, or paused.
+  func noteEdited(id: UUID) {
+    guard joined, !paused, !leaving, !authProblem, uploadsAllowed else { return }
+    let key = id.uuidString.lowercased()
+    let t = now()
+    store.mutate { s in
+      if let i = s.pending.firstIndex(where: { $0.id == key }) {
+        s.pending[i].revision += 1   // waiting or being sent right now: it carries the latest note, or goes again after this send
+        return
+      }
+      guard s.sent.contains(key) else { return }
+      s.pending.append(ImproveEntry(id: key, engine: "local", enqueued: t, notBefore: t.addingTimeInterval(Self.sendDelay),
+                                    textOnly: s.audioSent.contains(key), isUpdate: true))
+    }
+    refreshCounts()
+    kick(after: Self.sendDelay + 0.2)
+  }
+
   /// True when this row is on the server.
   func isShared(_ id: UUID) -> Bool { sentIds.contains(id.uuidString.lowercased()) }
   /// True when this row is queued (not sent yet).
@@ -234,6 +256,7 @@ final class ImprovementProgram: ObservableObject {
     let t = now()
     store.mutate { s in
       s.pending.removeAll { $0.id == key }
+      s.audioSent.removeAll { $0 == key }
       if s.sent.contains(key) {
         s.sent.removeAll { $0 == key }
         s.sentCount = max(0, s.sentCount - 1)
@@ -454,9 +477,20 @@ final class ImprovementProgram: ObservableObject {
       if recordings.exists(item.audioKey) { audio = recordings.url(for: item.audioKey) }
     }
     let note = item.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+    // The correction: what it really said (only when it differs from what was typed, or the person said it was all good),
+    // the language it really was, and the mistake tag.
+    let mistake = item.mistake.flatMap { ImproveMistake(rawValue: $0) }
+    var correct = item.correctText?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let c = correct, c.isEmpty || (c == text && mistake != .ok) { correct = nil }
+    if let c = correct, c.unicodeScalars.count > ImproveMeta.maxCorrectChars {
+      correct = String(String.UnicodeScalarView(c.unicodeScalars.prefix(ImproveMeta.maxCorrectChars)))
+    }
+    let correctLang = item.trueLang?.trimmingCharacters(in: .whitespacesAndNewlines)
     let meta = ImproveMeta(id: e.id, date: ImproveWire.iso(item.date), lang: item.lang ?? "", mode: item.mode,
                            rawText: e.raw ?? text, finalText: text, engine: e.engine, appVersion: appVersion,
-                           speechSeconds: item.speechSeconds, note: (note?.isEmpty == false) ? note : nil)
+                           speechSeconds: item.speechSeconds, note: (note?.isEmpty == false) ? note : nil,
+                           correctText: correct, correctLang: (correctLang?.isEmpty == false) ? correctLang : nil,
+                           mistake: mistake?.rawValue, update: e.isUpdate)
     return .upload(meta, audio: audio)
   }
 
