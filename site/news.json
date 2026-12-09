@@ -1,0 +1,196 @@
+{
+  "posts": [
+    {
+      "id": "v0.5.6",
+      "version": "0.5.6",
+      "date": "2026-12-09",
+      "title": "Plan page and Cloud",
+      "bullets": [
+        "New Plan page and upgrade sheet. Your plan shows in the sidebar and the menu bar.",
+        "JustSayIt Cloud: our servers hear and tidy your words.",
+        "Fixed: History could be deleted after an update.",
+        "Closing the window with ⌘W keeps JustSayIt running."
+      ],
+      "tag": "release",
+      "link": { "label": "Open Plan page", "url": "app:plan" }
+    },
+    {
+      "id": "cloud-is-here",
+      "version": null,
+      "date": "2026-12-09",
+      "title": "JustSayIt Cloud is here",
+      "bullets": [
+        "Nothing to set up. Pick Cloud on the Plan page and talk.",
+        "US$5 a month billed yearly, or US$8.99 billed monthly.",
+        "Free and Your key stay just as they are."
+      ],
+      "tag": "news",
+      "link": { "label": "See plans", "url": "app:plan" }
+    },
+    {
+      "id": "windows-beta",
+      "version": null,
+      "date": "2026-12-09",
+      "title": "JustSayIt for Windows (beta)",
+      "bullets": [
+        "Works on Windows 10 and 11, with the same on-device engine as the Mac app.",
+        "Tap Right Ctrl to start talking, tap again to finish.",
+        "Download it from the website."
+      ],
+      "tag": "news",
+      "link": { "label": "Open the website", "url": "https://justsayit-beta.justsayit.workers.dev/" }
+    },
+    {
+      "id": "tip-hold-key",
+      "version": null,
+      "date": "2026-12-09",
+      "title": "Hold ⌥ to talk",
+      "bullets": [
+        "Hold your dictation key, say your sentence, let go. The text lands where your cursor is.",
+        "Prefer tapping? Tap once to start and again to finish.",
+        "Pick either in Settings, under Recording style. Esc cancels."
+      ],
+      "tag": "tip",
+      "link": { "label": "Open Settings", "url": "app:settings" }
+    },
+    {
+      "id": "tip-dictionary",
+      "version": null,
+      "date": "2026-12-09",
+      "title": "Add words to your Dictionary",
+      "bullets": [
+        "Names, brands and terms it keeps getting wrong: add them once.",
+        "JustSayIt spells them your way from then on."
+      ],
+      "tag": "tip",
+      "link": { "label": "Open Dictionary", "url": "app:dictionary" }
+    },
+    {
+      "id": "v0.5.5",
+      "version": "0.5.5",
+      "date": "2026-12-09",
+      "title": "Your key plan",
+      "bullets": [
+        "Your key: US$1 a month, billed yearly (US$12). It unlocks Cloud API and Your server.",
+        "Dictation on this Mac stays free.",
+        "Settings > Licence: buy, enter, manage or cancel in one place."
+      ],
+      "tag": "release",
+      "link": { "label": "Open Plan page", "url": "app:plan" }
+    },
+    {
+      "id": "v0.5.4",
+      "version": "0.5.4",
+      "date": "2026-12-09",
+      "title": "Safer cloud mode",
+      "bullets": [
+        "Esc now stops an upload that is already running.",
+        "Servers on the internet must use https.",
+        "If the cloud returns nothing, that dictation is redone on this Mac.",
+        "API keys are read in the background, so the app never freezes."
+      ],
+      "tag": "release"
+    },
+    {
+      "id": "v0.5.3",
+      "version": "0.5.3",
+      "date": "2026-12-09",
+      "title": "The Models page",
+      "bullets": [
+        "Choose where your voice becomes text: this Mac, a Cloud API with your own key, or your own server.",
+        "Pick the tidy-up separately: this Mac, OpenAI, Gemini, DeepSeek, Groq and more.",
+        "Keys stay in your Keychain. If a cloud call fails, this Mac does it instead.",
+        "Icons on every Settings section."
+      ],
+      "tag": "release",
+      "link": { "label": "Open Plan page", "url": "app:plan" }
+    },
+    {
+      "id": "v0.5.2",
+      "version": "0.5.2",
+      "date": "2026-12-09",
+      "title": "History notes",
+      "bullets": [
+        "Add a note to any result: the language it really was, the right text, a comment.",
+        "Export test set saves your noted results with their recordings in one folder.",
+        "A warning when History is set to keep nothing."
+      ],
+      "tag": "release",
+      "link": { "label": "Open History", "url": "app:history" }
+    },
+    {
+      "id": "v0.5.1",
+      "version": "0.5.1",
+      "date": "2026-12-09",
+      "title": "Your languages, recordings, updates",
+      "bullets": [
+        "Choose the languages you speak, like Cantonese and English, so it stops guessing others.",
+        "Better Cantonese, and Cantonese mixed with English.",
+        "Recordings are saved: replay any result in History, or run it again.",
+        "New versions now arrive inside the app."
+      ],
+      "tag": "release",
+      "link": { "label": "Open History", "url": "app:history" }
+    },
+    {
+      "id": "v0.4.1",
+      "version": "0.4.1",
+      "date": "2026-12-08",
+      "title": "Tap to talk, and privacy fixes",
+      "bullets": [
+        "Tap the key to start and tap again to finish. Hold-to-talk is in Settings.",
+        "Password fields are never pasted into or saved.",
+        "Fixed pasting into Slack, Discord and VS Code."
+      ],
+      "tag": "release"
+    },
+    {
+      "id": "v0.4.0",
+      "version": "0.4.0",
+      "date": "2026-12-08",
+      "title": "Talk, and it's typed",
+      "bullets": [
+        "Text goes straight into the app you are using.",
+        "A small result card shows what was typed, then goes away.",
+        "If a paste can't land, a Not pasted card stays until you close it."
+      ],
+      "tag": "release"
+    },
+    {
+      "id": "v0.3.1",
+      "version": "0.3.1",
+      "date": "2026-12-08",
+      "title": "Quiet speech and better writing",
+      "bullets": [
+        "Quiet speech is no longer cut off.",
+        "Written mode gives full formal Chinese (書面語).",
+        "English sentences stay English, and questions get a question mark.",
+        "Models load in parallel, so JustSayIt is ready sooner."
+      ],
+      "tag": "release"
+    },
+    {
+      "id": "v0.3.0",
+      "version": "0.3.0",
+      "date": "2026-12-08",
+      "title": "A new, much smaller engine",
+      "bullets": [
+        "Everything now runs inside the app. Nothing else to run.",
+        "The app is about 47 MB, down from 215 MB.",
+        "Downloaded models are checked before they load."
+      ],
+      "tag": "release"
+    },
+    {
+      "id": "v0.2.0",
+      "version": "0.2.0",
+      "date": "2026-12-08",
+      "title": "The first build you can install",
+      "bullets": [
+        "Everything comes in one DMG.",
+        "The menu bar shows the model download progress."
+      ],
+      "tag": "release"
+    }
+  ]
+}

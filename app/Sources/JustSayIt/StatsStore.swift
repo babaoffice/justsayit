@@ -400,6 +400,7 @@ enum StoreChecks {
     check(h.items.count == 1, "delete")
     h.clearAll()
     check(h.latest(5).isEmpty, "clear all")
+    for r in NewsChecks.run() where !r.ok { fails.append(r.name) }   // news feed, fetch gate, first-run tour (NewsChecks.swift)
     return fails
   }
 }

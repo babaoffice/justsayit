@@ -337,6 +337,12 @@ enum SelfChecks {
         PlanCopy.line(p).split(separator: " ").count <= 6 && PlanCopy.benefits(p).count == 3 && PlanCopy.benefits(p).allSatisfy { $0.1.split(separator: " ").count <= 5 } })
     }
 
+    // The news feed, the once-a-day fetch gate and the first-run tour (isolated defaults, nothing real is touched).
+    for r in MainActor.assumeIsolated({ NewsChecks.run() }) {
+      print("\(r.ok ? "PASS" : "FAIL")  \(r.name)")
+      if !r.ok { failures += 1 }
+    }
+
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
     return failures == 0 ? 0 : 1
   }

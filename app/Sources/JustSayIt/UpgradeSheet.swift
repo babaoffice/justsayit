@@ -17,7 +17,7 @@ enum PlanStyle {
 // MARK: - hero
 
 /// The blue gradient with two soft lights (a green one, the caret's colour, and a white one). Sizes itself to its container.
-private struct HeroBackground: View {
+struct HeroBackground: View {
   let greenOffset: CGSize
   let whiteOffset: CGSize
   /// A soft round light drawn as a radial gradient (so it is soft everywhere, with or without a blur filter).
@@ -490,7 +490,7 @@ struct SuccessSheet: View {
 }
 
 /// Light confetti: 90 pieces in the app's colours fall from the top, then it stops and draws nothing.
-private struct Confetti: View {
+struct Confetti: View {
   var frozenAt: Double?
   @State private var start = Date()
   @State private var finished = false
@@ -539,7 +539,7 @@ private struct Confetti: View {
 }
 
 /// The Reduce Motion stand-in: a few still sparkles.
-private struct StaticSparkles: View {
+struct StaticSparkles: View {
   var body: some View {
     ZStack {
       ForEach(Array([(60.0, 30.0, 14.0), (410, 44, 18), (120, 110, 10), (360, 112, 12), (240, 18, 10)].enumerated()), id: \.offset) { _, s in

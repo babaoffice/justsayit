@@ -79,6 +79,14 @@ export default {
     const path = url.pathname;
     if (path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n");
     if (path === "/favicon.svg" || path === "/apple-touch-icon.png") return env.ASSETS.fetch(req);
+    if (path === "/news.json") {   // the release news (site/news.json): public on purpose, before the invite gate, so the Mac app and the site can always read it
+      const res = await env.ASSETS.fetch(req);
+      const out = new Response(res.body, res);
+      out.headers.set("Content-Type", "application/json; charset=utf-8");
+      out.headers.set("Cache-Control", "public, max-age=300");
+      out.headers.set("X-Robots-Tag", "noindex, nofollow");
+      return out;
+    }
 
     if (path.startsWith("/updates/")) return handleUpdates(req, env, url, ip);
     if (path.startsWith("/_updates/")) return notFound();   // only reachable through /updates/ (key check)

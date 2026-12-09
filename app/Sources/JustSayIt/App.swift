@@ -72,6 +72,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return
     }
 
+    // A new install gets the first-run tour (Onboarding.swift), which asks for the permissions in order; decided before
+    // Sparkle starts (it saves a "launched before" mark of its own on its first start).
+    let showTour = OnboardingRules.shouldShow(.standard)
     PrivateFiles.tighten()
     installSignalHandlers()
     setIcon(recording: false)
@@ -79,9 +82,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.delegate = self
     statusItem.menu = menu
 
-    // Prompt for the permissions up front so the first dictation isn't the one that fails.
-    AVCaptureDevice.requestAccess(for: .audio) { _ in }
-    _ = Paster.isTrusted(prompt: true)
+    // Prompt for the permissions up front so the first dictation isn't the one that fails (the first-run tour does it itself).
+    if !showTour {
+      AVCaptureDevice.requestAccess(for: .audio) { _ in }
+      _ = Paster.isTrusted(prompt: true)
+    }
 
     recorder.onLimit = { [weak self] in DispatchQueue.main.async { self?.dispatch(.limitReached) } }
     hotkey.onPress = { [weak self] in self?.dispatch(.keyDown) }
@@ -116,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     engine.start()
     AppUpdater.shared.start()   // Sparkle: the daily check starts here (not in the preview, which must stay offline)
     LicenseRefresher.shared.start()   // a subscription licence near its end is renewed quietly (never without a saved licence)
+    Task { await NewsStore.shared.refreshIfDue() }   // the news feed, at most once a day, silent on any failure
+    if showTour { MainWindowController.shared.show() }
   }
 
   /// `justsayit://license?key=…` (the "Open in JustSayIt" button on the page shown after buying) saves the licence.

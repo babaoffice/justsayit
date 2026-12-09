@@ -54,6 +54,7 @@ DEST="$HOME/Applications/JustSayIt.app"
 # Vendor/ is a plain folder: check it is still exactly the pinned libraries before anything is compiled from it.
 tools/fetch-vendor.sh --verify
 
+tools/sync-news.sh   # the bundled copy of site/news.json (News.swift), so a release always ships the current posts
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)"
 rm -rf "$OUT"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"

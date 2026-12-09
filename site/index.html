@@ -1094,6 +1094,33 @@ footer .brand svg{width:22px;height:22px}
   .bars i{transform:scaleY(var(--h,.6))}
   .dot,.mline i{display:none}
 }
+
+/* news: the latest posts of news.json (the same file the Mac app reads); "See all" shows the rest */
+.news{background:var(--cabin-2)}
+.news-head{display:flex;flex-wrap:wrap;gap:12px 60px;align-items:end;justify-content:space-between;margin-bottom:40px}
+.ncards{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ncard{background:var(--paper);border-radius:24px;padding:24px 24px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 26px 52px -38px rgba(16,28,54,.45);transition:transform .3s var(--pop)}
+.ncard:hover{transform:translateY(-3px)}
+.ncard[hidden]{display:none}
+.nmeta{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ntag{display:inline-flex;align-items:center;padding:3px 11px;border-radius:99px;font-size:.8rem;font-weight:700;background:rgba(15,91,255,.12);color:var(--blue-d)}
+.ntag.news{background:rgba(7,203,110,.2);color:var(--green-d)}
+.ntag.tip{background:#ede7ff;color:var(--lilac-d)}
+.nver{font-size:.8rem;font-weight:700;color:var(--ink-2);background:var(--cabin);padding:3px 10px;border-radius:99px}
+.ndate{margin-left:auto;font-size:.85rem;color:var(--ink-3);white-space:nowrap}
+.ncard h3{font-size:1.45rem;font-weight:740;line-height:1.12}
+.ncard ul{list-style:none;display:flex;flex-direction:column;gap:7px;color:var(--ink-2);font-size:.96rem;line-height:1.45}
+.ncard li{position:relative;padding-left:17px}
+.ncard li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.nlink{margin-top:auto;padding-top:4px;font-weight:700;font-size:.95rem;color:var(--blue-d);text-decoration:none}
+.nlink:hover{text-decoration:underline}
+.nmore{margin-top:30px;display:flex;justify-content:center}
+.nmore[hidden]{display:none}
+.nmore .btn svg{transition:transform .25s var(--pop)}
+.nmore .btn[aria-expanded=true] svg{transform:rotate(180deg)}
+@media (max-width:1000px){.ncards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.news-head{margin-bottom:28px}}
+@media (max-width:640px){.ncards{grid-template-columns:minmax(0,1fr);gap:14px}.ncard{padding:20px 20px 18px;border-radius:20px}.ncard h3{font-size:1.3rem}.nmore .btn{width:100%;justify-content:center;min-height:48px}}
 </style>
 </head>
 <body>
@@ -1171,6 +1198,7 @@ footer .brand svg{width:22px;height:22px}
       <a href="#choose">Local or Cloud</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
+      <a href="#news" data-news-nav>News</a>
       <a class="btn sm" href="#buy">Get it</a>
     </nav>
   </div>
@@ -1943,6 +1971,18 @@ footer .brand svg{width:22px;height:22px}
   </div>
 </section>
 
+<!-- NEWS: rendered from news.json by the script at the end of the page -->
+<section class="sec news" id="news" hidden>
+  <div class="wrap">
+    <div class="news-head">
+      <h2>What's new.</h2>
+      <p class="lead">Releases, news and tips, newest first.</p>
+    </div>
+    <ol class="ncards" id="newsList" aria-live="polite"></ol>
+    <div class="nmore" hidden><button class="btn" type="button" id="newsMore" aria-expanded="false" aria-controls="newsList"><span>See all</span><svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+  </div>
+</section>
+
 <!-- CTA -->
 <section class="cta" id="download">
   <div class="wrap">
@@ -2360,6 +2400,49 @@ footer .brand svg{width:22px;height:22px}
     },{rootMargin:'120px 0px'});
     document.querySelectorAll('.marq,.arch,.paths,.pipe,.mcards').forEach(function(el){pzio.observe(el)});
   }
+})();
+</script>
+<script>
+/* News: posts come from news.json (the same file the Mac app reads). Text only: nothing from the file is ever written as HTML. */
+(function(){
+  var sec=document.getElementById('news'),list=document.getElementById('newsList'),more=document.getElementById('newsMore');
+  if(!sec||!list||!more||!window.fetch)return;
+  var wrap=more.parentNode,nav=document.querySelector('[data-news-nav]');
+  var TAGS={release:'Release',news:'News',tip:'Tip'};
+  var ANCHORS={plan:['#pricing','See pricing'],models:['#models','See the models']};   /* app:<page> links that have a place on this page */
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function fmt(d){var t=new Date(d+'T12:00:00Z');return isNaN(t)?d:t.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+  function card(p){
+    var li=el('li','ncard'),meta=el('div','nmeta');
+    meta.appendChild(el('span','ntag '+(TAGS[p.tag]?p.tag:'news'),TAGS[p.tag]||'News'));
+    if(p.version)meta.appendChild(el('span','nver','v'+p.version));
+    meta.appendChild(el('span','ndate',fmt(p.date)));
+    li.appendChild(meta);
+    li.appendChild(el('h3',null,p.title));
+    var ul=el('ul');(p.bullets||[]).slice(0,4).forEach(function(b){ul.appendChild(el('li',null,String(b)))});
+    li.appendChild(ul);
+    var m=p.link&&/^app:(\w+)$/.exec(p.link.url||'');
+    if(m&&ANCHORS[m[1]]){var a=el('a','nlink',ANCHORS[m[1]][1]+' →');a.href=ANCHORS[m[1]][0];li.appendChild(a)}
+    return li;
+  }
+  fetch('news.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var posts=(j&&j.posts||[]).filter(function(p){return p&&p.id&&p.title&&p.date});
+    posts.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0});
+    if(!posts.length)throw 0;
+    var first=window.matchMedia('(max-width:640px)').matches?4:6;
+    posts.forEach(function(p,i){var c=card(p);if(i>=first)c.hidden=true;list.appendChild(c)});
+    sec.hidden=false;
+    if(posts.length>first){
+      var label=more.querySelector('span'),open=false;
+      label.textContent='See all '+posts.length+' posts';wrap.hidden=false;
+      more.addEventListener('click',function(){
+        open=!open;
+        Array.prototype.forEach.call(list.children,function(c,i){if(i>=first)c.hidden=!open});
+        more.setAttribute('aria-expanded',open);label.textContent=open?'Show fewer':'See all '+posts.length+' posts';
+        if(!open)sec.scrollIntoView({block:'start'});
+      });
+    }
+  }).catch(function(){sec.hidden=true;if(nav)nav.hidden=true});   /* silent: the section just stays away */
 })();
 </script>
 </body>

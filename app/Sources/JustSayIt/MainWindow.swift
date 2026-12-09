@@ -7,7 +7,7 @@ import SwiftUI
 // MARK: - model
 
 enum MainPage: String, CaseIterable, Identifiable {
-  case home, history, dictionary, models, settings
+  case home, history, dictionary, models, news, settings
   var id: String { rawValue }
   var title: String {
     switch self {
@@ -15,6 +15,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     case .history: return "History"
     case .dictionary: return "Dictionary"
     case .models: return "Plan"
+    case .news: return "News"
     case .settings: return "Settings"
     }
   }
@@ -24,6 +25,7 @@ enum MainPage: String, CaseIterable, Identifiable {
     case .history: return "clock.arrow.circlepath"
     case .dictionary: return "character.book.closed"
     case .models: return "star.circle"
+    case .news: return "newspaper"
     case .settings: return "gearshape"
     }
   }
@@ -65,6 +67,9 @@ final class MainModel: ObservableObject {
   let live: Bool
   /// The upgrade and success sheets and the Home nudge (PlanState.swift).
   let plan: PlanCenter
+  /// News page, sidebar dot and the "What's new" card (News.swift), and the first-run tour (Onboarding.swift).
+  let news: NewsStore
+  let onboarding: OnboardingCenter
   /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
   @Published var showLanguageSetup: Bool
   /// Non-nil while the voice check is open: the languages it compares Auto with.
@@ -81,8 +86,27 @@ final class MainModel: ObservableObject {
     self.config = config
     self.live = live
     self.plan = PlanCenter(live: live, entitlements: config.entitlements)
-    // The preview never reads the real defaults: `--preview-firstrun` shows the card, `--preview-voicecheck=…` the check.
-    showLanguageSetup = live ? !LanguagePreference.isSet() : CommandLine.arguments.contains("--preview-firstrun")
+    // The preview never reads the real defaults: `--preview-onboarding=N` (1...6) shows that step of the tour, `--preview-whatsnew`
+    // the card after an update, `--preview-news-unseen` the sidebar dot, `--preview-version=0.5.6` the running version.
+    let args = CommandLine.arguments
+    func arg(_ p: String) -> String? { args.first { $0.hasPrefix(p) }.map { String($0.dropFirst(p.count)) } }
+    let newsStore: NewsStore
+    let tour: OnboardingCenter
+    if live {
+      newsStore = .shared
+      tour = OnboardingCenter(live: true)
+      newsStore.prepareWhatsNew()
+    } else {
+      newsStore = NewsStore(live: false, currentVersion: arg("--preview-version=") ?? "0.5.6", freshInstall: true,
+                            unseenInPreview: args.contains("--preview-news-unseen"))
+      let step = arg("--preview-onboarding=").flatMap { Int($0) }
+      tour = OnboardingCenter(live: false, visible: step != nil, step: (step ?? 1) - 1)
+      if args.contains("--preview-whatsnew") { newsStore.whatsNew = newsStore.currentPost }
+    }
+    news = newsStore
+    onboarding = tour
+    // The one-time language card waits while the tour is up: the tour has its own language step.
+    showLanguageSetup = live ? (!LanguagePreference.isSet() && !tour.visible) : args.contains("--preview-firstrun")
     if !live, CommandLine.arguments.contains(where: { $0.hasPrefix("--preview-voicecheck=") }) {
       voiceCheckLanguages = LanguageSettingsView.currentPreferred(live: false).isEmpty ? ["yue", "en"] : LanguageSettingsView.currentPreferred(live: false)
     }
@@ -179,6 +203,7 @@ struct MainView: View {
     .frame(minWidth: 820, minHeight: 560)
     .background(Theme.page)
     .ignoresSafeArea()
+    .overlay { tourLayers }
     .environmentObject(model)
     .environmentObject(model.history)
     .environmentObject(model.stats)
@@ -188,6 +213,17 @@ struct MainView: View {
     .modifier(PlanSheets(center: model.plan, config: model.config, keys: model.keys, openPlanPage: { model.page = .models }))
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       model.vocab.reloadIfChanged()
+      Task { await model.news.refreshIfDue() }   // at most once a day (News.swift)
+    }
+  }
+
+  /// The first-run tour, and the "What's new" card after an update (never both, never over the other cards).
+  @ViewBuilder private var tourLayers: some View {
+    ZStack {
+      OnboardingLayer(model: model, center: model.onboarding)
+      if !model.onboarding.visible, !model.showLanguageSetup, model.voiceCheckLanguages == nil {
+        WhatsNewLayer(model: model, news: model.news)
+      }
     }
   }
 
@@ -212,6 +248,7 @@ struct MainView: View {
     case .history: HistoryView()
     case .dictionary: DictionaryView()
     case .models: ModelsView()   // pass `onTest:` here to connect the engine's connection test
+    case .news: NewsView(news: model.news)
     case .settings: SettingsView()
     }
   }
@@ -270,6 +307,7 @@ struct SidebarItem: View {
           .font(Theme.font(14, selected ? .semibold : .medium))
           .foregroundStyle(selected ? Theme.ink : Theme.ink2)
         Spacer(minLength: 0)
+        if page == .news { SidebarNewsDot(news: model.news) }
       }
       .padding(.horizontal, 10)
       .frame(height: 36)

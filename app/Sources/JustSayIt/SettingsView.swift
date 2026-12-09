@@ -114,6 +114,7 @@ struct SettingsView: View {
         }
         LicenceSettingsView().id("licence")
         UpdatesSettingsView()
+        AboutSettingsView().id("about")
       }
       .padding(.horizontal, 28)
       .padding(.top, 44)
