@@ -100,8 +100,9 @@ final class MainModel: ObservableObject {
 final class MainWindowController: NSObject, NSWindowDelegate {
   static let shared: MainWindowController = {
     let c = MainWindowController(makeModel: { MainModel.shared() })
-    // A normal app (Dock icon, menu bar, ⌘W) while the window is open; back to menu bar only when it closes.
-    c.onVisibilityChange = { visible in NSApp.setActivationPolicy(visible ? .regular : .accessory) }
+    // A normal app (Dock icon, menu bar) once the window has been shown, and it stays one after ⌘W: closing the window
+    // only hides it, JustSayIt keeps running (dictation works) and the Dock icon brings the window back.
+    c.onVisibilityChange = { visible in if visible { NSApp.setActivationPolicy(.regular) } }
     return c
   }()
 

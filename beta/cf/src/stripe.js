@@ -47,6 +47,7 @@ export function checkoutBody({ origin, priceId, product = "byok" }) {
   p.set("cancel_url", `${origin}/`);
   p.set("metadata[product]", product);
   p.set("subscription_data[metadata][product]", product);
+  p.set("allow_promotion_codes", "true");   // friend codes such as FRIEND50 (Stripe promotion codes)
   return p;
 }
 

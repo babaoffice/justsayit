@@ -85,7 +85,7 @@ enum HistoryRetention: String, CaseIterable, Identifiable {
 ///   app runs for weeks.
 @MainActor
 final class HistoryStore: ObservableObject {
-  static let shared = HistoryStore(url: HistoryStore.defaultURL, recordings: .defaultStore)
+  static let shared = HistoryStore(url: HistoryStore.defaultURL, recordings: .defaultStore, settings: .standard)
   static var defaultURL: URL { JSIPaths.supportDirectory.appendingPathComponent("history.json") }
   static let retentionKey = "historyRetention"
   static let keepRecordingsKey = "keepRecordings"
@@ -94,7 +94,7 @@ final class HistoryStore: ObservableObject {
   @Published var retention: HistoryRetention {
     didSet {
       guard retention != oldValue else { return }
-      if persistent { UserDefaults.standard.set(retention.rawValue, forKey: Self.retentionKey) }
+      settings?.set(retention.rawValue, forKey: Self.retentionKey)
       if retention == .memoryOnly { deleteFile(); deleteAllRecordings() } else { prune(); save(); syncRecordings() }
     }
   }
@@ -103,7 +103,7 @@ final class HistoryStore: ObservableObject {
   @Published var keepRecordings: Bool {
     didSet {
       guard keepRecordings != oldValue else { return }
-      if persistent { UserDefaults.standard.set(keepRecordings, forKey: Self.keepRecordingsKey) }
+      settings?.set(keepRecordings, forKey: Self.keepRecordingsKey)
     }
   }
   /// The history rows' audio keys that have a saved recording right now.
@@ -114,6 +114,10 @@ final class HistoryStore: ObservableObject {
   /// nil = nothing is ever written (previews and checks).
   private let url: URL?
   private let persistent: Bool
+  /// Where the Retention and Keep recordings choices are kept: `.standard` for the app's own store only. Test and
+  /// self-check stores get nil, so they can never change the user's settings (a self-check run inside a bundle with the
+  /// app's identifier once set the real Retention to "memory only", and the next launch deleted the history).
+  private let settings: UserDefaults?
   private let queue = DispatchQueue(label: "JustSayIt.history", qos: .utility)
   private let now: () -> Date
   private var pruneTimer: Timer?
@@ -125,13 +129,15 @@ final class HistoryStore: ObservableObject {
 
   /// `url` nil keeps everything in memory only and never touches UserDefaults or the disk.
   init(url: URL?, retention: HistoryRetention? = nil, items: [HistoryItem] = [], recordings: RecordingStore? = nil,
-       recordingIds: Set<UUID> = [], keepRecordings: Bool? = nil, now: @escaping () -> Date = Date.init) {
+       recordingIds: Set<UUID> = [], keepRecordings: Bool? = nil, settings: UserDefaults? = nil,
+       now: @escaping () -> Date = Date.init) {
     self.url = url
+    self.settings = settings
     self.recordings = recordings
     self.recordingIds = recordingIds
     if let keepRecordings {
       self.keepRecordings = keepRecordings
-    } else if url != nil, let v = UserDefaults.standard.object(forKey: Self.keepRecordingsKey) as? Bool {
+    } else if let v = settings?.object(forKey: Self.keepRecordingsKey) as? Bool {
       self.keepRecordings = v
     } else {
       self.keepRecordings = true
@@ -140,7 +146,7 @@ final class HistoryStore: ObservableObject {
     self.now = now
     if let retention {
       self.retention = retention
-    } else if url != nil, let raw = UserDefaults.standard.string(forKey: Self.retentionKey), let r = HistoryRetention(rawValue: raw) {
+    } else if let raw = settings?.string(forKey: Self.retentionKey), let r = HistoryRetention(rawValue: raw) {
       self.retention = r
     } else {
       self.retention = .forever
@@ -148,7 +154,7 @@ final class HistoryStore: ObservableObject {
     self.items = items.sorted { $0.date > $1.date }
     if url != nil {
       load()
-      if let recordings, !loadFailed {
+      if let recordings, !loadFailed, retention != .memoryOnly {   // memory only at launch: touch no files
         self.recordingIds = recordings.ids()
         syncRecordings()
       }
@@ -310,7 +316,9 @@ final class HistoryStore: ObservableObject {
 
   private func load() {
     guard let url else { return }
-    if retention == .memoryOnly { deleteFile(); return }
+    // Memory only: choosing it in Settings deletes the file at once. A file still here at launch means the setting changed
+    // some other way, so it is left alone (never deleted on launch) and simply not loaded.
+    if retention == .memoryOnly { return }
     let data: Data
     switch PrivateFiles.readCapped(url, maxBytes: Self.maxFileBytes) {
     case .missing: return

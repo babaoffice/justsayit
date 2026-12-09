@@ -331,7 +331,10 @@ enum StoreChecks {
     rh.retention = .days7; rh.flush()
     check(rstore.ids().isEmpty && rh.items.isEmpty, "7-day retention deletes the old row and its clip")
     // Memory-only history keeps no audio either.
+    let realRetention = UserDefaults.standard.string(forKey: HistoryStore.retentionKey)
     rh.retention = .memoryOnly
+    check(UserDefaults.standard.string(forKey: HistoryStore.retentionKey) == realRetention,
+          "a test store never changes the real Retention setting")
     let mem = rh.add(text: "memory", lang: "en", mode: "spoken", speechSeconds: 1)!
     rh.attachRecording(samples: beep, to: mem); rh.flush()
     check(rstore.ids().isEmpty, "memory-only history saves no audio")
