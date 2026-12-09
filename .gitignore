@@ -11,3 +11,6 @@ app/Vendor/
 # Rust build output (Windows/Linux port)
 pc/target/
 .claude/
+
+# Improvement Program review downloads (private participant data; the tool writes to ~/JustSayIt-Improve, never here)
+JustSayIt-Improve/

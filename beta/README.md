@@ -60,3 +60,7 @@ Our server recognises and tidies the speech for paying users, so there is no key
 **Apps.** Mac: Models page with three plans (Local, Your key, JustSayIt Cloud). iPhone: Settings > Speech to text > JustSayIt Cloud, and Settings > Licence (paste a licence, buy, or open `justsayit://license?key=`); it becomes the default mode when a Cloud licence is saved. Both fall back to on-device recognition on any cloud failure when a local model is installed.
 
 **Cloud tests:** `cf/test/cloud.test.js`, `cloud-prompts.test.js`, `pay-cloud.test.js` (a fake Groq and a fake KV, no network) and `CloudDictateTests.swift` in JSICore.
+
+## Improvement Program (invite only, opt in)
+
+`POST /improve/join|upload|leave`, `DELETE /improve/item`, `GET /improve/status` and the admin routes (`cf/src/improve.js`, public, before the invite gate). Participants send recordings and text to a private R2 bucket (`justsayit-improve`, binding `IMPROVE`); Kenny reviews them with `cf/tools/improve-review.mjs`. Secrets: `IMPROVE_CODES`, `IMPROVE_SECRET`, `IMPROVE_ADMIN_KEY`. Everything (data, retention, go-live, invites) is in `docs/improvement-program.md`. Tests: `cf/test/improve.test.js`, `improve-review.test.js`.

@@ -6,5 +6,8 @@
   "vars": { "DMG_NAME": "JustSayIt-0.5.6-arm64.dmg", "PUBLIC": "1", "CLOUD_OPEN": "1", "WIN_NAME": "JustSayIt-Windows-beta-x64-setup.exe" },
   // JustSayIt Cloud fair-use counters (src/cloud.js). Create once: npx wrangler kv namespace create CLOUD_KV, then paste the id here.
   "kv_namespaces": [{ "binding": "CLOUD_KV", "id": "8dc2d764286f4a329c402851437dcb72" }],
+  // Improvement Program (src/improve.js): private bucket, no public access. Create once: npx wrangler r2 bucket create justsayit-improve
+  // (R2 must be enabled on the account first). 180-day retention for items/: see docs/improvement-program.md.
+  "r2_buckets": [{ "binding": "IMPROVE", "bucket_name": "justsayit-improve" }],
   "observability": { "enabled": true }
 }
