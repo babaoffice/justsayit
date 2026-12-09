@@ -8,6 +8,8 @@ import Foundation
 // Server contract (base URL `LicenseService.baseURL`):
 //   POST   /improve/join    {code, device, appVersion}                        -> 200 {participant, token} | 403 | 429
 //   POST   /improve/upload  Bearer; multipart `meta` (JSON) + optional `audio` -> 200 | 401 | 410 | 413 | 429
+//                           the same id again updates the stored item (a later correction); an update leaves out
+//                           rawText / engine / appVersion and the server keeps the stored ones
 //   DELETE /improve/item?id=<uuid>   Bearer                                    -> 200
 //   GET    /improve/status  Bearer                                             -> {joined, items, since}
 //   POST   /improve/leave   Bearer                                             -> {ok, deleted}
@@ -31,11 +33,65 @@ public struct ImproveMeta: Codable, Equatable, Sendable {
   public var speechSeconds: Double
   /// The History note, when the user wrote one.
   public var note: String?
+  /// What it really said, from the note (at most `maxCorrectChars` characters).
+  public var correctText: String?
+  /// The language it really was (`yue`, `zh`, `en`, `mixed`), from the note.
+  public var correctLang: String?
+  /// One of `ImproveMistake`'s raw values, from the note.
+  public var mistake: String?
+  /// An update of an item the server already has: `rawText`, `engine` and `appVersion` are left out of the JSON (the server
+  /// keeps the stored ones). Not part of the JSON itself.
+  public var update = false
+
+  public static let maxCorrectChars = 20_000
+
+  private enum CodingKeys: String, CodingKey {
+    case id, date, lang, mode, rawText, finalText, engine, appVersion, speechSeconds, note, correctText, correctLang, mistake
+  }
 
   public init(id: String, date: String, lang: String, mode: String, rawText: String, finalText: String, engine: String,
-              appVersion: String, speechSeconds: Double, note: String? = nil) {
+              appVersion: String, speechSeconds: Double, note: String? = nil,
+              correctText: String? = nil, correctLang: String? = nil, mistake: String? = nil, update: Bool = false) {
     self.id = id; self.date = date; self.lang = lang; self.mode = mode; self.rawText = rawText; self.finalText = finalText
     self.engine = engine; self.appVersion = appVersion; self.speechSeconds = speechSeconds; self.note = note
+    self.correctText = correctText; self.correctLang = correctLang; self.mistake = mistake; self.update = update
+  }
+
+  public func encode(to encoder: Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encode(date, forKey: .date)
+    try c.encode(lang, forKey: .lang)
+    try c.encode(mode, forKey: .mode)
+    if !update {
+      try c.encode(rawText, forKey: .rawText)
+      try c.encode(engine, forKey: .engine)
+      try c.encode(appVersion, forKey: .appVersion)
+    }
+    try c.encode(finalText, forKey: .finalText)
+    try c.encode(speechSeconds, forKey: .speechSeconds)
+    try c.encodeIfPresent(note, forKey: .note)
+    try c.encodeIfPresent(correctText, forKey: .correctText)
+    try c.encodeIfPresent(correctLang, forKey: .correctLang)
+    try c.encodeIfPresent(mistake, forKey: .mistake)
+  }
+}
+
+/// The mistake tags a History note can carry; the raw values are the server contract.
+public enum ImproveMistake: String, CaseIterable, Sendable {
+  case wrongWord = "wrong_word", missedWord = "missed_word", extraWord = "extra_word", punctuation, language, ok, other
+
+  /// Very few words, for the chips.
+  public var label: String {
+    switch self {
+    case .wrongWord: return "Wrong word"
+    case .missedWord: return "Missed word"
+    case .extraWord: return "Extra word"
+    case .punctuation: return "Punctuation"
+    case .language: return "Language"
+    case .ok: return "All good"
+    case .other: return "Other"
+    }
   }
 }
 
@@ -96,12 +152,17 @@ public struct ImproveEntry: Codable, Equatable, Sendable {
   public var enqueued: Date
   public var notBefore: Date
   public var tries: Int
-  /// The server said the recording is too big: send the text only.
+  /// The server said the recording is too big, or it already has the recording: send the text only.
   public var textOnly: Bool
+  /// The server already has this item and a note was added or changed: send the same id again (the server updates it).
+  public var isUpdate: Bool
+  /// Bumped when the note changes while this entry is waiting or being sent, so a change made during a send is not lost.
+  public var revision: Int
 
-  public init(id: String, raw: String? = nil, engine: String, enqueued: Date, notBefore: Date, tries: Int = 0, textOnly: Bool = false) {
+  public init(id: String, raw: String? = nil, engine: String, enqueued: Date, notBefore: Date, tries: Int = 0, textOnly: Bool = false,
+              isUpdate: Bool = false, revision: Int = 0) {
     self.id = id; self.raw = raw; self.engine = engine; self.enqueued = enqueued; self.notBefore = notBefore
-    self.tries = tries; self.textOnly = textOnly
+    self.tries = tries; self.textOnly = textOnly; self.isUpdate = isUpdate; self.revision = revision
   }
 
   public init(from d: Decoder) throws {
@@ -113,6 +174,8 @@ public struct ImproveEntry: Codable, Equatable, Sendable {
     notBefore = try c.decodeIfPresent(Date.self, forKey: .notBefore) ?? Date()
     tries = try c.decodeIfPresent(Int.self, forKey: .tries) ?? 0
     textOnly = try c.decodeIfPresent(Bool.self, forKey: .textOnly) ?? false
+    isUpdate = try c.decodeIfPresent(Bool.self, forKey: .isUpdate) ?? false
+    revision = try c.decodeIfPresent(Int.self, forKey: .revision) ?? 0
   }
 }
 
@@ -133,6 +196,8 @@ public struct ImproveState: Codable, Equatable, Sendable {
   public var sent: [String] = []
   /// How many were sent since joining.
   public var sentCount = 0
+  /// The ids (most recent `maxSentIds`) whose recording is on the server: a later note edit is then sent as text only.
+  public var audioSent: [String] = []
 
   public init() {}
 
@@ -143,10 +208,21 @@ public struct ImproveState: Codable, Equatable, Sendable {
     deletes = try c.decodeIfPresent([ImproveDelete].self, forKey: .deletes) ?? []
     sent = try c.decodeIfPresent([String].self, forKey: .sent) ?? []
     sentCount = try c.decodeIfPresent(Int.self, forKey: .sentCount) ?? 0
+    audioSent = try c.decodeIfPresent([String].self, forKey: .audioSent) ?? []
   }
 
-  public mutating func markSent(_ id: String) {
-    pending.removeAll { $0.id == id }
+  /// The server has `id` now. `audio` is true when this upload carried the recording. `revision` is the entry's revision when
+  /// the upload started: when the note changed during the send, the entry stays queued as an update.
+  public mutating func markSent(_ id: String, audio: Bool = false, revision: Int? = nil) {
+    if audio && !audioSent.contains(id) { audioSent.append(id) }
+    if audioSent.count > Self.maxSentIds { audioSent.removeFirst(audioSent.count - Self.maxSentIds) }
+    if let revision, let i = pending.firstIndex(where: { $0.id == id }), pending[i].revision != revision {
+      pending[i].isUpdate = true
+      pending[i].textOnly = pending[i].textOnly || audioSent.contains(id)
+      pending[i].tries = 0
+    } else {
+      pending.removeAll { $0.id == id }
+    }
     if !sent.contains(id) { sent.append(id); sentCount += 1 }
     if sent.count > Self.maxSentIds { sent.removeFirst(sent.count - Self.maxSentIds) }
   }
@@ -529,7 +605,7 @@ public final class ImproveRunner: @unchecked Sendable {
         guard store.epoch == epoch else { return .idle }
         switch r {
         case .ok:
-          store.mutate { $0.markSent(entry.id) }
+          store.mutate { $0.markSent(entry.id, audio: audio != nil, revision: entry.revision) }
         case .gone: return .left
         case .unauthorized: return .authProblem
         case .tooLarge:

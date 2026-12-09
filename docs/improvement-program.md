@@ -17,6 +17,7 @@ Only after a person joins, for each dictation the app chooses to upload:
 | `date`, `lang`, `mode`, `engine` (`local`, `byok`, `cloud`), `appVersion`, `speechSeconds` | Context for the review |
 | `rawText`, `finalText` | What the engine heard, and what was typed. Each at most 20,000 characters |
 | `note` (optional) | A note the person wrote |
+| `correctText`, `correctLang`, `mistake` (optional) | The person's own correction from the History note: what it really was (at most 20,000 characters), its language (at most 16 characters) and one tag: `wrong_word`, `missed_word`, `extra_word`, `punctuation`, `language`, `ok` or `other`. This is the most useful field for accuracy. It is added later, when the person writes the note |
 | `audio` (optional) | The recording, m4a (`audio/mp4`), at most 10 MB |
 
 At join: the invite code used, the join time, an optional device name and the app version. No name, no email, no account. **The IP address is never stored** (the join rate limit keeps only a keyed hash for at most 2 hours). The participant id (`p_` + 16 random letters) is random and is not linked to a licence or payment.
@@ -62,7 +63,7 @@ If a person asks by email instead, Kenny can do the same by hand: delete `items/
 | Route | Auth | Result |
 |---|---|---|
 | `POST /improve/join` `{code, device?, appVersion?}` | none (invite code, 10 tries per IP per hour) | `{participant, token}`; 403 bad code; 429 |
-| `POST /improve/upload` multipart `meta` (+ `audio`) | `Bearer <token>` | `{ok:true}`; 401; 410 left; 413; 429 (1,000 items per participant per day). Idempotent per `id` |
+| `POST /improve/upload` multipart `meta` (+ `audio`) | `Bearer <token>` | `{ok:true}`; 401; 410 left; 413; 429 (1,000 items per participant per day). Sending the same `id` again **updates** the stored item (corrections usually come later); an update does not count towards the daily limit |
 | `DELETE /improve/item?id=<uuid>` | token | `{ok:true}` (also when nothing was there) |
 | `GET /improve/status` | token | `{joined:true, items:n, since}` |
 | `POST /improve/leave` | token | `{ok:true, deleted:n}` |
@@ -78,8 +79,8 @@ apivault run --only IMPROVE_ADMIN_KEY -- node tools/improve-review.mjs [--since 
 open ~/JustSayIt-Improve/review.html
 ```
 
-- Downloads only items you do not have yet to `~/JustSayIt-Improve/<participant>/<date>/`.
-- Builds `review.html`: one card per item with an audio player, a raw-versus-final diff, language, mode, engine and date, a notes box and a mistake tag (wrong word, missed word, punctuation, language, OK). Filter by participant, date, tag or text. Tags and notes are saved in the browser; **Export JSON** saves them to a file.
+- Downloads only items you do not have yet to `~/JustSayIt-Improve/<participant>/<date>/`; an item whose `.json` changed on the server (a later correction) is fetched again.
+- Builds `review.html`: one card per item with an audio player, a raw-versus-final diff, language, mode, engine and date, the participant's correction (`correctText`) next to raw and final with a final-versus-correct word diff, a notes box and a mistake tag (wrong word, missed word, extra word, punctuation, language, OK, other) that starts as the participant's own tag. Filter by participant, date, tag or text. Tags and notes are saved in the browser; **Export JSON** saves them to a file.
 - Options: `--no-prune`, `--no-download`, `--dir <folder>` (never inside the repo; the tool refuses), `--base <url>` (default `https://justsayit-beta.justsayit.workers.dev`).
 - `JustSayIt-Improve/` is also in `.gitignore`.
 
@@ -128,6 +129,6 @@ Each code in `IMPROVE_CODES` can be used by many people. To invite someone:
 
 - 1,000 items per participant per day (KV counter, eventually consistent, so it can be passed by a few items). 10 join tries per IP per hour.
 - Text fields at most 20,000 characters, audio at most 10 MB, the whole request about 10.3 MB.
-- Uploads are idempotent per item id: sending the same id again changes nothing.
+- Uploading the same item id again replaces the stored JSON (`receivedAt` stays, `updatedAt` is added). The audio is kept when the update has none, and replaced when it has one. A retry of the same upload is therefore harmless. To remove a correction the app sends the item again without the fields. An update is allowed even when the day's limit is used up. An update may leave out `rawText`, `engine` and `appVersion` (the app no longer has them once an item is sent); the stored values are kept. A new item must carry `rawText` and `engine`.
 - The Worker does not check that `audio` really is m4a; it stores what it is sent (bounded by the size limit).
 - The site's FAQ ("Is my voice stored in the cloud?") carries one line about the programme.

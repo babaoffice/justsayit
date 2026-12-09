@@ -376,7 +376,7 @@ private struct PickerRow: View {
 }
 
 /// Left-to-right rows that wrap, for the chips.
-private struct FlowLayout: Layout {
+struct FlowLayout: Layout {
   var spacing: CGFloat = 8
   var lineSpacing: CGFloat = 8
 

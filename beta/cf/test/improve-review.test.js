@@ -116,3 +116,32 @@ test("review tool: needs the admin key, refuses a wrong key, refuses to write in
     assert.equal((await readdir(dir)).length, 0);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test("review tool: shows the correction beside raw/final, pre-fills the tag, and re-downloads items corrected later", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "jsi-review-"));
+  try {
+    const p = await joinNew();
+    await upload(p.token, 20);
+    const first = await run(["--dir", dir, "--participant", p.participant]);
+    assert.match(first.out, /Downloaded 1 new items/);
+    const file = join(dir, p.participant, day(4), `${uuid(20)}.json`);
+    assert.equal(JSON.parse(await readFile(file, "utf8")).correctText, undefined);
+
+    // the correction arrives later as a text-only update
+    await upload(p.token, 21, { correctText: "final 21 the cat!", correctLang: "en", mistake: "extra_word" }, false);
+    await upload(p.token, 20, { correctText: "final 20 the cat.", correctLang: "en", mistake: "punctuation" }, false);
+    const second = await run(["--dir", dir, "--participant", p.participant]);
+    assert.match(second.out, /Downloaded 1 new items.*\(1 updated with later corrections\)/);
+    assert.equal(JSON.parse(await readFile(file, "utf8")).correctText, "final 20 the cat.");
+    assert.ok(await has(join(dir, p.participant, day(4), `${uuid(20)}.m4a`)), "the audio is still there");
+    assert.match((await run(["--dir", dir, "--participant", p.participant])).out, /Downloaded 0 new items to [^(]*$/m, "nothing changed, nothing re-fetched");
+
+    const html = await readFile(join(dir, "review.html"), "utf8");
+    for (const needle of ["Correct (what it really was)", "Final vs correct", "extra word", "MISTAKE", "it.correctText", "st.touched"]) assert.ok(html.includes(needle), needle);
+    const data = JSON.parse(html.match(/var DATA=(\{.*\});\nvar TAGS/s)[1]);
+    const item = data.items.find((i) => i.id === uuid(20));
+    assert.equal(item.correctText, "final 20 the cat.");
+    assert.equal(item.mistake, "punctuation");
+    assert.equal(item.hasAudio, true);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});
