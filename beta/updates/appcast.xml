@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.6</title>
+      <pubDate>Wed, 09 Dec 2026 11:32:21 -0000</pubDate>
+      <sparkle:version>0.5.6</sparkle:version>
+      <sparkle:shortVersionString>0.5.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>JustSayIt Cloud: our servers hear and tidy your words, nothing to set up (US$5 a month, billed yearly).</li><li>New Plan page and upgrade sheet; your plan shows in the sidebar and menu bar.</li><li>Fixed: history could be deleted after an update.</li><li>Closing the window (⌘W) keeps JustSayIt running in the Dock.</li><li>Real logos for OpenAI, Groq, GLM and Doubao.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.6.zip" length="17224030" type="application/octet-stream" sparkle:edSignature="Vvw49crZZSfA/Y3OeWMsz/HEGzGP0RqQlr3oGZprY64GnKreuA69XHWx1/z/sVZFlRBMd8BOfnHrQuNMWyeyDA=="/>
+    </item>
+    <item>
       <title>Version 0.5.5</title>
       <pubDate>Wed, 09 Dec 2026 08:37:59 -0000</pubDate>
       <sparkle:version>0.5.5</sparkle:version>
