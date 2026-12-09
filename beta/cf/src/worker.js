@@ -1,4 +1,4 @@
-// JustSayIt private beta on Cloudflare Workers: the site and the Mac DMG behind an invite code.
+// JustSayIt beta on Cloudflare Workers: the site and the Mac DMG, behind an invite code unless the PUBLIC var is "1".
 // Secrets: INVITE_CODES (comma separated), COOKIE_SECRET, UPDATE_KEY (the key in the app's feed URL). Var: DMG_NAME.
 import { gatePage, BETA_SNIPPET } from "./page.js";
 
@@ -93,7 +93,8 @@ export default {
       } });
     }
 
-    const code = await authed(req, env);
+    // PUBLIC=1 (wrangler var): no invite needed; a signed invite cookie still records which code a visitor used.
+    const code = (await authed(req, env)) || (env.PUBLIC === "1" ? "public" : null);
     if (!code) return gate();
 
     if (path === "/download") {
