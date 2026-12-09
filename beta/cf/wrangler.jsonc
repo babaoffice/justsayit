@@ -4,5 +4,7 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
   "vars": { "DMG_NAME": "JustSayIt-0.5.5-arm64.dmg", "PUBLIC": "1" },
+  // JustSayIt Cloud fair-use counters (src/cloud.js). Create once: npx wrangler kv namespace create CLOUD_KV, then paste the id here.
+  "kv_namespaces": [{ "binding": "CLOUD_KV", "id": "REPLACE_WITH_CLOUD_KV_NAMESPACE_ID" }],
   "observability": { "enabled": true }
 }

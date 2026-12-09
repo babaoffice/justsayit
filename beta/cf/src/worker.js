@@ -1,8 +1,10 @@
 // JustSayIt beta on Cloudflare Workers: the site and the Mac DMG, behind an invite code unless the PUBLIC var is "1".
 // Secrets: INVITE_CODES (comma separated), COOKIE_SECRET, UPDATE_KEY (the key in the app's feed URL). Var: DMG_NAME.
-// Paid unlock (src/pay.js, public routes): STRIPE_SECRET_KEY, STRIPE_PRICE_BYOK, STRIPE_WEBHOOK_SECRET, LICENSE_SIGNING_KEY.
+// Paid unlock (src/pay.js, public routes): STRIPE_SECRET_KEY, STRIPE_PRICE_BYOK, STRIPE_PRICE_CLOUD_YEAR, STRIPE_PRICE_CLOUD_MONTH,
+// STRIPE_WEBHOOK_SECRET, LICENSE_SIGNING_KEY. JustSayIt Cloud (src/cloud.js, POST /cloud/dictate): GROQ_API_KEY + the CLOUD_KV namespace.
 import { gatePage, BETA_SNIPPET } from "./page.js";
 import { handlePay, isPayPath } from "./pay.js";
+import { handleCloud, isCloudPath } from "./cloud.js";
 
 const COOKIE = "jsi_invite";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -81,6 +83,7 @@ export default {
     if (path.startsWith("/updates/")) return handleUpdates(req, env, url, ip);
     if (path.startsWith("/_updates/")) return notFound();   // only reachable through /updates/ (key check)
     if (isPayPath(path)) return handlePay(req, env, url);   // buy / licence / webhook: public on purpose, before the invite gate
+    if (isCloudPath(path)) return handleCloud(req, env, url);   // JustSayIt Cloud: its own licence check, no invite cookie
 
     if (path === "/invite" && req.method === "POST") {
       const form = await req.formData().catch(() => null);
