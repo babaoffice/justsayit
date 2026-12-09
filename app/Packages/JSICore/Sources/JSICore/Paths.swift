@@ -4,8 +4,14 @@ import Foundation
 public enum JSIPaths {
   /// `~/Library/Application Support/JustSayIt` (private to the user, mode 0700 once created).
   public static var supportDirectory: URL {
+    #if os(macOS)
     FileManager.default.homeDirectoryForCurrentUser
       .appendingPathComponent("Library/Application Support/JustSayIt", isDirectory: true)
+    #else
+    // iOS: the app's own sandbox (`homeDirectoryForCurrentUser` does not exist there).
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("JustSayIt", isDirectory: true)
+    #endif
   }
 
   /// `<support>/models`, where `ModelManager` installs the downloaded model files.
