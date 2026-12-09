@@ -419,6 +419,7 @@ enum StoreChecks {
     for r in NewsChecks.run() where !r.ok { fails.append(r.name) }   // news feed, fetch gate, first-run tour (NewsChecks.swift)
 
     fails += ImproveChecks.run()   // the Improvement Program (mocked server, fake Keychain, temporary files)
+    fails += DiagChecks.run()   // crash and error reports: redaction, the log file, the queue (mocked server, temporary files)
     return fails
   }
 }

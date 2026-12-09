@@ -515,8 +515,15 @@ public struct ImproveClient: Sendable {
     do {
       let (data, response) = try await session.data(for: request)
       guard let http = response as? HTTPURLResponse else { return .server(0) }
-      return ImproveWire.classify(status: http.statusCode, data: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+      let result = ImproveWire.classify(status: http.statusCode, data: data, retryAfter: http.value(forHTTPHeaderField: "Retry-After"))
+      switch result {   // what the server said, for the diagnostic log (the status only, never the body or the token)
+      case .server(let s): DiagnosticsLog.shared.error(.improve, "improvement program request failed, HTTP \(s)", code: "http-\(s)")
+      case .rejected(let s): DiagnosticsLog.shared.error(.improve, "improvement program request was rejected, HTTP \(s)", code: "http-\(s)")
+      default: break
+      }
+      return result
     } catch {
+      DiagnosticsLog.shared.warn(.improve, "improvement program server could not be reached", error: error)
       if (error as? URLError)?.code == .timedOut { return .network("timed out") }
       if (error as? URLError)?.code == .notConnectedToInternet { return .network("offline") }
       return .network("no answer")

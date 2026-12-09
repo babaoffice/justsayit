@@ -149,6 +149,8 @@ struct ImproveJoinSheet: View {
                      text: "Which app you typed into, your contacts or your keys.")
         ConsentPoint(symbol: "lock.fill", lead: "Who sees it",
                      text: "Only the JustSayIt team, to improve accuracy. Never sold, shared or used for ads.")
+        ConsentPoint(symbol: "ladybug", lead: "Crash reports",
+                     text: "Technical error logs are sent automatically, never your text or audio. Turn it off in Settings.")
         ConsentPoint(symbol: "calendar", lead: "How long", text: "Up to 180 days.")
         ConsentPoint(symbol: "arrow.uturn.backward", lead: "Leave any time",
                      text: "Your data is deleted.")

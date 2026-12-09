@@ -72,6 +72,8 @@ final class MainModel: ObservableObject {
   let onboarding: OnboardingCenter
   /// The Improvement Program (ImprovementProgram.swift). The preview gets a made-up one that never reaches the real server.
   let improve: ImprovementProgram
+  /// Crash and error reports, the log and "Report a problem" (DiagnosticsCenter.swift). The preview gets a made-up one.
+  let diag: DiagnosticsCenter
   /// The one-time "Which languages do you speak?" card: shown until a choice (or Skip) is saved.
   @Published var showLanguageSetup: Bool
   /// Non-nil while the voice check is open: the languages it compares Auto with.
@@ -89,6 +91,7 @@ final class MainModel: ObservableObject {
     self.live = live
     self.plan = PlanCenter(live: live, entitlements: config.entitlements)
     self.improve = improve ?? (live ? .shared : .preview(history: history))
+    self.diag = live ? .shared : .preview()
     // The preview never reads the real defaults: `--preview-onboarding=N` (1...6) shows that step of the tour, `--preview-whatsnew`
     // the card after an update, `--preview-news-unseen` the sidebar dot, `--preview-version=0.5.6` the running version.
     let args = CommandLine.arguments
@@ -214,6 +217,7 @@ struct MainView: View {
     .environmentObject(model.mode)
     .environmentObject(model.keys)
     .environmentObject(model.improve)
+    .environmentObject(model.diag)
     .modifier(PlanSheets(center: model.plan, config: model.config, keys: model.keys, openPlanPage: { model.page = .models }))
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
       model.vocab.reloadIfChanged()
@@ -611,6 +615,13 @@ enum MainWindowPreview {
       width = 480
       view = AnyView(SuccessSheet(tier: name == "success-cloud" ? .cloud : .byok, key: model.keys.key, onAddKey: {}, dismiss: {},
                                   confettiFrozenAt: Double(arg("--confetti=") ?? "") ?? 1.3))
+    case "report", "report-expanded", "report-sent", "report-error", "report-member":
+      width = 500
+      let sample = "Dictation stopped working after my Mac woke up. The overlay kept saying Loading models for about a minute, then it worked again."
+      view = AnyView(ReportProblemSheet(diag: model.diag, initialText: sample, initialEmail: name == "report" ? "" : "mei@example.com",
+                                        startExpanded: name == "report-expanded" || name == "report-member",
+                                        status: name == "report-sent" ? .sent : name == "report-error" ? .failed("Couldn't reach the server. Check your connection and try again.") : nil,
+                                        dismiss: {}))
     case "improve-join":
       width = 460
       view = AnyView(ImproveJoinSheet(program: model.improve, initialCode: arg("--improve-code=") ?? "", dismiss: {}))

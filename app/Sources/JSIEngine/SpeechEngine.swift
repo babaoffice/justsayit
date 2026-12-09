@@ -231,7 +231,10 @@ public actor SpeechEngine {
   private func set(vad: SileroVAD, senseVoice: SenseVoice) { self.vad = vad; self.senseVoice = senseVoice; readiness.speech = true }
   private func set(whisper: WhisperBackend) { self.whisper = whisper; readiness.whisper = true }
   private func set(llm: LlamaBackend) { self.llm = llm; readiness.llm = true }
-  private func fail(_ message: String) { readiness.errors.append(message) }
+  private func fail(_ message: String) {
+    readiness.errors.append(message)
+    DiagnosticsLog.shared.error(.engine, "a model did not load: \(message)")
+  }
   private func finishLoading() { readiness.finished = true }
 
   /// Waits (polling) until speech is ready, and also the cleanup model when `cleanup` is true, or loading is over.
@@ -315,6 +318,7 @@ public actor SpeechEngine {
       case .failed(let why):
         cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
         log("JustSayIt Cloud failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+        DiagnosticsLog.shared.cloudFailure("JustSayIt Cloud speech failed, used this Mac", why)
       case .success(let d):
         var heard = Self.dropNonSpeechTags(d.raw)
         if isLikelyHallucination(text: heard, speechSeconds: speechSeconds) { heard = "" }
@@ -372,6 +376,7 @@ public actor SpeechEngine {
       case .failed(let why):
         cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
         log("cloud speech failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+        DiagnosticsLog.shared.cloudFailure("cloud speech failed, used this Mac", why)
       }
     }
     if let cloudText {
@@ -461,6 +466,7 @@ public actor SpeechEngine {
         case .failed(let why):
           cloudNotes.append(CloudStatus.fallbackLine(.cleanup, why, usedLocal: llm != nil))
           log("cloud cleanup failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+          DiagnosticsLog.shared.cloudFailure("cloud cleanup failed, used this Mac", why)
         }
       }
       if !handled, llm != nil, let c = cleanup(raw, lang: lang, mode: mode, options: options, alt: alt) { out = c; cleaned = true }

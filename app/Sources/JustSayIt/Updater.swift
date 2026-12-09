@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import JSICore
 import Sparkle
 
 /// In-app updates with Sparkle 2. Beta testers get new versions from the beta site's feed (`SUFeedURL` in Info.plist,
@@ -91,7 +92,22 @@ final class AppUpdater: NSObject, ObservableObject, SPUUpdaterDelegate, SPUStand
   nonisolated func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) { Self.isInstallingUpdate = true }
   nonisolated func updaterWillRelaunchApplication(_ updater: SPUUpdater) { Self.isInstallingUpdate = true }
   /// If the install is abandoned (an error after "will install"), a later user Quit must ask again.
-  nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: Error) { Self.isInstallingUpdate = false }
+  nonisolated func updater(_ updater: SPUUpdater, didAbortWithError error: Error) {
+    Self.isInstallingUpdate = false
+    // Sparkle reports "no update found" and "cancelled by the user" as errors too (SUSparkleErrorDomain 1001, 4007, 4008): not problems.
+    let ns = error as NSError
+    if ns.domain == "SUSparkleErrorDomain", [1001, 4007, 4008].contains(ns.code) {
+      DiagnosticsLog.shared.info(.update, "update check finished without an update", error: error)
+    } else if (error as? URLError) != nil || ns.domain == NSURLErrorDomain {
+      DiagnosticsLog.shared.warn(.update, "update check could not reach the server", error: error)   // offline: not our bug
+    } else {
+      DiagnosticsLog.shared.error(.update, "the update stopped with an error", error: error)
+    }
+  }
+
+  nonisolated func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
+    DiagnosticsLog.shared.info(.update, "update found: version \(item.displayVersionString)")
+  }
 
   // MARK: update test copy only
 

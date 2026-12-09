@@ -33,7 +33,10 @@ final class EngineController {
   var currentMode: Mode = .spoken
 
   init() {
-    do { modelManager = try ModelManager() } catch { manifestError = "Model list is unreadable" }
+    do { modelManager = try ModelManager() } catch {
+      manifestError = "Model list is unreadable"
+      DiagnosticsLog.shared.error(.modelDownload, "the bundled model list could not be read", error: error)
+    }
   }
 
   /// Checks (and if needed downloads) the models, then starts loading them. Safe to call once at launch.

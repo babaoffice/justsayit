@@ -94,6 +94,7 @@ public final class ModelManager: ObservableObject {
       stamps.save()
       if missing.isEmpty {
         status = .ready
+        DiagnosticsLog.shared.info(.modelDownload, "models checked, all present")
         return true
       }
       for e in missing where !e.isPinned && !allowUnpinned { throw ModelError.notPinned(e.id) }
@@ -125,12 +126,15 @@ public final class ModelManager: ObservableObject {
         }
       }
       status = .ready
+      DiagnosticsLog.shared.info(.modelDownload, "models downloaded (\(missing.count) files)")
       return true
     } catch is CancellationError {
       status = .error("Model download was cancelled.")
+      DiagnosticsLog.shared.info(.modelDownload, "model download cancelled")
       return false
     } catch {
       status = .error("Model download failed: \(Self.shortError(error)). Check the internet connection and reopen JustSayIt.")
+      DiagnosticsLog.shared.error(.modelDownload, "model check or download failed", error: error)
       return false
     }
   }

@@ -343,6 +343,11 @@ enum SelfChecks {
       if !r.ok { failures += 1 }
     }
 
+    // Crash and error reports: redaction, the log file, the report queue (isolated defaults, temporary files, a mocked server).
+    let diagFails = MainActor.assumeIsolated { DiagChecks.run() }
+    print("\(diagFails.isEmpty ? "PASS" : "FAIL")  crash and error reports (\(diagFails.count) problems)")
+    for f in diagFails { print("FAIL  \(f)"); failures += 1 }
+
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
     return failures == 0 ? 0 : 1
   }

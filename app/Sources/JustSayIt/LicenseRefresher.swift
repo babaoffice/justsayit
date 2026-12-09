@@ -39,8 +39,21 @@ final class LicenseRefresher {
       req.httpMethod = "POST"
       req.setValue("text/plain; charset=utf-8", forHTTPHeaderField: "Content-Type")
       req.httpBody = Data(License.normalise(text).utf8)
-      guard let (data, resp) = try? await session.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200,
-            let fresh = LicenseService.acceptRefresh(responseBody: data, current: payload) else { return }
+      let answer: (Data, URLResponse)
+      do { answer = try await session.data(for: req) } catch {
+        DiagnosticsLog.shared.warn(.licence, "licence renewal could not reach the server", error: error)
+        return
+      }
+      let status = (answer.1 as? HTTPURLResponse)?.statusCode ?? 0
+      guard status == 200 else {
+        DiagnosticsLog.shared.log(status >= 500 || status == 0 ? .error : .warn, .licence, "licence renewal was refused, HTTP \(status)", code: "renewal-http-\(status)")
+        return
+      }
+      guard let fresh = LicenseService.acceptRefresh(responseBody: answer.0, current: payload) else {
+        DiagnosticsLog.shared.info(.licence, "licence renewal answer was not a longer licence, kept the current one")
+        return
+      }
+      DiagnosticsLog.shared.info(.licence, "licence renewed")
       // The licence may have been replaced or removed while the request ran: only swap the one we asked about.
       if entitlements.licenceText == text { entitlements.replaceLicence(with: fresh.text) }
     }

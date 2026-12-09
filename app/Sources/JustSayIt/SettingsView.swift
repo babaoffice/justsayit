@@ -88,6 +88,8 @@ struct SettingsView: View {
 
         ImproveSettingsCard().id("improve")
 
+        HelpReportsCard().id("help")
+
         SettingsCard {
           HStack(alignment: .center, spacing: 16) {
             SectionHeader(symbol: "folder", title: "Your data",

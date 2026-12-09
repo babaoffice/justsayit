@@ -44,6 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   /// Termination signals the app handles itself (see `installSignalHandlers`); kept so the sources stay alive.
   private var signalSources: [DispatchSourceSignal] = []
   private var quitting = false
+  /// True once the diagnostics (log file, crash reports) were started: only a real launch does that, never the preview.
+  private var diagStarted = false
 
   func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
@@ -76,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // Sparkle starts (it saves a "launched before" mark of its own on its first start).
     let showTour = OnboardingRules.shouldShow(.standard)
     PrivateFiles.tighten()
+    startDiagnostics()
     installSignalHandlers()
     setIcon(recording: false)
     let menu = NSMenu()
@@ -104,6 +107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     if let err = applyKey(keySettings.key) {   // a saved custom shortcut that the system now refuses
       NSLog("JustSayIt: dictation key unavailable (\(err)); using Right Option")
+      DiagnosticsLog.shared.error(.hotkey, "the saved dictation shortcut was refused by macOS, using Right Option", code: "shortcut-refused")
       keySettings.select(.default)
     }
 
@@ -226,6 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func beginQuit() {
     guard !quitting else { return }
     quitting = true
+    if diagStarted { DiagnosticsCenter.shared.markCleanExit() }   // the "ended with a normal quit" mark, before the process leaves
     Paster.restorePending()
     Paster.clearPendingCopy()   // a text copied from the card / menu does not outlive the app
     hotkey.stop()
@@ -291,7 +296,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
       NSMenuItem(title: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),
     ])
+    let report = NSMenuItem(title: "Report a Problem…", action: #selector(reportProblem), keyEquivalent: "")
+    report.target = self
+    submenu("Help", [report])
     NSApp.mainMenu = main
+    NSApp.helpMenu = main.items.last?.submenu
   }
 
   // MARK: dictation
@@ -327,6 +336,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       return false
     }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+      DiagnosticsLog.shared.warn(.permissions, "dictation key pressed without microphone permission")
       AVCaptureDevice.requestAccess(for: .audio) { _ in }
       overlay.showError("Allow Microphone in System Settings")
       return false
@@ -336,6 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private func startRecording() {
     do { try recorder.start() } catch {
+      DiagnosticsLog.shared.error(.engine, "the microphone could not be started", error: error)
       machine.reset()
       overlay.showError("Mic error: \(error.localizedDescription)")
       return
@@ -401,6 +412,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !r.cloudNote.isEmpty, !r.text.isEmpty { overlay.showError(r.cloudNote) }
       } catch {
         guard gen == generation, !(error is CancellationError) else { return }
+        DiagnosticsLog.shared.error(.engine, "a dictation failed", error: error)
         machine.reset()
         refreshEscapeMonitor()
         overlay.showError("Failed: \(error.localizedDescription)")
@@ -438,6 +450,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       overlay.hide()
       card.show(text: clean, lang: lang, mode: mode.rawValue, kind: .notPasted(reason: "No text box is selected"))
     case .noAccessibility:
+      DiagnosticsLog.shared.warn(.permissions, "a result was not pasted: accessibility is not allowed")
       overlay.hide()
       card.show(text: clean, lang: lang, mode: mode.rawValue, kind: .notPasted(reason: "Allow Accessibility to paste"))
     case .secureField:
@@ -569,6 +582,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       updates.target = self
       menu.addItem(updates)
     }
+    let report = NSMenuItem(title: "Report a Problem…", action: #selector(reportProblem), keyEquivalent: "")
+    report.target = self
+    menu.addItem(report)
     let about = NSMenuItem(title: "About JustSayIt \(Self.version)", action: #selector(showAbout), keyEquivalent: "")
     about.target = self
     menu.addItem(about)
@@ -603,6 +619,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func checkForUpdates() { AppUpdater.shared.checkNow() }
+
+  /// "Report a Problem…": the window comes up on Settings with the report sheet open.
+  @objc private func reportProblem() {
+    guard preview == nil, !AppUpdater.isUpdateTestCopy else { return }
+    MainWindowController.shared.present { model in
+      model.page = .settings
+      model.diag.openReport()
+    }
+  }
+
+  /// The diagnostic log and crash reports (DiagnosticsCenter.swift). Only a real launch starts them.
+  private func startDiagnostics() {
+    diagStarted = true
+    let diag = DiagnosticsCenter.shared
+    diag.busy.provider = { [weak self] in self?.machine.phase != .idle }   // the sender waits while a dictation is going on
+    diag.start()
+    let mic = AVCaptureDevice.authorizationStatus(for: .audio)
+    DiagnosticsLog.shared.info(.permissions, "microphone \(mic == .authorized ? "allowed" : mic == .notDetermined ? "not asked yet" : "not allowed"), accessibility \(Paster.isTrusted(prompt: false) ? "allowed" : "not allowed"), input monitoring \(CGPreflightListenEventAccess() ? "allowed" : "not allowed")")
+  }
 
   @objc private func showAbout() {
     NSApp.activate(ignoringOtherApps: true)
