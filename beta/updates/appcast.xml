@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.3</title>
+      <pubDate>Wed, 09 Dec 2026 06:56:51 -0000</pubDate>
+      <sparkle:version>0.5.3</sparkle:version>
+      <sparkle:shortVersionString>0.5.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>New Models page: choose where your voice is recognised (this Mac, a Cloud API with your own key, or your own server).</li><li>Tidy-up can use this Mac or a provider (OpenAI, Gemini, DeepSeek, Groq, OpenRouter, Qwen, GLM, Doubao, Ollama, any OpenAI-compatible service). Keys stay in your Keychain.</li><li>If a cloud call fails, that dictation falls back to this Mac.</li><li>Settings has icons, and Check for Updates is in the app menu.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.3.zip" length="16998768" type="application/octet-stream" sparkle:edSignature="roUvrE/+hEQehN1dNLLsP6E4aGD2i4zDGzEdwordpE7H9sAINzQyvLTNagdyX4sVEkeFGjA1Az3sJPSG4ecNCQ=="/>
+    </item>
+    <item>
       <title>Version 0.5.2</title>
       <pubDate>Wed, 09 Dec 2026 04:59:22 -0000</pubDate>
       <sparkle:version>0.5.2</sparkle:version>
