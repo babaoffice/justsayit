@@ -84,6 +84,12 @@ R="$(stripe_post billing_portal/configurations \
   "business_profile[headline]=Manage your JustSayIt key" \
   "default_return_url=$WORKER_URL/" \
   "features[subscription_cancel][enabled]=true" "features[subscription_cancel][mode]=at_period_end" \
+  "features[subscription_cancel][cancellation_reason][enabled]=true" \
+  "features[subscription_cancel][cancellation_reason][options][]=too_expensive" \
+  "features[subscription_cancel][cancellation_reason][options][]=unused" \
+  "features[subscription_cancel][cancellation_reason][options][]=switched_service" \
+  "features[subscription_cancel][cancellation_reason][options][]=missing_features" \
+  "features[subscription_cancel][cancellation_reason][options][]=other" \
   "features[payment_method_update][enabled]=true" "features[invoice_history][enabled]=true" || true)"
 PORTAL="$(printf '%s' "$R" | jget id)"
 if [ -n "$PORTAL" ]; then echo "  portal  $PORTAL"; else echo "  portal configuration NOT created ($(printf '%s' "$R" | jget error.message)). Save the default customer portal settings in the Stripe dashboard (Settings > Billing > Customer portal), then continue." >&2; fi
