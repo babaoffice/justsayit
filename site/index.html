@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JustSayIt: say it, skip the typing. Voice typing for Mac and Windows</title>
-<meta name="description" content="Tap Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. JustSayIt Desktop is US$12, one time, for up to 2 devices, Mac or Windows. JustSayIt Cloud works on every device, from US$8.99 a month or US$69 a year.">
+<meta name="description" content="Tap Right Option and talk. Speaking is about 3× faster than typing, and JustSayIt cuts the filler so the text comes out shorter. 99 languages, Cantonese and English mixed in one sentence. Free on your computer, Mac or Windows. Bring your own key for US$1, once. JustSayIt Cloud is US$5 a month, billed yearly, and works on every device.">
 <meta name="theme-color" content="#E7EAEE">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -372,15 +372,23 @@ section{position:relative}
 /* pricing */
 .pricing{background:var(--cabin-2)}
 .price-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between}
-.plans{display:grid;grid-template-columns:1fr 1.1fr;gap:28px;margin-top:56px;align-items:stretch}
-.plan.remote{padding:40px 38px;margin:-18px 0}
-.plan{border-radius:28px;padding:34px;position:relative;display:flex;flex-direction:column;gap:24px;transition:transform .3s var(--ease),box-shadow .3s}
+.plans{display:grid;grid-template-columns:1fr 1fr 1.12fr;gap:24px;margin-top:56px;align-items:stretch}
+.plan.remote{padding:40px 32px;margin:-18px 0}
+.plan{border-radius:28px;padding:32px 28px;position:relative;display:flex;flex-direction:column;gap:24px;transition:transform .3s var(--ease),box-shadow .3s}
 .plan:hover{transform:translateY(-5px)}
 .plan.local{background:var(--ink);color:#fff;box-shadow:0 34px 60px -34px rgba(16,28,54,.8)}
 .plan.remote{background:linear-gradient(180deg,#fff 0%,#f5f1ff 100%);border:3px solid var(--lilac-d);box-shadow:0 44px 80px -40px rgba(77,59,153,.65)}
+.plan.byok{background:var(--paper);color:var(--ink);box-shadow:0 30px 60px -38px rgba(16,28,54,.45)}
+.plan.byok .badge{background:rgba(16,28,54,.07);color:var(--ink-2)}
+.plan.byok .plan-sub{color:var(--ink-2)}
+.plan.byok .price small{color:var(--ink-3)}
+.plan.byok .ticks li{border-top-color:rgba(16,28,54,.12)}
+.plan.byok .ticks .ic{background:var(--green);color:var(--ink)}
+.plan.byok .dl-note{color:var(--ink-3)}
+@media (max-width:1100px) and (min-width:761px){.plans{grid-template-columns:1fr 1fr}.plan.remote{grid-column:1/-1;margin:0}}
 .plan.remote:hover{box-shadow:0 50px 90px -40px rgba(77,59,153,.75)}
 .plan-h{display:flex;align-items:center;gap:14px}
-.plan-h h3{font-size:2.1rem;font-weight:780}
+.plan-h h3{font-size:1.9rem;font-weight:780;white-space:nowrap}
 .badge{margin-left:auto;display:inline-flex;align-items:center;gap:7px;font-size:.82rem;font-weight:600;padding:6px 12px;border-radius:99px;white-space:nowrap}
 .badge::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:pulse 1.8s ease-in-out infinite}
 @keyframes pulse{50%{transform:scale(1.7);opacity:.4}}
@@ -439,7 +447,7 @@ section{position:relative}
 @keyframes flowy{0%{transform:translateY(0);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(var(--d));opacity:0}}
 .av .nd .t{font-size:14px}.av .nd .s{font-size:12px}
 
-/* pricing extras: billing switch, bundle, upsell */
+/* pricing extras: billing switch */
 .reco{position:absolute;top:-16px;left:32px;display:inline-flex;align-items:center;gap:7px;padding:7px 14px 7px 11px;border-radius:99px;background:var(--lilac-d);color:#fff;font-weight:700;font-size:.85rem;letter-spacing:.01em;box-shadow:0 12px 22px -12px rgba(77,59,153,.9);z-index:2}
 .reco .ic{width:16px;height:16px;fill:currentColor}
 .vs-save{display:inline-block;font-size:.8rem;font-weight:700;padding:3px 11px;border-radius:99px;background:var(--green);color:var(--ink);white-space:nowrap;line-height:1.4}
@@ -455,16 +463,9 @@ section{position:relative}
 .plan .dl-note.fnote{font-size:.78rem;font-weight:500;text-align:center;margin-top:6px}
 .price .per{font-size:1rem;font-weight:500;font-family:var(--body);letter-spacing:0;color:var(--ink-3);margin-left:6px}
 .price-alt .chip{margin-left:0}
-.bundle{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:var(--lilac-d);color:#fff;transition:opacity .25s,filter .25s}
-.bundle.off{opacity:.5;filter:saturate(.5)}
-.bundle .ic{width:26px;height:26px;color:var(--lilac);margin-top:1px}
-.bundle b{display:block;font-weight:700;line-height:1.3}
-.bundle span.t{display:block;font-size:.92rem;color:#e4dcff;margin-top:2px}
-.plan.local .up{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-weight:600;font-size:.95rem;color:var(--blue-l);text-decoration:underline;text-underline-offset:4px}
-.plan.local .up .ic{width:18px;height:18px}
 .plan .plan-sub.dk{color:var(--ink-2)}
 
-/* choose: desktop or cloud */
+/* choose: local or cloud */
 .ico.cl{background:var(--lilac-d);color:#fff}
 .choose{background:var(--cabin)}
 .choose-head{display:flex;flex-wrap:wrap;gap:20px 60px;align-items:end;justify-content:space-between;margin-bottom:56px}
@@ -871,7 +872,7 @@ footer .brand svg{width:22px;height:22px}
   .path-cap{font-size:.9rem}
   .facts{gap:26px}
 
-  /* desktop or cloud */
+  /* local or cloud */
   .vs-card{box-shadow:0 18px 36px -28px rgba(16,28,54,.45)}
   .vs-card:hover,.plan:hover{transform:none}
   .vs-label .tg,.vs-save,.pill,.vr .vc,.bill .save,.badge,.chip{font-size:.82rem}
@@ -893,7 +894,7 @@ footer .brand svg{width:22px;height:22px}
   .plan.remote{box-shadow:0 18px 36px -26px rgba(77,59,153,.55)}
   .price{font-size:clamp(3.4rem,15vw,4.4rem)}
   .plan .btn.wide{min-height:52px}
-  .plan.local .price small{display:block;margin:8px 0 0}
+  .plan .price small{display:block;margin:8px 0 0}
   .plan .dl-note.fnote{font-size:.82rem}
   .plan .dl-note{font-size:.9rem}
   .vr{font-size:.92rem;padding:9px 12px}
@@ -1164,7 +1165,7 @@ footer .brand svg{width:22px;height:22px}
       <a href="#how">How it works</a>
       <a href="#languages">Languages</a>
       <a href="#models">Models</a>
-      <a href="#choose">Desktop or Cloud</a>
+      <a href="#choose">Local or Cloud</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
       <a class="btn sm" href="#buy">Get it</a>
@@ -1203,17 +1204,17 @@ footer .brand svg{width:22px;height:22px}
         <li><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Faster than typing</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Fewer words</li>
         <li><span class="fl" aria-hidden="true">🇺🇸🇯🇵🇪🇸</span>99 languages</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>US$12 once · 2 devices, no subscription</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Free on your computer · Cloud US$5/mo</li>
       </ul>
       <div class="cta-row">
         <div class="dl-col">
           <!-- MOCKUP: shown as available, not live yet -->
-          <a class="btn" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get JustSayIt — US$12</a>
-          <span class="dl-note"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Mac and Windows · up to 2 devices</span>
+          <a class="btn" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Download free</a>
+          <span class="dl-note"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Free on Mac &amp; Windows · Cloud from US$5/mo</span>
         </div>
         <a class="link" href="#how">How it works</a>
       </div>
-      <p class="fine">One-time purchase, no subscription. Want it on your phone and every other device too? <a href="#choose">Get Cloud</a>, from US$5.75 a month. Early version, v0.4.</p> <!-- MOCKUP: shown as available, not live yet -->
+      <p class="fine">Want it on your phone and every other device too? <a href="#choose">Get Cloud</a>, US$5 a month billed yearly. Early version, v0.4.</p> <!-- MOCKUP: shown as available, not live yet -->
     </div>
 
     <div class="race-col">
@@ -1297,7 +1298,7 @@ footer .brand svg{width:22px;height:22px}
     <div class="cmp-head">
       <span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg></span>
       <h2>How it compares.</h2>
-      <p class="lead">Pay once. Works offline. Speaks the way Hong Kong speaks.</p>
+      <p class="lead">Free on your computer. Cloud for US$5 a month. Speaks the way Hong Kong speaks.</p>
     </div>
     <p class="cmp-hint" aria-hidden="true"><svg class="ic"><use href="#i-info"/></svg>Scroll sideways to see every column.</p>
     <div class="tbl-wrap" role="region" aria-label="Comparison table: JustSayIt, Typeless, Wispr Flow and Apple Dictation" tabindex="0">
@@ -1314,7 +1315,7 @@ footer .brand svg{width:22px;height:22px}
         <tbody role="rowgroup">
           <tr role="row" style="--r:0">
             <th scope="row" role="rowheader"><span class="rh"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span>Price</span></span></th>
-            <td role="cell" class="us">US$12 once (Desktop)<small class="sm2">Cloud US$8.99/mo or US$69/yr</small></td>
+            <td role="cell" class="us">Free on your computer<small class="sm2">Cloud US$5/mo billed yearly, or US$8.99 monthly<br>58% less than Typeless or Wispr Flow, yearly</small></td>
             <td role="cell">Free tier, then US$30/mo or US$144/yr</td>
             <td role="cell">Free tier, then US$15/mo or US$144/yr</td>
             <td role="cell">Built into macOS</td>
@@ -1535,7 +1536,7 @@ footer .brand svg{width:22px;height:22px}
     <div class="off-top">
       <div>
         <h2>Private, and fine offline.</h2>
-        <p class="lead" style="margin-top:16px">With Desktop, both models run on your computer. Nothing is uploaded, and it keeps working with Wi-Fi off.</p>
+        <p class="lead" style="margin-top:16px">In Local mode, both models run on your computer. Nothing is uploaded, and it keeps working with Wi-Fi off.</p>
       </div>
       <div>
         <div class="paths">
@@ -1545,7 +1546,7 @@ footer .brand svg{width:22px;height:22px}
           </div>
           <div>
             <div class="path local"><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Your voice</span><span class="mid"><span><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg>Your computer</span><i class="dot"></i><i class="dot b"></i></span><span class="node"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg>Text</span></div>
-            <p class="path-cap">JustSayIt Desktop. Nothing else in the loop.</p>
+            <p class="path-cap">JustSayIt Local. Nothing else in the loop.</p>
           </div>
         </div>
       </div>
@@ -1564,7 +1565,7 @@ footer .brand svg{width:22px;height:22px}
   <div class="wrap">
     <div class="mhead">
       <h2>You choose where it listens.</h2>
-      <p class="lead">Desktop keeps everything on your computer. The next version adds two more ways, for when you want a bigger model or your own setup.</p>
+      <p class="lead">Local keeps everything on your computer, and it is free. The next version adds two more ways, for when you want a bigger model or your own setup. Unlock both once for US$1.</p>
     </div>
     <div class="mcards">
       <article class="mcard local">
@@ -1589,7 +1590,7 @@ footer .brand svg{width:22px;height:22px}
         </div>
         <dl class="mfacts">
           <div><dt>Audio</dt><dd>Goes to the provider you pick, under your own key and account</dd></div>
-          <div><dt>Cost</dt><dd>Whatever that provider charges you</dd></div>
+          <div><dt>Cost</dt><dd>US$1 once to unlock, then whatever that provider charges you</dd></div>
           <div><dt>Needs</dt><dd>An internet connection and an API key</dd></div>
         </dl>
       </article>
@@ -1602,7 +1603,7 @@ footer .brand svg{width:22px;height:22px}
         </div>
         <dl class="mfacts">
           <div><dt>Audio</dt><dd>Goes to a server you run yourself</dd></div>
-          <div><dt>Cost</dt><dd>Your own hardware and time</dd></div>
+          <div><dt>Cost</dt><dd>US$1 once to unlock, plus your own hardware and time</dd></div>
           <div><dt>Needs</dt><dd>A way to reach that server from your computer</dd></div>
         </dl>
       </article>
@@ -1668,25 +1669,25 @@ footer .brand svg{width:22px;height:22px}
 <section class="sec choose" id="choose">
   <div class="wrap">
     <div class="choose-head">
-      <h2>Desktop or Cloud?</h2>
-      <p class="lead">Same voice typing. Same clean text. The only difference is who does the work.</p>
+      <h2>Local or Cloud?</h2>
+      <p class="lead">Free on your computer, or US$5 a month on every device. Same voice typing. Same clean text. The only difference is who does the work.</p>
     </div>
 
     <div class="vs">
       <article class="vs-card desk hv">
-        <div class="vs-label"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span>Desktop <span class="tg">Local · on your computer</span></div>
+        <div class="vs-label"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span>Local <span class="tg">Free · on your computer</span></div>
         <h3>Your computer does the work.</h3>
         <div class="flow" aria-hidden="true"><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg> Your voice</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg> Your computer</span><i class="ar"></i><span class="nd2"><svg class="ic" aria-hidden="true"><use href="#i-caret"/></svg> Text</span></div>
         <ul class="vs-list">
           <li><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg><span><b>Works offline.</b> Even in airplane mode.</span></li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span><b>Private.</b> Your voice never leaves your computer.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><span><b>Needs a modern computer.</b> A Mac with Apple silicon or a Windows PC, a 3.3 GB download and about 4.5 GB of memory.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><span><b>Needs a modern computer.</b> A Mac with Apple silicon or a Windows PC. Uses about 2 GB of memory and 3 GB of disk for the models.</span></li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-useroff"/></svg><span><b>No account.</b> Install it and talk.</span></li>
           <!-- MOCKUP: shown as available, not live yet -->
-          <li><svg class="ic" aria-hidden="true"><use href="#i-desktop"/></svg><span><b>Mac or Windows.</b> One licence works on up to 2 devices, in any mix.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span><b>Pay once.</b> US$12 for life, on up to 2 devices.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-desktop"/></svg><span><b>Mac or Windows.</b> Install it on as many computers as you like.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span><b>Free.</b> Nothing to pay, no device limit.</span></li>
         </ul>
-        <div class="vs-foot"><span class="vs-price">US$12<small>once</small></span><a class="btn sm" href="#buy">Get Desktop</a></div>
+        <div class="vs-foot"><span class="vs-price">Free<small>no device limit</small></span><a class="btn sm" href="#buy">Download free</a></div>
       </article>
 
       <article class="vs-card cloud hv">
@@ -1698,20 +1699,20 @@ footer .brand svg{width:22px;height:22px}
           <li><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span><b>Works on anything.</b> Old Macs, Windows laptops, Android phones.<span class="plats" role="img" aria-label="Works on macOS, Windows, Android and iOS. Linux is coming."><i title="macOS"><svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg></i><i title="Windows"><svg class="ic" aria-hidden="true"><use href="#b-windows"/></svg></i><i title="Android"><svg class="ic" aria-hidden="true"><use href="#b-android"/></svg></i><i class="later" title="iPhone: later"><svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg></i><i class="later" title="Linux: coming"><svg class="ic" aria-hidden="true"><use href="#b-linux"/></svg></i></span></span></li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span><b>Phone to computer link.</b> Speak on your phone, text lands on your computer.</span></li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg><span><b>Everything in sync.</b> Vocabulary, settings and history follow you.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span><b>Nothing to install.</b> No memory or battery used on your device.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span><b>Bigger models.</b> The best quality is always the latest.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span><b>Nothing to set up.</b> No memory or battery used on your device.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg><span><b>Unlimited use.</b> One price, on every device.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg><span><b>Bigger models.</b> The latest quality, and tidier formatting like lists and paragraphs.</span></li>
         </ul>
         <!-- MOCKUP: shown as available, not live yet -->
-        <div class="vs-foot"><div class="vs-pw"><span class="vs-price">US$69<small>/year</small></span><span class="vs-sub"><span class="vs-save">Save 36%</span>about US$5.75 a month, or US$8.99/mo</span></div><a class="btn sm lilac" href="#cloud">Get Cloud</a></div>
+        <div class="vs-foot"><div class="vs-pw"><span class="vs-price">US$5<small>/month, billed yearly</small></span><span class="vs-sub"><span class="vs-save">Save 44%</span>US$60 a year, or US$8.99 monthly</span><span class="vs-sub">Yearly is 58% less than Typeless or Wispr Flow Pro.</span></div><a class="btn sm lilac" href="#cloud">Get Cloud</a></div>
       </article>
     </div>
 
     <div class="pick">
       <h3>Which one is for you?</h3>
-      <a class="pick-row hv" href="#buy"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><span class="pick-q">I use one Mac and fly a lot.</span><span class="pick-a">Desktop</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="pick-row hv" href="#buy"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><span class="pick-q">I use one Mac and fly a lot.</span><span class="pick-a">Local</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       <a class="pick-row cloud hv" href="#cloud"><span class="ico sm cl"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="pick-q">I use a phone, and a work PC, Windows or an older Mac.</span><span class="pick-a">Cloud</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      <!-- PROPOSAL: Kenny to confirm. Annual Cloud includes the Desktop licence. -->
-      <a class="pick-row cloud hv" href="#cloud"><span class="ico sm cl"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg></span><span class="pick-q">I want both, and the best price.</span><span class="pick-a">Yearly Cloud</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      <a class="pick-row hv" href="#byok"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span class="pick-q">I already have an API key, or my own server.</span><span class="pick-a">Your key, US$1</span><svg class="ic go" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     </div>
 
     <div class="link-card">
@@ -1736,56 +1737,71 @@ footer .brand svg{width:22px;height:22px}
     <!-- MOCKUP: shown as available, not live yet -->
     <div class="devs">
       <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg></span>Mac</div>
-        <div class="dev-row">Desktop<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
+        <div class="dev-row">Local<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
         <div class="dev-row">Cloud<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
         <p class="dev-best">Pick either one.</p></div>
       <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#b-windows"/></svg></span>Windows</div>
-        <div class="dev-row">Desktop<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
+        <div class="dev-row">Local<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
         <div class="dev-row">Cloud<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
         <p class="dev-best">Cloud suits laptops without a GPU.</p></div>
       <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#b-android"/></svg></span>Android</div>
-        <div class="dev-row">Desktop<span class="pill no">No</span></div>
+        <div class="dev-row">Local<span class="pill no">No</span></div>
         <div class="dev-row">Cloud<span class="pill now"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Now</span></div>
         <p class="dev-best">Cloud only, with the phone link.</p></div>
       <div class="dev hv"><div class="dev-h"><span class="ico sm"><svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg></span>iPhone</div>
-        <div class="dev-row">Desktop<span class="pill no">No</span></div>
+        <div class="dev-row">Local<span class="pill no">No</span></div>
         <div class="dev-row">Cloud<span class="pill cl">Later</span></div>
         <p class="dev-best">Cloud only, after Android.</p></div>
     </div>
   </div>
 </section>
 
-<!-- PRICING: DESKTOP VS CLOUD -->
+<!-- PRICING: FREE LOCAL, BYOK, CLOUD -->
 <section class="sec pricing" id="pricing">
   <div class="wrap">
     <div class="price-head">
-      <h2>Desktop once. Cloud everywhere.</h2>
-      <p class="lead">Desktop is US$12, one time, for up to 2 devices, Mac or Windows. Cloud is US$8.99 a month, or US$69 a year, and works on every device you own.</p>
+      <h2>Free on your computer. Cloud for US$5 a month.</h2>
+      <p class="lead">Local is free on Mac and Windows. Add your own key for US$1, once. Or let JustSayIt Cloud do the work, on every device, from US$5 a month.</p>
     </div>
     <div class="plans">
       <article class="plan local hv" id="buy">
-        <div class="plan-h"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><h3>Desktop</h3><span class="badge">Mac + Windows</span></div>
+        <div class="plan-h"><span class="ico gl"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></span><h3>Local</h3><span class="badge">Mac + Windows</span></div>
         <div class="pbox">
-          <div class="price">US$12<small>one-time · up to 2 devices</small></div>
-          <p class="plan-sub">Buy once, yours forever. Free updates for v1.</p>
-          <!-- PROPOSAL: Kenny to confirm. Annual Cloud includes the Desktop licence. -->
-          <a class="up" href="#cloud"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg>Or get it free with yearly Cloud, US$69/year</a>
+          <div class="price">Free<small>no device limit</small></div>
+          <p class="plan-sub">Recognition and tidy-up run on your computer. Nothing to pay.</p>
         </div>
         <ul class="ticks">
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Runs fully on your computer, audio never leaves it</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works offline, even in airplane mode</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>99 languages</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>AI cleanup on your computer</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>AI tidy-up on your computer</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Custom vocabulary</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No account</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Needs a Mac with Apple silicon or a Windows PC, a 3.3 GB download and about 4.5 GB of memory</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Mac and Windows. Any mix of 2 devices.</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Uses about 2 GB of memory and 3 GB of disk for the models</li>
         </ul>
         <div class="foot">
           <!-- MOCKUP: shown as available, not live yet -->
-          <a class="btn blue wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Buy Desktop — US$12</a>
-          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Mac and Windows · pay once</span>
+          <a class="btn blue wide" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Download free</a>
+          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Mac and Windows · free</span>
           <span class="dl-note soon"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>macOS 14+ Apple silicon · Windows PC</span>
+        </div>
+      </article>
+      <article class="plan byok hv" id="byok">
+        <div class="plan-h"><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><h3>Your key</h3><span class="badge">One time</span></div>
+        <div class="pbox">
+          <div class="price">US$1<small>one time</small></div>
+          <p class="plan-sub">Bring your own key. You pay the provider directly.</p>
+        </div>
+        <ul class="ticks">
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Unlocks Cloud API mode and Your server mode, for recognition and tidy-up</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Use your own OpenAI, Groq, Gemini, DeepSeek, OpenRouter, Qwen, GLM, Doubao or Ollama key, or any OpenAI-compatible service</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Pick recognition and tidy-up separately</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>JustSayIt never sees your usage or audio</li>
+        </ul>
+        <div class="foot">
+          <!-- MOCKUP: shown as available, not live yet -->
+          <a class="btn wide" href="#byok"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Unlock for US$1</a>
+          <span class="dl-note"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>One time. You pay your provider separately.</span>
         </div>
       </article>
       <article class="plan remote hv" id="cloud">
@@ -1793,25 +1809,23 @@ footer .brand svg{width:22px;height:22px}
         <div class="plan-h"><span class="ico cl"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><!-- MOCKUP: shown as available, not live yet --><h3>Cloud</h3><span class="badge">Available now</span></div>
         <div class="pbox">
           <div class="seg bill" role="group" aria-label="Billing period">
-            <button type="button" aria-pressed="true" data-bill="y">Yearly <span class="save">Save 36%</span></button>
+            <button type="button" aria-pressed="true" data-bill="y">Yearly <span class="save">Save 44%</span></button>
             <button type="button" aria-pressed="false" data-bill="m">Monthly</button>
           </div>
-          <div class="price"><span id="cNum">US$69</span><small id="cUnit">/year</small></div>
-          <p class="price-alt" id="cAlt"><span class="vs-save">Save 36%</span><span>about US$5.75 a month</span></p>
+          <div class="price"><span id="cNum">US$5</span><small id="cUnit">/month</small></div>
+          <p class="price-alt" id="cAlt"><span class="vs-save">Save 44%</span><span>Billed yearly, US$60 a year</span></p>
           <div class="vsrows" id="cCmp" aria-live="polite">
-            <div class="vr"><span class="vn">vs Typeless Pro</span><s class="vp">US$144/yr</s><span class="vc">−52%</span></div>
-            <div class="vr"><span class="vn">vs Wispr Flow Pro</span><s class="vp">US$144/yr</s><span class="vc">−52%</span></div>
+            <div class="vr"><span class="vn">vs Typeless Pro</span><s class="vp">US$144/yr</s><span class="vc">−58%</span></div>
+            <div class="vr"><span class="vn">vs Wispr Flow Pro</span><s class="vp">US$144/yr</s><span class="vc">−58%</span></div>
           </div>
         </div>
-        <!-- PROPOSAL: Kenny to confirm. Yearly Cloud includes the Desktop licence (US$12 value) free. -->
-        <div class="bundle" id="cBundle"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg><div><b>Desktop licence included free</b><span class="t" id="cBundleT">A US$12 value. Yearly Cloud comes with Desktop for Mac and Windows.</span></div></div>
         <ul class="ticks">
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works on any device: old Macs, Windows laptops without a GPU, Android phones</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Unlimited use</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works on every device, phone included: old Macs, Windows laptops without a GPU, Android phones</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Nothing to set up. No memory or battery used</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Bigger models, with tidier formatting like lists and paragraphs</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Phone to computer link: speak on your phone, text lands at your computer's cursor</li>
           <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Vocabulary, settings and history sync (history is end-to-end encrypted)</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Nothing to download. No memory or battery used</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Larger models in the cloud, so quality is always the latest</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Falls back to Desktop when you are offline, if you own both</li>
         </ul>
         <div class="foot">
           <!-- MOCKUP: shown as available, not live yet -->
@@ -1825,10 +1839,10 @@ footer .brand svg{width:22px;height:22px}
     <div class="arch">
       <div class="arch-top">
         <h3>Where your voice goes</h3>
-        <div class="keyl"><span><i></i>Desktop: stays on your computer</span><span><i class="c"></i>Cloud: encrypted, to our servers and back</span></div>
+        <div class="keyl"><span><i></i>Local: stays on your computer</span><span><i class="c"></i>Cloud: encrypted, to our servers and back</span></div>
       </div>
-      <div class="ah"><svg class="a" viewBox="0 0 960 350" role="img" aria-label="Desktop: your microphone, an on-device speech model, on-device cleanup, then your cursor, all inside your computer. Cloud: any device sends encrypted audio to JustSayIt Cloud, which does speech and cleanup, and the text comes back to your cursor."><rect class="bnd l" x="8" y="8" width="944" height="160" rx="24"/><text class="lt l" x="28" y="34">Desktop: everything stays on your computer</text><line class="ln l" x1="40" y1="100" x2="920" y2="100"/><g class="dot l" style="--d:880px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><path class="chev l" d="M256 94 L264 100 L256 106"/><path class="chev l" d="M498 94 L506 100 L498 106"/><path class="chev l" d="M740 94 L748 100 L740 106"/><g class="nd"><rect x="28" y="52" width="176" height="96" rx="16"/><use href="#i-mic" x="44" y="66" width="26" height="26"/><text class="t" x="44" y="110">Your mic</text><text class="s" x="44" y="128">you speak</text></g><g class="nd"><rect x="270" y="52" width="176" height="96" rx="16"/><use href="#i-wave" x="286" y="66" width="26" height="26"/><text class="t" x="286" y="110">Speech model</text><text class="s" x="286" y="128">on-device</text></g><g class="nd"><rect x="512" y="52" width="176" height="96" rx="16"/><use href="#i-sparkle" x="528" y="66" width="26" height="26"/><text class="t" x="528" y="110">Cleanup</text><text class="s" x="528" y="128">on-device</text></g><g class="nd"><rect x="754" y="52" width="176" height="96" rx="16"/><use href="#i-caret" x="770" y="66" width="26" height="26"/><text class="t" x="770" y="110">Your cursor</text><text class="s" x="770" y="128">text appears</text></g><rect class="bnd c" x="8" y="184" width="944" height="160" rx="24"/><text class="lt c" x="28" y="210">Cloud: over the internet, encrypted</text><line class="ln c" x1="40" y1="276" x2="920" y2="276"/><g class="dot c" style="--d:880px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><path class="chev c" d="M366 270 L374 276 L366 282"/><path class="chev c" d="M718 270 L726 276 L718 282"/><g class="nd"><rect x="28" y="228" width="200" height="96" rx="16"/><use href="#i-laptop" x="44" y="242" width="26" height="26"/><text class="t" x="44" y="286">Any device</text><text class="s" x="44" y="304">phone or computer</text></g><g class="nd cl"><rect x="380" y="228" width="200" height="96" rx="16"/><use href="#i-cloud" x="396" y="242" width="26" height="26"/><text class="t" x="396" y="286">JustSayIt Cloud</text><text class="s" x="396" y="304">speech + cleanup</text></g><g class="nd"><rect x="732" y="228" width="200" height="96" rx="16"/><use href="#i-caret" x="748" y="242" width="26" height="26"/><text class="t" x="748" y="286">Your cursor</text><text class="s" x="748" y="304">text comes back</text></g><g class="lk"><circle cx="304" cy="276" r="15"/><use href="#i-lock" x="295" y="267" width="18" height="18"/><text x="304" y="251">encrypted</text></g><g class="lk"><circle cx="656" cy="276" r="15"/><use href="#i-lock" x="647" y="267" width="18" height="18"/><text x="656" y="251">text back</text></g></svg></div>
-      <div class="av"><svg class="a" viewBox="0 0 340 520" role="img" aria-label="Desktop: your mic, on-device speech model, on-device cleanup, your cursor, all on your computer. Cloud: any device, encrypted to JustSayIt Cloud, text back to your cursor."><rect class="bnd l" x="4" y="4" width="160" height="512" rx="22"/><text class="lt l" x="18" y="32">Desktop: local</text><rect class="bnd c" x="176" y="4" width="160" height="512" rx="22"/><text class="lt c" x="190" y="32">Cloud: online</text><line class="ln l" x1="84" y1="62" x2="84" y2="460"/><g class="dot l v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><path class="chev l" d="M78 148 L84 156 L90 148"/><path class="chev l" d="M78 256 L84 264 L90 256"/><path class="chev l" d="M78 364 L84 372 L90 364"/><g class="nd"><rect x="16" y="52" width="136" height="84" rx="16"/><use href="#i-mic" x="30" y="64" width="24" height="24"/><text class="t" x="30" y="104">Your mic</text><text class="s" x="30" y="121">you speak</text></g><g class="nd"><rect x="16" y="160" width="136" height="84" rx="16"/><use href="#i-wave" x="30" y="172" width="24" height="24"/><text class="t" x="30" y="212">Speech model</text><text class="s" x="30" y="229">on-device</text></g><g class="nd"><rect x="16" y="268" width="136" height="84" rx="16"/><use href="#i-sparkle" x="30" y="280" width="24" height="24"/><text class="t" x="30" y="320">Cleanup</text><text class="s" x="30" y="337">on-device</text></g><g class="nd"><rect x="16" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="30" y="388" width="24" height="24"/><text class="t" x="30" y="428">Your cursor</text><text class="s" x="30" y="445">text appears</text></g><line class="ln c" x1="256" y1="62" x2="256" y2="460"/><g class="dot c v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><path class="chev c" d="M250 200 L256 208 L262 200"/><path class="chev c" d="M250 364 L256 372 L262 364"/><g class="nd"><rect x="188" y="52" width="136" height="84" rx="16"/><use href="#i-laptop" x="202" y="64" width="24" height="24"/><text class="t" x="202" y="104">Any device</text><text class="s" x="202" y="121">phone or computer</text></g><g class="nd cl"><rect x="188" y="212" width="136" height="84" rx="16"/><use href="#i-cloud" x="202" y="224" width="24" height="24"/><text class="t" x="202" y="264">JustSayIt Cloud</text><text class="s" x="202" y="281">speech + cleanup</text></g><g class="nd"><rect x="188" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="202" y="388" width="24" height="24"/><text class="t" x="202" y="428">Your cursor</text><text class="s" x="202" y="445">text comes back</text></g><g class="lk"><circle cx="256" cy="164" r="14"/><use href="#i-lock" x="247" y="155" width="18" height="18"/><text x="256" y="196">encrypted</text></g><g class="lk"><circle cx="256" cy="326" r="14"/><use href="#i-lock" x="247" y="317" width="18" height="18"/><text x="256" y="358">text back</text></g></svg></div>
+      <div class="ah"><svg class="a" viewBox="0 0 960 350" role="img" aria-label="Local: your microphone, an on-device speech model, on-device cleanup, then your cursor, all inside your computer. Cloud: any device sends encrypted audio to JustSayIt Cloud, which does speech and cleanup, and the text comes back to your cursor."><rect class="bnd l" x="8" y="8" width="944" height="160" rx="24"/><text class="lt l" x="28" y="34">Local: everything stays on your computer</text><line class="ln l" x1="40" y1="100" x2="920" y2="100"/><g class="dot l" style="--d:880px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><g class="dot l" style="--d:880px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="40" cy="100" r="9"/><circle cx="40" cy="100" r="4.5"/></g><path class="chev l" d="M256 94 L264 100 L256 106"/><path class="chev l" d="M498 94 L506 100 L498 106"/><path class="chev l" d="M740 94 L748 100 L740 106"/><g class="nd"><rect x="28" y="52" width="176" height="96" rx="16"/><use href="#i-mic" x="44" y="66" width="26" height="26"/><text class="t" x="44" y="110">Your mic</text><text class="s" x="44" y="128">you speak</text></g><g class="nd"><rect x="270" y="52" width="176" height="96" rx="16"/><use href="#i-wave" x="286" y="66" width="26" height="26"/><text class="t" x="286" y="110">Speech model</text><text class="s" x="286" y="128">on-device</text></g><g class="nd"><rect x="512" y="52" width="176" height="96" rx="16"/><use href="#i-sparkle" x="528" y="66" width="26" height="26"/><text class="t" x="528" y="110">Cleanup</text><text class="s" x="528" y="128">on-device</text></g><g class="nd"><rect x="754" y="52" width="176" height="96" rx="16"/><use href="#i-caret" x="770" y="66" width="26" height="26"/><text class="t" x="770" y="110">Your cursor</text><text class="s" x="770" y="128">text appears</text></g><rect class="bnd c" x="8" y="184" width="944" height="160" rx="24"/><text class="lt c" x="28" y="210">Cloud: over the internet, encrypted</text><line class="ln c" x1="40" y1="276" x2="920" y2="276"/><g class="dot c" style="--d:880px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><g class="dot c" style="--d:880px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="40" cy="276" r="9"/><circle cx="40" cy="276" r="4.5"/></g><path class="chev c" d="M366 270 L374 276 L366 282"/><path class="chev c" d="M718 270 L726 276 L718 282"/><g class="nd"><rect x="28" y="228" width="200" height="96" rx="16"/><use href="#i-laptop" x="44" y="242" width="26" height="26"/><text class="t" x="44" y="286">Any device</text><text class="s" x="44" y="304">phone or computer</text></g><g class="nd cl"><rect x="380" y="228" width="200" height="96" rx="16"/><use href="#i-cloud" x="396" y="242" width="26" height="26"/><text class="t" x="396" y="286">JustSayIt Cloud</text><text class="s" x="396" y="304">speech + cleanup</text></g><g class="nd"><rect x="732" y="228" width="200" height="96" rx="16"/><use href="#i-caret" x="748" y="242" width="26" height="26"/><text class="t" x="748" y="286">Your cursor</text><text class="s" x="748" y="304">text comes back</text></g><g class="lk"><circle cx="304" cy="276" r="15"/><use href="#i-lock" x="295" y="267" width="18" height="18"/><text x="304" y="251">encrypted</text></g><g class="lk"><circle cx="656" cy="276" r="15"/><use href="#i-lock" x="647" y="267" width="18" height="18"/><text x="656" y="251">text back</text></g></svg></div>
+      <div class="av"><svg class="a" viewBox="0 0 340 520" role="img" aria-label="Local: your mic, on-device speech model, on-device cleanup, your cursor, all on your computer. Cloud: any device, encrypted to JustSayIt Cloud, text back to your cursor."><rect class="bnd l" x="4" y="4" width="160" height="512" rx="22"/><text class="lt l" x="18" y="32">Local: free</text><rect class="bnd c" x="176" y="4" width="160" height="512" rx="22"/><text class="lt c" x="190" y="32">Cloud: online</text><line class="ln l" x1="84" y1="62" x2="84" y2="460"/><g class="dot l v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-1.13s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><g class="dot l v" style="--d:400px;animation-delay:-2.27s;animation-duration:3.4s"><circle class="h" cx="84" cy="62" r="9"/><circle cx="84" cy="62" r="4.5"/></g><path class="chev l" d="M78 148 L84 156 L90 148"/><path class="chev l" d="M78 256 L84 264 L90 256"/><path class="chev l" d="M78 364 L84 372 L90 364"/><g class="nd"><rect x="16" y="52" width="136" height="84" rx="16"/><use href="#i-mic" x="30" y="64" width="24" height="24"/><text class="t" x="30" y="104">Your mic</text><text class="s" x="30" y="121">you speak</text></g><g class="nd"><rect x="16" y="160" width="136" height="84" rx="16"/><use href="#i-wave" x="30" y="172" width="24" height="24"/><text class="t" x="30" y="212">Speech model</text><text class="s" x="30" y="229">on-device</text></g><g class="nd"><rect x="16" y="268" width="136" height="84" rx="16"/><use href="#i-sparkle" x="30" y="280" width="24" height="24"/><text class="t" x="30" y="320">Cleanup</text><text class="s" x="30" y="337">on-device</text></g><g class="nd"><rect x="16" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="30" y="388" width="24" height="24"/><text class="t" x="30" y="428">Your cursor</text><text class="s" x="30" y="445">text appears</text></g><line class="ln c" x1="256" y1="62" x2="256" y2="460"/><g class="dot c v" style="--d:400px;animation-delay:-0.00s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-1.27s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><g class="dot c v" style="--d:400px;animation-delay:-2.53s;animation-duration:3.8s"><circle class="h" cx="256" cy="62" r="9"/><circle cx="256" cy="62" r="4.5"/></g><path class="chev c" d="M250 200 L256 208 L262 200"/><path class="chev c" d="M250 364 L256 372 L262 364"/><g class="nd"><rect x="188" y="52" width="136" height="84" rx="16"/><use href="#i-laptop" x="202" y="64" width="24" height="24"/><text class="t" x="202" y="104">Any device</text><text class="s" x="202" y="121">phone or computer</text></g><g class="nd cl"><rect x="188" y="212" width="136" height="84" rx="16"/><use href="#i-cloud" x="202" y="224" width="24" height="24"/><text class="t" x="202" y="264">JustSayIt Cloud</text><text class="s" x="202" y="281">speech + cleanup</text></g><g class="nd"><rect x="188" y="376" width="136" height="84" rx="16"/><use href="#i-caret" x="202" y="388" width="24" height="24"/><text class="t" x="202" y="428">Your cursor</text><text class="s" x="202" y="445">text comes back</text></g><g class="lk"><circle cx="256" cy="164" r="14"/><use href="#i-lock" x="247" y="155" width="18" height="18"/><text x="256" y="196">encrypted</text></g><g class="lk"><circle cx="256" cy="326" r="14"/><use href="#i-lock" x="247" y="317" width="18" height="18"/><text x="256" y="358">text back</text></g></svg></div>
     </div>
   </div>
 </section>
@@ -1837,16 +1851,16 @@ footer .brand svg{width:22px;height:22px}
 <section class="sec rf" id="faq">
   <div class="wrap">
     <div>
-      <h2>What Desktop needs.</h2>
+      <h2>What Local needs.</h2>
       <dl class="req">
         <div><dt><svg class="ic" aria-hidden="true"><use href="#b-apple"/></svg>Mac</dt><dd>Apple silicon</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-window"/></svg>macOS</dt><dd>14 or later</dd></div>
         <!-- MOCKUP: shown as available, not live yet -->
         <div><dt><svg class="ic" aria-hidden="true"><use href="#b-windows"/></svg>Windows</dt><dd>Windows PC, available now</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#b-linux"/></svg>Linux</dt><dd>Coming</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Download</dt><dd>3.3 GB (DMG)</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>Memory</dt><dd>About 4.5 GB while it runs</dd></div>
-        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>US$12, one time, up to 2 devices</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Disk</dt><dd>About 3 GB for the models</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>Memory</dt><dd>About 2 GB while it runs</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Price</dt><dd>Free, no device limit</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg>Updates</dt><dd>Automatic</dd></div>
         <div><dt><svg class="ic" aria-hidden="true"><use href="#i-flask"/></svg>Status</dt><dd>Early version, v0.4</dd></div>
       </dl>
@@ -1861,11 +1875,15 @@ footer .brand svg{width:22px;height:22px}
         <!-- MOCKUP: shown as available, not live yet -->
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg></span><span class="qt">How much does it cost?</span></summary>
-          <p>JustSayIt Desktop is US$12, one time: buy once, it is yours forever, and v1 updates are free. One licence key works on up to 2 devices, Mac or Windows, in any mix. It runs on your computer, with no account and no subscription. Cloud is US$8.99 a month, or US$69 a year (about US$5.75 a month, 36% less), and adds cloud speech on any device, sync and an Android app. Yearly Cloud includes the Desktop licence free. v0.4 is an early version, so expect rough edges and quick changes.</p>
+          <p>Local is free: it runs on your computer, Mac or Windows, with no account and no device limit. Bring your own key is US$1, one time, and unlocks Cloud API mode and Your server mode, so you can use your own provider. You pay that provider directly. JustSayIt Cloud is US$5 a month billed yearly (US$60 a year), or US$8.99 if you pay monthly. It is unlimited, works on every device including your phone, and needs no setup. v0.4 is an early version, so expect rough edges and quick changes.</p>
+        </details>
+        <details>
+          <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="qt">Is Cloud really unlimited?</span></summary>
+          <p>Unlimited for normal use. Automated bulk transcription isn't included.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="qt">Local or Cloud, which should I pick?</span></summary>
-          <p>Pick Desktop if you use one modern Mac or Windows PC, and you want everything private and offline. Pick Cloud if you use more than one device, a phone, a Windows PC or an older Mac. Cloud works anywhere, links your phone to your computer, and keeps your settings in sync. We think most people will want Cloud. <!-- PROPOSAL: Kenny to confirm -->Yearly Cloud includes the Desktop licence, so you get both.</p>
+          <p>Start with Local: it is free, private and works offline. Pick Cloud if you use more than one device, a phone, a Windows PC or an older Mac, or if you want bigger models with nothing to set up. Pick your own key (US$1) if you already pay for an API or run your own server. You can change your mind at any time.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span><span class="qt">Which languages?</span></summary>
@@ -1873,19 +1891,19 @@ footer .brand svg{width:22px;height:22px}
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="qt">Does my voice go anywhere?</span></summary>
-          <p>Not with Desktop. Audio never leaves your computer, and there is no account to sign in to. With Cloud, audio is sent encrypted and not stored.</p>
+          <p>Not in Local mode. Audio never leaves your computer, and there is no account to sign in to. With Cloud, audio is sent encrypted and not stored. With your own key, audio goes to the provider you pick, and JustSayIt never sees it.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="qt">Is my voice stored in the cloud?</span></summary>
-          <p>No. With Cloud, your audio is sent encrypted, turned into text, and dropped. We keep only the number of minutes you used. History sync is end-to-end encrypted, so we cannot read it. With Desktop, nothing is sent at all.</p>
+          <p>No. With Cloud, your audio is sent encrypted, turned into text, and dropped. We keep only the number of minutes you used. History sync is end-to-end encrypted, so we cannot read it. In Local mode, nothing is sent at all.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-sync"/></svg></span><span class="qt">Can I switch later?</span></summary>
-          <p>Yes. Start with Desktop and add Cloud when you get a second device. Or start with Cloud and add Desktop for offline work. If you own both, Cloud falls back to Desktop when you are offline.</p>
+          <p>Yes. Local is free, so start there. Add your own key for US$1 or subscribe to Cloud whenever you like, and cancel Cloud any time. Local keeps working either way, and Cloud falls back to Local when you are offline.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></span><span class="qt">Does it really work offline?</span></summary>
-          <p>Yes. With Desktop, both models live on your computer, so it works with Wi-Fi off, even in airplane mode.</p>
+          <p>Yes. In Local mode, both models live on your computer, so it works with Wi-Fi off, even in airplane mode.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span><span class="qt">Does it work on my phone?</span></summary>
@@ -1899,15 +1917,15 @@ footer .brand svg{width:22px;height:22px}
         <!-- NEW from reference sites: FAQ -->
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></span><span class="qt">Can I use my own API key? <span class="chip">New</span></span></summary>
-          <p>Yes, in the next version. An optional Cloud API mode lets you connect OpenAI, Groq, Gemini, DeepSeek, OpenRouter, Qwen, GLM, Doubao, Ollama, or any OpenAI-compatible service with your own key. You pay that provider directly. Desktop still works fully on your computer without one.</p>
+          <p>Yes, in the next version, for US$1 one time. An optional Cloud API mode lets you connect OpenAI, Groq, Gemini, DeepSeek, OpenRouter, Qwen, GLM, Doubao, Ollama, or any OpenAI-compatible service with your own key. You pay that provider directly, and JustSayIt never sees your usage or audio. Local mode stays free and works fully on your computer without one.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-server"/></svg></span><span class="qt">Can I run it on my own server? <span class="chip">New</span></span></summary>
-          <p>That is planned for the next version, as a "Your server" mode. Your audio goes to a server you run instead of to a provider. The next version also lets you pick speech recognition and tidy-up separately, so you can use one for each, or turn tidy-up off.</p>
+          <p>That is planned for the next version, as a "Your server" mode. It comes with the same US$1 one-time unlock as your own key. Your audio goes to a server you run instead of to a provider. The next version also lets you pick speech recognition and tidy-up separately, so you can use one for each, or turn tidy-up off.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="qt">Can I listen to what I said again?</span></summary>
-          <p>Yes. History keeps your past dictations, and you can replay the recording behind each one. That helps when a word looks wrong and you want to check what you actually said. With Desktop, history stays on your computer.</p>
+          <p>Yes. History keeps your past dictations, and you can replay the recording behind each one. That helps when a word looks wrong and you want to check what you actually said. In Local mode, history stays on your computer.</p>
         </details>
         <details>
           <summary><span class="ico"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"/></svg></span><span class="qt">Can I change the key I press?</span></summary>
@@ -1928,9 +1946,9 @@ footer .brand svg{width:22px;height:22px}
     <div class="bars" id="bars" aria-hidden="true"></div>
     <h2>Tap <span class="key" data-cycle><span class="kf"><span class="kl">⌥</span></span></span> and start talking.</h2>
     <!-- MOCKUP: shown as available, not live yet -->
-    <a class="btn blue big" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-tag"/></svg>Get JustSayIt — US$12</a>
-    <p class="sub"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Mac &amp; Windows · up to 2 devices · pay once</p>
-    <a class="cloud-link" href="#cloud">Or get Cloud — from US$5.75/mo</a>
+    <a class="btn blue big" href="#buy"><svg class="ic" aria-hidden="true"><use href="#i-disk"/></svg>Download free</a>
+    <p class="sub"><span class="os" aria-hidden="true"><svg class="ic"><use href="#b-apple"/></svg><svg class="ic"><use href="#b-windows"/></svg></span>Free on Mac &amp; Windows · no device limit</p>
+    <a class="cloud-link" href="#cloud">Or get Cloud, US$5/mo billed yearly</a>
   </div>
 </section>
 
@@ -2307,16 +2325,14 @@ footer .brand svg{width:22px;height:22px}
   }
 
   /* ---------- Cloud billing switch: yearly (default) or monthly ---------- */
-  var cNum=$('cNum'),cUnit=$('cUnit'),cAlt=$('cAlt'),cCmp=$('cCmp'),cBundle=$('cBundle'),cBundleT=$('cBundleT');
+  var cNum=$('cNum'),cUnit=$('cUnit'),cAlt=$('cAlt'),cCmp=$('cCmp');
   function crow(n,p,c){return '<div class="vr"><span class="vn">vs '+n+'</span><s class="vp">'+p+'</s><span class="vc">'+c+'</span></div>'}
   function setBill(m){
     var y=m==='y';
-    cNum.textContent=y?'US$69':'US$8.99';
-    cUnit.textContent=y?'/year':'/month';
-    cAlt.innerHTML=y?'<span class="vs-save">Save 36%</span><span>about US$5.75 a month</span>':'<span>Billed monthly. Yearly is US$69, 36% less.</span>';
-    cCmp.innerHTML=y?crow('Typeless Pro','US$144/yr','−52%')+crow('Wispr Flow Pro','US$144/yr','−52%'):crow('Typeless Pro','US$30/mo','−70%')+crow('Wispr Flow Pro','US$15/mo','−40%');
-    cBundle.classList.toggle('off',!y);
-    cBundleT.textContent=y?'A US$12 value. Yearly Cloud comes with Desktop for Mac and Windows.':'Yearly only. Switch to yearly to get it.';
+    cNum.textContent=y?'US$5':'US$8.99';
+    cUnit.textContent='/month';
+    cAlt.innerHTML=y?'<span class="vs-save">Save 44%</span><span>Billed yearly, US$60 a year</span>':'<span>Billed monthly. Yearly is US$5 a month, 44% less.</span>';
+    cCmp.innerHTML=y?crow('Typeless Pro','US$144/yr','−58%')+crow('Wispr Flow Pro','US$144/yr','−58%'):crow('Typeless Pro','US$30/mo','−70%')+crow('Wispr Flow Pro','US$15/mo','−40%');
     document.querySelectorAll('[data-bill]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.bill===m)});
   }
   document.querySelectorAll('[data-bill]').forEach(function(b){b.addEventListener('click',function(){setBill(b.dataset.bill)})});
