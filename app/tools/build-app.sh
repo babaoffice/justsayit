@@ -33,6 +33,10 @@ BUNDLE_ID="${JSI_BUNDLE_ID:-com.kennylim.justsayit}"
 BETA_UNLOCK="${JSI_BETA_UNLOCK:-0}"   # paywall on since 0.5.5 (Kenny 2026-12-09)
 case "$BETA_UNLOCK" in 1) BETA_UNLOCK_PLIST="<true/>" ;; 0) BETA_UNLOCK_PLIST="<false/>" ;; *) echo "JSI_BETA_UNLOCK must be 1 or 0" >&2; exit 2 ;; esac
 echo "Beta unlock: $([ "$BETA_UNLOCK" = 1 ] && echo "ON (every user unlocked)" || echo "OFF (paywall applies)")"
+# "7-day free trial" on the upgrade sheet's button: JSI_TRIAL=1 builds the app ready for it (Info.plist JSITrial). Default 0.
+# Turn it on only once the Worker and Stripe really offer a trial: the app does not start one itself.
+TRIAL="${JSI_TRIAL:-0}"
+case "$TRIAL" in 1) TRIAL_PLIST="<true/>" ;; 0) TRIAL_PLIST="<false/>" ;; *) echo "JSI_TRIAL must be 1 or 0" >&2; exit 2 ;; esac
 # The justsayit:// link (licence page > "Open in JustSayIt") belongs to the real app only: a test copy with another bundle
 # ID (e.g. the update test) must not take the scheme over.
 URL_PLIST=""
@@ -146,6 +150,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>JSIBetaUnlock</key>$BETA_UNLOCK_PLIST
+  <key>JSITrial</key>$TRIAL_PLIST
 $URL_PLIST
   <key>NSMicrophoneUsageDescription</key><string>JustSayIt listens while you hold the push-to-talk key, to turn your speech into text.</string>
 $UPDATE_PLIST

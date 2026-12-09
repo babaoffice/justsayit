@@ -306,6 +306,50 @@ public actor SpeechEngine {
     var cloudNotes: [String] = []
     var usedCloudSpeech = false
     var cloudText: String?
+    if let ep = cloud?.dictate, let client = cloud?.client {
+      // JustSayIt Cloud: our server recognises and tidies in one request. The VAD above already cut the silence.
+      // Any failure (no internet, 429, an expired licence...) falls through to this Mac, with a note for the user.
+      let single = preferred.count == 1 ? preferred[0] : nil
+      let cloudVocab = vocab
+      switch try await cloudAttempt({ try await client.dictate(speech, endpoint: ep, mode: mode.rawValue, language: single, vocab: cloudVocab) }) {
+      case .failed(let why):
+        cloudNotes.append(CloudStatus.fallbackLine(.speech, why))
+        log("JustSayIt Cloud failed: \((why as? CloudError)?.errorDescription ?? "error"), using this Mac")
+      case .success(let d):
+        var heard = Self.dropNonSpeechTags(d.raw)
+        if isLikelyHallucination(text: heard, speechSeconds: speechSeconds) { heard = "" }
+        let dLang = !d.lang.isEmpty ? d.lang : (single ?? CloudWire.guessLanguage(of: heard))
+        let rawText = finalText(heard, lang: dLang)
+        if CloudWire.isEmptyCloudFailure(cleaned: rawText, speechSeconds: speechSeconds) {
+          cloudNotes.append(CloudStatus.fallbackLine(.speech, CloudError.badResponse("empty transcript")))
+          log("JustSayIt Cloud returned nothing for \(String(format: "%.1f", speechSeconds)) s of speech, using this Mac")
+        } else if rawText.isEmpty {
+          return TranscriptionResult(raw: "", text: "", lang: dLang, asrMs: ms(since: t0), llmMs: 0, cleaned: false, speechSeconds: speechSeconds,
+                                     notes: "cloud-dictate", usedCloudSpeech: true)
+        } else {
+          // Same safety net as a cloud tidy-up of the user's own: the reply must still look like the speech.
+          func accept(_ r: CloudDictation) -> String? {
+            guard mode != .raw, r.cleaned else { return nil }
+            let candidate = sanitize(stripModelOutput(r.text))
+            guard !candidate.isEmpty, looksSafe(raw: rawText, cleaned: candidate, lang: dLang) else { log("cloud tidy-up rejected, using raw"); return nil }
+            return sanitize(isChinese(dLang) ? fixQuestionMark(toTraditional(candidate)) : candidate)
+          }
+          var out = rawText, cleaned = false
+          if let c = accept(d) {
+            if mode == .written, options.writtenGuard, !writtenKeepsContent(source: rawText, written: c, vocab: cloudVocab) {
+              log("written rewrite changed the content, asking for the spoken cleanup")
+              if case .success(let d2) = try await cloudAttempt({ try await client.dictate(speech, endpoint: ep, mode: Mode.spoken.rawValue, language: single, vocab: cloudVocab) }),
+                 let c2 = accept(d2) { out = c2; cleaned = true }
+            } else { out = c; cleaned = true }
+          }
+          if options.itn { out = inverseTextNormalize(out) }
+          let asrMs = ms(since: t0)
+          log("[\(dLang)] cloud \(asrMs)ms (server \(d.serverMs)ms) | \(rawText.unicodeScalars.count) -> \(out.unicodeScalars.count) chars\(cleaned ? " cleaned" : "")")
+          return TranscriptionResult(raw: rawText, text: out, lang: dLang, asrMs: asrMs, llmMs: 0, cleaned: cleaned, speechSeconds: speechSeconds,
+                                     notes: (notes + ["cloud-dictate"]).joined(separator: "; "), cloudNote: "", usedCloudSpeech: true, usedCloudCleanup: cleaned)
+        }
+      }
+    }
     if let ep = cloud?.speech, let client = cloud?.client {
       // Cloud speech: one language when exactly one is set, else the provider detects it.
       let single = preferred.count == 1 ? preferred[0] : nil

@@ -7,6 +7,8 @@ import Foundation
 public enum LicenseService {
   public static let baseURL = "https://justsayit-beta.justsayit.workers.dev"
   public static let buyURL = URL(string: baseURL + "/buy/byok")!
+  /// JustSayIt Cloud: US$5 a month billed yearly (US$60), or US$8.99 monthly.
+  public static func buyCloudURL(yearly: Bool) -> URL { URL(string: baseURL + "/buy/cloud?plan=" + (yearly ? "yearly" : "monthly"))! }
   public static let refreshURL = URL(string: baseURL + "/license/refresh")!
 
   /// The Stripe billing portal (cancel, card, invoices) for the customer in `licence`.

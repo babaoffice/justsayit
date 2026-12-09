@@ -8,11 +8,20 @@ import Security
 
 /// Where speech is recognised.
 enum RecognitionMode: String, CaseIterable, Identifiable {
+  /// JustSayIt Cloud (US$5 a month, billed yearly): our server recognises and tidies the speech. Needs a licence with "cloud".
+  case justsayitCloud
   case cloudAPI, onDevice
   var id: String { rawValue }
-  var title: String { self == .cloudAPI ? "Cloud API" : "On this iPhone" }
+  var title: String {
+    switch self {
+    case .justsayitCloud: "JustSayIt Cloud"
+    case .cloudAPI: "Your key"
+    case .onDevice: "On this iPhone"
+    }
+  }
   var detail: String {
     switch self {
+    case .justsayitCloud: return "Nothing to set up. Our server recognises your voice and tidies the text. Audio is processed, not stored."
     case .cloudAPI: return "Your own key. Audio goes straight to the provider, never through JustSayIt."
     case .onDevice: return "Works offline. Needs a one-time model download (about 240 MB)."
     }
@@ -104,6 +113,7 @@ final class Settings: ObservableObject {
   enum Key {
     static let onboarded = "onboarded"
     static let mode = "recognitionMode"
+    static let licence = "licenceKey"             // the signed licence text (proof of a purchase, not a secret)
     static let speechProvider = "speechProvider"
     static let tidyProvider = "tidyProvider"
     static let tidyStyle = "tidyStyle"
@@ -121,10 +131,43 @@ final class Settings: ObservableObject {
     get { d.bool(forKey: Key.onboarded) }
     set { set(newValue, Key.onboarded) }
   }
-  /// Cloud API is the default on iPhone.
+  /// Your key (Cloud API) is the default on iPhone, and JustSayIt Cloud when a Cloud licence is saved and no mode was chosen.
   var mode: RecognitionMode {
-    get { RecognitionMode(rawValue: d.string(forKey: Key.mode) ?? "") ?? .cloudAPI }
+    get { RecognitionMode(rawValue: d.string(forKey: Key.mode) ?? "") ?? (hasCloud ? .justsayitCloud : .cloudAPI) }
     set { set(newValue.rawValue, Key.mode) }
+  }
+
+  // MARK: licence (JustSayIt Cloud)
+
+  var licenceText: String? {
+    let t = d.string(forKey: Key.licence)
+    return (t?.isEmpty ?? true) ? nil : t
+  }
+  /// The saved licence when its signature is good, expired or not.
+  var licence: LicensePayload? {
+    guard let t = licenceText, case .success(let p) = License.verify(t) else { return nil }
+    return p
+  }
+  /// A saved, unexpired licence that includes "cloud".
+  var hasCloud: Bool { licence?.grants("cloud") ?? false }
+  var licenceExpired: Bool { licence?.isExpired() ?? false }
+
+  /// Saves `text` (a pasted licence or a `justsayit://license?key=` link) when it is valid and not expired. A licence with
+  /// "cloud" also switches the recognition to JustSayIt Cloud (unless the phone is set to On this iPhone on purpose).
+  @discardableResult
+  func setLicence(_ text: String) -> Result<LicensePayload, LicenseError> {
+    switch License.verify(text) {
+    case .failure(let e): return .failure(e)
+    case .success(let p):
+      guard !p.isExpired() else { return .failure(.expired) }
+      set(License.normalise(text), Key.licence)
+      if p.has("cloud"), mode != .onDevice { mode = .justsayitCloud }
+      return .success(p)
+    }
+  }
+  func removeLicence() {
+    set(nil, Key.licence)
+    if d.string(forKey: Key.mode) == RecognitionMode.justsayitCloud.rawValue { set(nil, Key.mode) }   // back to the default
   }
   var speechProvider: ModelProvider {
     get { ModelProvider(rawValue: d.string(forKey: Key.speechProvider) ?? "").flatMap { $0.supportsSpeech ? $0 : nil } ?? .openai }
@@ -193,6 +236,10 @@ final class Settings: ObservableObject {
 
   /// What one dictation may send out. nil = nothing leaves the phone.
   func cloudPlan() -> CloudPlan? {
+    if mode == .justsayitCloud {
+      guard hasCloud, let text = licenceText else { return nil }
+      return CloudPlan(dictate: CloudDictateEndpoint(licence: text))   // one request: recognition + tidy-up on our server
+    }
     let speech: CloudEndpoint? = mode == .cloudAPI ? speechEndpoint() : nil
     var tidy: CloudEndpoint?
     if tidyStyle != .off, let p = tidyProvider { tidy = tidyEndpoint(p) }
@@ -202,6 +249,7 @@ final class Settings: ObservableObject {
 
   /// True when the chosen mode can run right now (a key for cloud).
   var cloudReady: Bool {
+    if mode == .justsayitCloud { return hasCloud }
     let p = speechProvider
     return !p.needsKey || hasKey(p) || p == .compatible && !baseURL(p).isEmpty
   }

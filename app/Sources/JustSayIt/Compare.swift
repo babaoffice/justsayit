@@ -145,7 +145,7 @@ enum Compare {
       // The word list is fixed for the whole run: --compare never reads the saved vocab.txt.
       // Audio and text stay on this Mac unless `--cloud` is given: then the Models page settings (provider, key) are used.
       func plan(_ mode: Mode) -> CloudPlan? { o.cloud ? ModelConfig.shared.cloudPlan(for: mode) : nil }
-      if o.cloud { FileHandle.standardError.write(Data("--cloud: the audio is sent to the provider or server chosen on the Models page\n".utf8)) }
+      if o.cloud { FileHandle.standardError.write(Data("--cloud: the audio is sent to the provider or server chosen on the Plan page\n".utf8)) }
       let baseVocab = o.vocabFile.map { words(from: $0) } ?? Vocabulary.parse(Vocabulary.defaultText)
       let engine = SpeechEngine(files: SpeechEngine.Files(), vocabulary: baseVocab)
       do {

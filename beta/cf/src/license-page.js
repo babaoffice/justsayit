@@ -17,8 +17,8 @@ textarea{width:100%;height:132px;padding:12px 14px;border-radius:14px;border:0;f
 small{color:#C9D6FF;display:block;margin-top:8px}</style></head><body>${inner}${script}</body></html>`;
 
 /** The licence, a Copy button and "Open in JustSayIt". `licence` is base64url + "." only, so it is safe in a URL. */
-export const licencePage = (licence, paidUntil) => shell("JustSayIt · Your licence", `<main class="card"><img src="/favicon.svg" alt="">
-<h1>You're unlocked</h1><p>Thank you. This licence unlocks Cloud API and Your server in JustSayIt${paidUntil ? `, paid until ${esc(new Date(paidUntil * 1000).toISOString().slice(0, 10))}` : ""}. It renews by itself while your subscription runs, and you can cancel any time in Settings &gt; Licence &gt; Manage.</p>
+export const licencePage = (licence, paidUntil, product = "byok") => shell("JustSayIt · Your licence", `<main class="card"><img src="/favicon.svg" alt="">
+<h1>You're unlocked</h1><p>Thank you. This licence unlocks ${product === "cloud" ? "JustSayIt Cloud (and Cloud API and Your server too)" : "Cloud API and Your server"} in JustSayIt${paidUntil ? `, paid until ${esc(new Date(paidUntil * 1000).toISOString().slice(0, 10))}` : ""}. It renews by itself while your subscription runs, and you can cancel any time in Settings &gt; Licence &gt; Manage.</p>
 <textarea id="k" readonly spellcheck="false">${esc(licence)}</textarea>
 <button class="btn" id="copy" type="button">Copy licence</button>
 <a class="btn alt" href="justsayit://license?key=${esc(licence)}">Open in JustSayIt</a>

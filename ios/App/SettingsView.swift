@@ -19,6 +19,7 @@ struct SettingsView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 22) {
           recognition
+          licenceSection
           tidy
           languages
           keyboard
@@ -48,7 +49,7 @@ struct SettingsView: View {
   }
 
   private var recognition: some View {
-    section("Speech to text", footer: "Cloud API: audio goes straight to the provider with your key, never through JustSayIt. On this iPhone: nothing leaves the phone.") {
+    section("Speech to text", footer: "JustSayIt Cloud: audio is processed on our server, not stored. Your key: audio goes straight to the provider, never through JustSayIt. On this iPhone: nothing leaves the phone.") {
       Picker("Where", selection: Binding(get: { settings.mode }, set: { settings.mode = $0 })) {
         ForEach(RecognitionMode.allCases) { Text($0.title).tag($0) }
       }
@@ -57,10 +58,13 @@ struct SettingsView: View {
         SpeechProviderForm()
         Divider()
       } else {
-        Text(RecognitionMode.onDevice.detail).font(Theme.font(14)).foregroundStyle(Theme.ink2)
+        Text(settings.mode.detail).font(Theme.font(14)).foregroundStyle(Theme.ink2)
+        if settings.mode == .justsayitCloud && !settings.hasCloud {
+          Button("Add your licence") { model.showLicence = true }.buttonStyle(PillButtonStyle(filled: true))
+        }
       }
       modelRow
-      if settings.mode == .cloudAPI {
+      if settings.mode != .onDevice {
         Toggle(isOn: Binding(get: { settings.fallbackOnDevice }, set: { settings.fallbackOnDevice = $0 })) {
           Text("Use on-device if the cloud fails").font(Theme.font(15)).foregroundStyle(Theme.ink)
         }
@@ -89,9 +93,33 @@ struct SettingsView: View {
   }
 
   private var tidy: some View {
-    section("Tidy-up (cloud)", footer: "After speech to text, your own chat model fixes words and punctuation. The text is sent to the provider you pick.") {
-      TidyForm()
+    if settings.mode == .justsayitCloud {
+      return AnyView(section("Tidy-up", footer: "Included in JustSayIt Cloud: our server fixes words and punctuation in the same request.") {
+        TidyStylePicker()
+      })
     }
+    return AnyView(section("Tidy-up (cloud)", footer: "After speech to text, your own chat model fixes words and punctuation. The text is sent to the provider you pick.") {
+      TidyForm()
+    })
+  }
+
+  private var licenceSection: some View {
+    section("Licence") {
+      VStack(alignment: .leading, spacing: 10) {
+        Text(licenceLine).font(Theme.font(14)).foregroundStyle(Theme.ink2).fixedSize(horizontal: false, vertical: true)
+        Button(settings.licenceText == nil ? "Add licence" : "Licence details") { model.showLicence = true }
+          .buttonStyle(PillButtonStyle(filled: settings.licenceText == nil))
+      }
+    }
+  }
+
+  private var licenceLine: String {
+    if let p = settings.licence {
+      let until = p.paidUntil.map { $0.formatted(date: .abbreviated, time: .omitted) }
+      if p.isExpired() { return "Your licence has expired" + (until.map { " on \($0)" } ?? "") + "." }
+      return (p.has("cloud") ? "JustSayIt Cloud is on" : "Licence saved (your own key)") + (until.map { ", paid until \($0)." } ?? ".")
+    }
+    return "No licence yet. JustSayIt Cloud is US$5 a month, billed yearly (or US$8.99 monthly)."
   }
 
   private var languages: some View {

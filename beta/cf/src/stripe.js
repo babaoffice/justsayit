@@ -15,17 +15,38 @@ const hexToBytes = (hex) => {
   return Uint8Array.from(hex.match(/../g), (h) => parseInt(h, 16));
 };
 
-/** The form body of the Checkout Session for "Your key": a yearly subscription (US$1 a month, billed yearly = US$12).
+/** Products we sell. byok = "Your key" (US$12 a year); cloud = JustSayIt Cloud (US$60 a year or US$8.99 a month). */
+export const PRODUCTS = ["byok", "cloud"];
+
+/** price id -> product, from the Worker secrets. Unset secrets are left out. */
+export function priceProducts(env) {
+  const m = new Map();
+  if (env.STRIPE_PRICE_BYOK) m.set(env.STRIPE_PRICE_BYOK, "byok");
+  if (env.STRIPE_PRICE_CLOUD_YEAR) m.set(env.STRIPE_PRICE_CLOUD_YEAR, "cloud");
+  if (env.STRIPE_PRICE_CLOUD_MONTH) m.set(env.STRIPE_PRICE_CLOUD_MONTH, "cloud");
+  return m;
+}
+/** The one product that all of `priceIds` belong to, else null (empty, unknown price, or a mix: another product can never unlock this one). */
+export function productOfPrices(env, priceIds) {
+  if (!priceIds.length) return null;
+  const m = priceProducts(env);
+  const products = new Set(priceIds.map((id) => m.get(id)));
+  return products.size === 1 && !products.has(undefined) ? [...products][0] : null;
+}
+/** Licence entitlements per product. Cloud includes BYOK. */
+export const entitlementsFor = (product) => (product === "cloud" ? ["cloud", "byok"] : ["byok"]);
+
+/** The form body of a Checkout Session: a subscription (yearly for "Your key", yearly or monthly for Cloud).
  *  `{CHECKOUT_SESSION_ID}` stays literal: Stripe fills it in. */
-export function checkoutBody({ origin, priceId }) {
+export function checkoutBody({ origin, priceId, product = "byok" }) {
   const p = new URLSearchParams();
   p.set("mode", "subscription");
   p.set("line_items[0][price]", priceId);
   p.set("line_items[0][quantity]", "1");
   p.set("success_url", `${origin}/license/success?session_id={CHECKOUT_SESSION_ID}`);
   p.set("cancel_url", `${origin}/`);
-  p.set("metadata[product]", "byok");
-  p.set("subscription_data[metadata][product]", "byok");
+  p.set("metadata[product]", product);
+  p.set("subscription_data[metadata][product]", product);
   return p;
 }
 
@@ -45,12 +66,13 @@ async function call(env, path, init = {}, fetchFn = fetch) {
 const form = { "Content-Type": "application/x-www-form-urlencoded" };
 
 /** Creates the Checkout Session; returns its hosted-page URL or null. */
-export async function createByokSession(env, origin, fetchFn = fetch) {
+export async function createCheckoutSession(env, origin, product, priceId, fetchFn = fetch) {
   const r = await call(env, "/checkout/sessions", {
-    method: "POST", headers: form, body: checkoutBody({ origin, priceId: env.STRIPE_PRICE_BYOK }).toString(),
+    method: "POST", headers: form, body: checkoutBody({ origin, priceId, product }).toString(),
   }, fetchFn);
   return r.ok && typeof r.body?.url === "string" ? r.body.url : null;
 }
+export const createByokSession = (env, origin, fetchFn = fetch) => createCheckoutSession(env, origin, "byok", env.STRIPE_PRICE_BYOK, fetchFn);
 
 /**
  * A Checkout Session with its line items and subscription. Returns { session } or { error: "not_found" | "stripe" }.
@@ -93,6 +115,18 @@ export const subscriptionIsByok = (sub, priceId) => {
   const items = sub?.items?.data || [];
   return items.length > 0 && items.every((i) => i.price?.id === priceId);
 };
+
+/** "byok" | "cloud" | null: the product a subscription is for, from its price ids. */
+export const subscriptionProduct = (sub, env) => productOfPrices(env, (sub?.items?.data || []).map((i) => i.price?.id));
+
+/** The product of a paid, live subscription Checkout session ("byok" | "cloud"), or null when it is not one of ours / not paid. */
+export function paidSessionProduct(session, env) {
+  if (!session || session.object !== "checkout.session") return null;
+  if (session.mode !== "subscription" || session.payment_status !== "paid") return null;
+  const sub = session.subscription;
+  if (!sub || typeof sub !== "object" || !isLive(sub)) return null;
+  return productOfPrices(env, (session.line_items?.data || []).map((i) => i.price?.id));
+}
 
 /** Paid, a subscription, for the BYOK price only, and the subscription is live (another product can never unlock this one). */
 export function isPaidByok(session, priceId) {

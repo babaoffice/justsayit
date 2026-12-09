@@ -83,17 +83,17 @@ export function periodEnd(sub) {
 export const expiryFor = (periodEndSeconds) => periodEndSeconds + GRACE_DAYS * 86400;
 
 /**
- * The licence for one paid subscription Checkout session (entitlement "byok"), valid to the end of the paid period + grace.
+ * The licence for one paid subscription Checkout session (entitlements ["byok"], or ["cloud","byok"] for Cloud), valid to the end of the paid period + grace.
  * `session.subscription` must be the expanded subscription object.
  */
-export async function issueForSession(privateKey, session) {
+export async function issueForSession(privateKey, session, entitlements = ["byok"]) {
   const sub = session.subscription;
   const end = periodEnd(sub);
   if (!sub || typeof sub !== "object" || !end) throw new Error("no subscription period");
   return signLicense(privateKey, {
     id: await licenseIdFor(session.id),
     email: session.customer_details?.email || session.customer_email || undefined,
-    entitlements: ["byok"],
+    entitlements,
     issued: session.created,
     expires: expiryFor(end),
     customer: typeof session.customer === "string" ? session.customer : session.customer?.id,
@@ -102,9 +102,10 @@ export async function issueForSession(privateKey, session) {
   });
 }
 
-/** A fresh licence for the same holder from the live subscription: same id / issued / customer, a later `expires`. */
-export async function renew(privateKey, old, sub) {
+/** A fresh licence for the same holder from the live subscription: same id / issued / customer, a later `expires`.
+ *  `entitlements` come from what the subscription is now, so a plan change is picked up. */
+export async function renew(privateKey, old, sub, entitlements = old.entitlements) {
   const end = periodEnd(sub);
   if (!end) throw new Error("no subscription period");
-  return signLicense(privateKey, { ...old, expires: expiryFor(end) });
+  return signLicense(privateKey, { ...old, entitlements, expires: expiryFor(end) });
 }

@@ -210,6 +210,33 @@ enum SelfChecks {
       return ok
     }())
 
+    // Plans: saved settings from before the three plans carry over (throwaway suites)
+    do {
+      func fresh(_ old: String?) -> (ModelConfig, () -> Void) {
+        let name = "justsayit.selfcheck.plan.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        if let old { d.set(old, forKey: ModelConfig.Key.mode) }
+        return (ModelConfig(defaults: d), { d.removePersistentDomain(forName: name) })
+      }
+      let (none, c0) = fresh(nil); defer { c0() }
+      check("plans: nothing saved = On this Mac", none.plan == .local && none.mode == .local)
+      let (oldCloud, c1) = fresh("cloudAPI"); defer { c1() }
+      check("plans: an old saved Cloud API becomes Your key with Cloud API", oldCloud.plan == .byok && oldCloud.byokMode == .cloudAPI && oldCloud.mode == .cloudAPI)
+      let (oldServer, c2) = fresh("server"); defer { c2() }
+      check("plans: an old saved Your server becomes Your key with Your server", oldServer.plan == .byok && oldServer.byokMode == .server && oldServer.mode == .server)
+      let (oldLocal, c3) = fresh("local"); defer { c3() }
+      check("plans: an old saved On this Mac stays", oldLocal.plan == .local)
+      oldServer.plan = .local
+      check("plans: choosing On this Mac after a migration sticks", oldServer.plan == .local && oldServer.mode == .local)
+      oldServer.plan = .byok
+      check("plans: going back to Your key remembers the Your server choice", oldServer.mode == .server)
+      oldServer.byokMode = .cloudAPI
+      oldServer.plan = .managed
+      check("plans: JustSayIt Cloud is its own plan and keeps the Your key choice for later", oldServer.mode == .justsayitCloud && oldServer.byokMode == .cloudAPI)
+      oldServer.mode = .server
+      check("plans: setting the recognition mode to Your server selects Your key", oldServer.plan == .byok && oldServer.byokMode == .server)
+    }
+
     // Paid unlock (throwaway suite and a throwaway key; the real licence key and settings are never touched)
     do {
       let signer = Curve25519.Signing.PrivateKey()
@@ -249,6 +276,65 @@ enum SelfChecks {
       check("entitlements: a licence without an end date does not expire", Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: signer.publicKey, now: { Date().addingTimeInterval(9_000 * day) }).hasBYOK)
       let other = Entitlements(defaults: eDefaults, betaUnlock: false, publicKey: Curve25519.Signing.PrivateKey().publicKey)
       check("entitlements: a licence signed by another key is locked", !other.hasBYOK)
+
+      // JustSayIt Cloud: needs a saved licence with "cloud"; the beta unlock and a BYOK-only licence are not enough
+      let cSuite = "justsayit.selfcheck.cloud.\(UUID().uuidString)"
+      let cDefaults = UserDefaults(suiteName: cSuite)!
+      defer { cDefaults.removePersistentDomain(forName: cSuite) }
+      let cEnt = Entitlements(defaults: cDefaults, betaUnlock: true, publicKey: signer.publicKey)
+      let cCfg = ModelConfig(defaults: cDefaults, entitlements: cEnt)
+      cCfg.mode = .justsayitCloud
+      check("cloud mode: no licence (even in a beta build) sends nothing out", !cEnt.hasCloud && cCfg.cloudPlan(for: .spoken) == nil)
+      _ = cEnt.setLicence(good)   // byok only
+      check("cloud mode: a BYOK-only licence does not unlock JustSayIt Cloud", !cEnt.hasCloud && cCfg.cloudPlan(for: .spoken) == nil)
+      let cloudLicence = licence(#"{"v":1,"id":"lic_c","entitlements":["cloud","byok"],"issued":1,"expires":\#(nowSec + 100 * 86_400),"customer":"cus_c","subscription":"sub_c"}"#)
+      _ = cEnt.setLicence(cloudLicence)
+      let plan = cCfg.cloudPlan(for: .spoken)
+      check("cloud mode: a Cloud licence makes one request that does recognition and tidy-up", cEnt.hasCloud && plan?.dictate?.licence == License.normalise(cloudLicence) && plan?.speech == nil && plan?.cleanup == nil)
+      check("cloud mode: raw mode uses the same single request", cCfg.cloudPlan(for: .raw)?.dictate != nil)
+      check("cloud mode: the licence goes to the Worker over https", plan?.dictate?.baseURL.hasPrefix("https://") == true)
+      cCfg.mode = .local
+      check("cloud licence but On this Mac selected: nothing is sent out", cCfg.cloudPlan(for: .spoken) == nil)
+      check("cloud licence: a new Cloud licence moves On this Mac to JustSayIt Cloud", cCfg.adoptCloud(after: cEnt.licence!) && cCfg.mode == .justsayitCloud)
+      cCfg.mode = .cloudAPI
+      check("cloud licence: Cloud API picked on purpose stays", !cCfg.adoptCloud(after: cEnt.licence!) && cCfg.mode == .cloudAPI)
+      let cPast = Entitlements(defaults: cDefaults, betaUnlock: false, publicKey: signer.publicKey, now: { Date().addingTimeInterval(200 * day) })
+      let cPastCfg = ModelConfig(defaults: cDefaults, entitlements: cPast)
+      cPastCfg.mode = .justsayitCloud
+      check("cloud mode: past the end of the licence dictation runs on this Mac", !cPast.hasCloud && cPastCfg.cloudPlan(for: .spoken) == nil)
+
+      // Plan chip, Plan page buttons, menu line, Home nudge, trial flag (the plan UI's rules)
+      let freeSuite = "justsayit.selfcheck.free.\(UUID().uuidString)"
+      defer { UserDefaults(suiteName: freeSuite)?.removePersistentDomain(forName: freeSuite) }
+      let free = Entitlements(defaults: UserDefaults(suiteName: freeSuite)!, betaUnlock: false, publicKey: signer.publicKey).planStatus
+      check("plan: no licence is Free with an Upgrade action", free.isFree && free.label == "Free" && free.callToAction == "Upgrade" && free.menuLine == "Plan: Free · Upgrade…")
+      check("plan: a Cloud licence is Cloud, nothing to buy", cEnt.planStatus.tier == .cloud && cEnt.planStatus.label == "Cloud" && !cEnt.planStatus.canUpgrade && cEnt.planStatus.menuLine == "Plan: Cloud")
+      let ySuite = "justsayit.selfcheck.byok.\(UUID().uuidString)"
+      defer { UserDefaults(suiteName: ySuite)?.removePersistentDomain(forName: ySuite) }
+      let yEnt = Entitlements(defaults: UserDefaults(suiteName: ySuite)!, betaUnlock: false, publicKey: signer.publicKey)
+      _ = yEnt.setLicence(good)
+      check("plan: a Your key licence is Your key and can still go to Cloud", yEnt.planStatus.tier == .byok && yEnt.planStatus.canUpgrade && yEnt.planStatus.menuLine == "Plan: Your key · Upgrade…")
+      check("plan: an ended licence shows Expired with Renew", cPast.planStatus.label == "Expired" && cPast.planStatus.callToAction == "Renew" && cPast.planStatus.expiredFrom == .cloud && !cPast.planStatus.isFree)
+      let betaEnt = Entitlements(defaults: UserDefaults(suiteName: "justsayit.selfcheck.beta.\(UUID().uuidString)")!, betaUnlock: true, publicKey: signer.publicKey)
+      check("plan: a beta build reads Beta, not Free, and gets no nudge", betaEnt.planStatus.label == "Beta" && !betaEnt.planStatus.isFree && betaEnt.planStatus.callToAction == nil)
+      check("plan cards: Free user: Free is current, the others say Upgrade", PlanCardAction.of(.local, status: free, using: .local) == .current
+            && PlanCardAction.of(.byok, status: free, using: .local) == .upgrade && PlanCardAction.of(.managed, status: free, using: .local) == .upgrade)
+      check("plan cards: Cloud user: Cloud is current, Your key and Free say Switch", PlanCardAction.of(.managed, status: cEnt.planStatus, using: .managed) == .current
+            && PlanCardAction.of(.byok, status: cEnt.planStatus, using: .managed) == .switchTo && PlanCardAction.of(.local, status: cEnt.planStatus, using: .managed) == .switchTo)
+      check("plan cards: an ended Cloud licence says Renew on Cloud", PlanCardAction.of(.managed, status: cPast.planStatus, using: .local) == .renew
+            && PlanCardAction.of(.local, status: cPast.planStatus, using: .local) == .current)
+      let dismissed = Date(timeIntervalSince1970: 1_000_000)
+      check("nudge: shows when never dismissed, hidden for 14 days after, back on day 15",
+            !PlanCenter.nudgeHidden(dismissedAt: nil, now: dismissed)
+            && PlanCenter.nudgeHidden(dismissedAt: dismissed, now: dismissed.addingTimeInterval(13.9 * day))
+            && !PlanCenter.nudgeHidden(dismissedAt: dismissed, now: dismissed.addingTimeInterval(14.1 * day)))
+      check("trial: the 7-day trial button is off unless the build turns it on", !PlanCopy.trialOffered)
+      check("prices: Cloud US$60 / year or US$8.99 / month, Your key US$12 / year",
+            PlanCopy.price(.managed, yearly: true) == "US$60 / year" && PlanCopy.price(.managed, yearly: false) == "US$8.99 / month" && PlanCopy.price(.byok, yearly: false) == "US$12 / year")
+      check("prices: the buy links are the Worker's", PlanCopy.buyURL(.managed, yearly: true).absoluteString.hasSuffix("/buy/cloud?plan=yearly")
+            && PlanCopy.buyURL(.managed, yearly: false).absoluteString.hasSuffix("/buy/cloud?plan=monthly") && PlanCopy.buyURL(.byok, yearly: true).path == "/buy/byok")
+      check("plan copy: at most 6 words in a plan line, 5 in a benefit", Plan.allCases.allSatisfy { p in
+        PlanCopy.line(p).split(separator: " ").count <= 6 && PlanCopy.benefits(p).count == 3 && PlanCopy.benefits(p).allSatisfy { $0.1.split(separator: " ").count <= 5 } })
     }
 
     print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")

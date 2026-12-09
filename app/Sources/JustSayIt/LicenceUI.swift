@@ -2,103 +2,25 @@ import AppKit
 import JSICore
 import SwiftUI
 
-// The paid unlock ("Your key") in the UI: the paywall sheet shown when a locked choice is picked on the Models page, and the
-// Licence card in Settings. The licence itself is `Entitlements` (signed, offline-checked); Buy and Manage open the browser.
-// `live` is false in the preview: nothing opens a browser and nothing real is saved (the preview's Entitlements sits on its
-// own UserDefaults suite).
-
-enum LicenceCopy {
-  static let price = "US$1 a month, billed yearly (US$12)"
-  static let paywallTitle = "Unlock your own key"
-  static let what = "Use your own API key or your own server for speech recognition and tidy-up. Local mode stays free."
-}
+// Licences in the UI: a `justsayit://license` link or a pasted licence ends in the success sheet (PlanState.swift /
+// UpgradeSheet.swift), and the Licence card in Settings. The licence itself is `Entitlements` (signed, offline-checked).
+// Buy lives in the upgrade sheet only. `live` is false in the preview: nothing opens a browser and nothing real is saved.
 
 private func dateText(_ d: Date) -> String { d.formatted(date: .abbreviated, time: .omitted) }
 
-/// Where the unlocked message of a `justsayit://license?key=…` link is shown, and the same steps for a pasted licence.
+/// Where a `justsayit://license?key=…` link is handled: the window opens and shows "You're on …". A licence that does not
+/// verify still gets a small alert (nobody is looking at a sheet for it).
 @MainActor
 enum LicenceActivation {
-  /// Saves the licence from a link and tells the user the result in a small alert.
-  static func handle(link key: String, entitlements: Entitlements = .shared) {
-    let alert = NSAlert()
-    switch entitlements.setLicence(key) {
-    case .success(let p):
-      alert.messageText = "Unlocked"
-      alert.informativeText = "Cloud API and Your server are unlocked" + (p.paidUntil.map { ", paid until \(dateText($0))." } ?? ".")
-    case .failure(let e):
+  static func handle(link key: String) {
+    MainWindowController.shared.present { model in
+      guard let e = model.plan.activate(key, config: model.config) else { return }
+      let alert = NSAlert()
       alert.alertStyle = .warning
       alert.messageText = "Couldn't unlock"
       alert.informativeText = e.message
-    }
-    alert.addButton(withTitle: "OK")
-    NSApp.activate(ignoringOtherApps: true)
-    alert.runModal()
-  }
-}
-
-// MARK: - paywall sheet
-
-struct PaywallSheet: View {
-  @ObservedObject var entitlements: Entitlements
-  let live: Bool
-  var startEntering = false
-  let dismiss: () -> Void
-  @State private var entering = false
-  @State private var draft = ""
-  @State private var error: String?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-  private var unlocked: Bool { entitlements.licenceGrantsBYOK }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      if unlocked {
-        SectionHeader(symbol: "checkmark.seal.fill", title: "Unlocked",
-                      detail: "Cloud API and Your server are ready" + (entitlements.licence?.paidUntil.map { ", paid until \(dateText($0))." } ?? "."),
-                      tint: .blue, titleRole: .section)
-        HStack { Spacer(); Button("Done", action: dismiss).buttonStyle(PillButtonStyle(kind: .primary, filled: true)).keyboardShortcut(.defaultAction) }
-      } else {
-        SectionHeader(symbol: "key.fill", title: LicenceCopy.paywallTitle, detail: "\(LicenceCopy.price). \(LicenceCopy.what)",
-                      titleRole: .section)
-        HStack(spacing: 10) {
-          Button { if live { NSWorkspace.shared.open(LicenseService.buyURL) } } label: { Label("Buy", systemImage: "cart") }
-            .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
-          Button("Enter licence") { withAnimation(reduceMotion ? nil : Theme.feedback) { entering.toggle() } }
-            .buttonStyle(PillButtonStyle(kind: .neutral))
-          Spacer(minLength: 8)
-          Button("Not now", action: dismiss).buttonStyle(PillButtonStyle(kind: .neutral))
-            .keyboardShortcut(.cancelAction)
-        }
-        if entering {
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-              ThemeField(placeholder: "Paste your licence", text: $draft, onSubmit: activate)
-              Button("Unlock", action: activate)
-                .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            if let error {
-              Label(error, systemImage: "exclamationmark.triangle.fill")
-                .textRole(.support, color: Theme.danger, weight: .medium)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            Text("After buying, the page shows your licence with an Open in JustSayIt button.")
-              .textRole(.support, color: Theme.ink3)
-          }
-          .transition(.opacity)
-        }
-      }
-    }
-    .padding(22)
-    .frame(width: 460)
-    .background(Theme.page)
-    .onAppear { if startEntering { entering = true } }
-  }
-
-  private func activate() {
-    switch entitlements.setLicence(draft) {
-    case .success: error = nil; draft = ""
-    case .failure(let e): error = e.message
+      alert.addButton(withTitle: "OK")
+      alert.runModal()
     }
   }
 }
@@ -107,14 +29,13 @@ struct PaywallSheet: View {
 
 struct LicenceSettingsView: View {
   @EnvironmentObject var model: MainModel
-  var body: some View { LicenceCard(entitlements: model.config.entitlements, live: model.live) }
+  var body: some View { LicenceCard(entitlements: model.config.entitlements, center: model.plan, live: model.live) }
 }
 
 private struct LicenceCard: View {
   @ObservedObject var entitlements: Entitlements
+  let center: PlanCenter
   let live: Bool
-  @State private var sheet = false
-  @State private var enterFirst = false
   @State private var confirmingRemove = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -123,22 +44,20 @@ private struct LicenceCard: View {
   private var detail: String {
     switch state {
     case .active(let p):
-      let until = p.paidUntil.map { "Paid until \(dateText($0)); renews yearly until you cancel." } ?? "Active."
+      let until = p.paidUntil.map { "Paid until \(dateText($0)); renews until you cancel." } ?? "Active."
       return until + (p.email.map { " \($0)" } ?? "")
     case .expired(let p):
-      return "Expired" + (p.paidUntil.map { " on \(dateText($0))" } ?? "") + ". Renew to use Cloud API and Your server again."
+      return "Ended" + (p.paidUntil.map { " on \(dateText($0))" } ?? "") + ". Renew to use \(p.has("cloud") ? "Cloud" : "Your key") again."
     case .none:
-      return entitlements.betaUnlock
-        ? "This is a beta build: everything is unlocked. A licence is used once the beta ends."
-        : "Local mode is free. Cloud API and Your server need your key unlock: \(LicenceCopy.price)."
+      return entitlements.betaUnlock ? "Beta build: Your key is unlocked." : "You're on Free. Upgrade for Cloud or Your key."
     }
   }
 
   private var title: String {
     switch state {
-    case .active: "Licence: your key is unlocked"
-    case .expired: "Licence expired"
-    case .none: entitlements.betaUnlock ? "Licence: beta, all unlocked" : "Licence"
+    case .active(let p): p.has("cloud") ? "Licence: Cloud" : "Licence: Your key"
+    case .expired: "Licence ended"
+    case .none: "Licence"
     }
   }
 
@@ -152,9 +71,6 @@ private struct LicenceCard: View {
         buttons
       }
     }
-    .sheet(isPresented: $sheet) {
-      PaywallSheet(entitlements: entitlements, live: live, startEntering: enterFirst) { sheet = false }
-    }
   }
 
   @ViewBuilder private var buttons: some View {
@@ -162,13 +78,12 @@ private struct LicenceCard: View {
       switch state {
       case .none:
         if !entitlements.betaUnlock {
-          Button("Buy") { if live { NSWorkspace.shared.open(LicenseService.buyURL) } }
-            .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
+          Button("Upgrade") { center.showUpgrade() }.buttonStyle(PillButtonStyle(kind: .primary, filled: true))
         }
-        Button("Enter licence") { enterFirst = true; sheet = true }.buttonStyle(PillButtonStyle(kind: .primary))
+        Button("Enter licence") { center.showUpgrade(enterLicence: true) }.buttonStyle(PillButtonStyle(kind: .primary))
       case .active, .expired:
         if case .expired = state {
-          Button("Renew") { if live { NSWorkspace.shared.open(LicenseService.buyURL) } }
+          Button("Renew") { center.showUpgrade(entitlements.licence?.has("cloud") == true ? .managed : .byok) }
             .buttonStyle(PillButtonStyle(kind: .primary, filled: true))
         }
         if let text = entitlements.licenceText, let url = LicenseService.portalURL(licence: text), entitlements.licence?.customer != nil {
