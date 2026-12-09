@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The three recognition-mode cards on the Models page: an icon label, a headline, a small animated diagram
+// The three plan cards on the Models page: an icon label, a headline, a small animated diagram
 // (you speak -> where it is recognised), the privacy line and the cost line.
 
 private struct DiagramsActiveKey: EnvironmentKey { static let defaultValue = true }
@@ -16,11 +16,13 @@ extension EnvironmentValues {
 /// The dark tile of the diagram (the destination). Dark in both appearances, a little lighter on the dark page.
 private let diagramDark = Color(light: 0x101827, dark: 0x2B3347)
 
-/// Three cards in a row; when the window is too narrow they stack.
+/// Three cards in a row, one per plan: On this Mac (Free), Your key and JustSayIt Cloud (recommended). When the window is
+/// too narrow they stack.
 struct ModeCardsRow: View {
   @ObservedObject var config: ModelConfig
   @ObservedObject private var entitlements: Entitlements
-  /// Called instead of switching when a locked mode (Cloud API, Your server) is picked: the page shows the paywall.
+  /// Called instead of switching when "Your key" is picked without the unlock: the page shows the paywall sheet.
+  /// JustSayIt Cloud is different: it can be picked without a licence, and its settings card is the paywall.
   let onLocked: () -> Void
   @State private var width: CGFloat = 1000
 
@@ -33,11 +35,11 @@ struct ModeCardsRow: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(alignment: .top, spacing: 12) {
-        ForEach(RecognitionMode.allCases) { m in card(m, wide: true) }
+        ForEach(Plan.allCases) { p in card(p, wide: true) }
       }
       .fixedSize(horizontal: false, vertical: true)   // all three as tall as the tallest
       VStack(spacing: 12) {
-        ForEach(RecognitionMode.allCases) { m in card(m, wide: false) }
+        ForEach(Plan.allCases) { p in card(p, wide: false) }
       }
     }
     .background(GeometryReader { g in
@@ -47,22 +49,29 @@ struct ModeCardsRow: View {
     })
   }
 
-  private func card(_ m: RecognitionMode, wide: Bool) -> some View {
+  private func card(_ p: Plan, wide: Bool) -> some View {
+    let locked: Bool
+    switch p {
+    case .local: locked = false
+    case .byok: locked = !entitlements.hasBYOK
+    case .managed: locked = !entitlements.hasCloud
+    }
     // Narrow columns wrap the headline to two lines: reserve them so the three diagrams line up.
-    let locked = m != .local && !entitlements.hasBYOK
-    return ModeCard(mode: m, selected: config.mode == m, locked: locked, reserveHeadline: wide && width < 780) {
-      guard config.mode != m else { return }
-      if locked { onLocked(); return }
-      config.mode = m
+    return ModeCard(plan: p, sub: config.byokMode, selected: config.plan == p, locked: locked, reserveHeadline: wide && width < 780) {
+      guard config.plan != p else { return }
+      if locked && p == .byok { onLocked(); return }
+      config.plan = p
     }
     .frame(minWidth: wide ? 210 : nil, idealWidth: wide ? 210 : nil, maxWidth: .infinity, maxHeight: wide ? .infinity : nil)
   }
 }
 
 struct ModeCard: View {
-  let mode: RecognitionMode
+  let plan: Plan
+  /// The choice under "Your key" (Cloud API / Your server): changes the diagram and the lines of that card.
+  let sub: RecognitionMode
   let selected: Bool
-  /// Needs the paid key unlock (shows a small lock).
+  /// Needs a licence this copy does not have (shows a small lock).
   var locked = false
   /// Reserve two lines for the headline so the diagrams of cards side by side line up.
   let reserveHeadline: Bool
@@ -75,10 +84,10 @@ struct ModeCard: View {
     Button(action: action) {
       VStack(alignment: .leading, spacing: 12) {
         HStack(spacing: 6) {
-          Image(systemName: mode.symbol)
+          Image(systemName: plan.symbol(sub: sub))
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(selected ? Theme.blueText : Theme.ink2)
-          Text(mode.title).textRole(.support, color: selected ? Theme.blueText : Theme.ink2, weight: .semibold)
+          Text(plan.title).textRole(.support, color: selected ? Theme.blueText : Theme.ink2, weight: .semibold)
           if locked {
             Image(systemName: "lock.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.ink3)
           }
@@ -95,21 +104,40 @@ struct ModeCard: View {
         }
         .frame(height: 20)
 
-        Text(mode.headline)
+        HStack(spacing: 6) {
+          Text(plan.badge)
+            .font(Theme.font(11, .semibold))
+            .foregroundStyle(plan == .local ? Theme.green : Theme.blueText)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Capsule(style: .continuous).fill((plan == .local ? Theme.green : Theme.blue).opacity(0.12)))
+            .fixedSize()
+          if plan == .managed {
+            Text("Recommended")
+              .font(Theme.font(11, .semibold))
+              .foregroundStyle(.white)
+              .padding(.horizontal, 8)
+              .frame(height: 20)
+              .background(Capsule(style: .continuous).fill(Theme.blue))
+              .fixedSize()
+          }
+        }
+
+        Text(plan.headline)
           .font(Theme.font(18, .semibold))
           .foregroundStyle(Theme.ink)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .frame(minHeight: reserveHeadline ? 46 : 0, alignment: .topLeading)
 
-        ModeDiagram(mode: mode, bounce: bounce)
+        ModeDiagram(plan: plan, sub: sub, bounce: bounce)
 
         HStack(alignment: .top, spacing: 7) {
           Image(systemName: "checkmark.shield.fill")
             .font(.system(size: 13))
             .foregroundStyle(Theme.green)
             .padding(.top, 1)
-          Text(mode.privacyLine)
+          Text(plan.privacyLine(sub: sub))
             .textRole(.support, color: Theme.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -121,7 +149,7 @@ struct ModeCard: View {
             .font(.system(size: 12))
             .foregroundStyle(Theme.ink3)
             .padding(.top, 1)
-          Text(mode.costLine)
+          Text(plan.costLine(sub: sub))
             .textRole(.support, color: Theme.ink2)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -136,7 +164,7 @@ struct ModeCard: View {
     .buttonStyle(PressScaleStyle())
     .animation(reduceMotion ? nil : Theme.selection, value: selected)
     .onChange(of: selected) { _, now in if now { bounce += 1 } }
-    .accessibilityLabel("\(mode.title). \(mode.headline)")
+    .accessibilityLabel("\(plan.title), \(plan.badge). \(plan.headline)" + (plan == .managed ? ". Recommended" : ""))
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
@@ -144,29 +172,25 @@ struct ModeCard: View {
 // MARK: - the diagram
 
 /// "You speak" (a mic tile) -> dots travel along a dotted line -> a dark tile for where the speech is recognised.
-/// The dashed box is "Your Mac": the destination is inside it for On this Mac, outside for the other two.
+/// The dashed box is "Your Mac": the destination is inside it for On this Mac, outside for the other plans.
 /// The mic pulses gently; the dots move; the destination icon bounces when the card becomes selected.
 /// Static with Reduce Motion, and paused while the window is hidden.
 struct ModeDiagram: View {
-  let mode: RecognitionMode
+  let plan: Plan
+  /// The choice under "Your key": picks Provider or Your server as the destination.
+  let sub: RecognitionMode
   /// Bumped when the card becomes selected: the destination icon bounces.
   let bounce: Int
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.diagramsActive) private var active
 
-  private var destCaption: String {
-    switch mode {
-    case .local: return "This Mac"
-    case .cloudAPI: return "Provider"
-    case .server: return "Your server"
-    }
-  }
+  private var destCaption: String { plan.destination(sub: sub) }
 
   var body: some View {
     TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || !active)) { ctx in
       let t = reduceMotion ? 0 : ctx.date.timeIntervalSinceReferenceDate
       HStack(alignment: .top, spacing: 0) {
-        if mode == .local {
+        if plan == .local {
           DashedBox(label: "Your Mac") {
             HStack(alignment: .top, spacing: 0) {
               micTile(t)
@@ -218,7 +242,7 @@ struct ModeDiagram: View {
         .fill(diagramDark)
         .frame(width: 40, height: 40)
         .overlay {
-          Image(systemName: mode.symbol)
+          Image(systemName: plan.symbol(sub: sub))
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(.white)
             .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : bounce)

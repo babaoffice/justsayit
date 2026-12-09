@@ -411,6 +411,7 @@ enum MainWindowPreview {
     switch arg("--preview-models=") {
     case "cloud": c.mode = .cloudAPI
     case "server": c.mode = .server
+    case "justsayit": c.mode = .justsayitCloud
     default: break
     }
     if let p = arg("--preview-provider=").flatMap({ ModelProvider(rawValue: $0) }) { c.speechProvider = p }

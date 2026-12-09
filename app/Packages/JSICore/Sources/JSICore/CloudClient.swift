@@ -253,6 +253,7 @@ public enum CloudWire {
     var msg = ""
     if let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
       if let e = o["error"] as? [String: Any], let m = e["message"] as? String { msg = m }
+      else if o["error"] is String, let m = o["message"] as? String { msg = m }   // JustSayIt's own server: {"error": code, "message": sentence}
       else if let e = o["error"] as? String { msg = e }
       else if let m = o["message"] as? String { msg = m }
       else if let d = o["detail"] as? String { msg = d }
@@ -377,8 +378,10 @@ public struct CloudPlan: Sendable {
   public var speech: CloudEndpoint?
   public var cleanup: CloudEndpoint?
   public var client: CloudClient
-  public init(speech: CloudEndpoint? = nil, cleanup: CloudEndpoint? = nil, client: CloudClient = CloudClient()) {
-    self.speech = speech; self.cleanup = cleanup; self.client = client
+  /// JustSayIt Cloud: our server does recognition and tidy-up in one request (then `speech` and `cleanup` are nil).
+  public var dictate: CloudDictateEndpoint?
+  public init(speech: CloudEndpoint? = nil, cleanup: CloudEndpoint? = nil, client: CloudClient = CloudClient(), dictate: CloudDictateEndpoint? = nil) {
+    self.speech = speech; self.cleanup = cleanup; self.client = client; self.dictate = dictate
   }
-  public var isEmpty: Bool { speech == nil && cleanup == nil }
+  public var isEmpty: Bool { speech == nil && cleanup == nil && dictate == nil }
 }

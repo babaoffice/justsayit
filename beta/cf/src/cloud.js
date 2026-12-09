@@ -63,13 +63,13 @@ async function publicKey(env) {
 /** Returns { payload } or { response }. */
 async function authorise(req, env, now) {
   const m = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("Authorization") || "");
-  if (!m) return { response: fail(401, "licence_required", "Add your JustSayIt Cloud licence in Settings > Licence.") };
+  if (!m) return { response: fail(401, "licence_required", "No licence sent. Add it in Settings > Licence.") };
   if (m[1].length > 4096) return { response: fail(401, "licence_invalid", "That licence isn't valid.") };
   const payload = await verifyLicense(await publicKey(env), m[1]);
   if (!payload) return { response: fail(401, "licence_invalid", "That licence isn't valid.") };
   if (payload.expires != null && now >= payload.expires) return { response: fail(402, "licence_expired", "Your licence has expired. Renew it in Settings > Licence.") };
   if (!Array.isArray(payload.entitlements) || !payload.entitlements.includes("cloud")) {
-    return { response: fail(403, "cloud_not_included", "Your licence doesn't include JustSayIt Cloud. You can add it in Settings > Licence.") };
+    return { response: fail(403, "cloud_not_included", "Your licence doesn't include JustSayIt Cloud.") };
   }
   return { payload };
 }
@@ -84,10 +84,10 @@ async function checkLimits(env, id, now) {
   const [day, minute] = await Promise.all([env.CLOUD_KV.get(dayKey(id, now)), env.CLOUD_KV.get(minuteKey(id, now))]);
   if (num(day) >= DAILY_AUDIO_SECONDS) {
     const retry = 86400 - (now % 86400);
-    return fail(429, "daily_limit", "You've used today's JustSayIt Cloud fair-use allowance (4 hours of speech). It resets at 00:00 UTC. Dictation on this Mac still works.", { "Retry-After": String(retry) });
+    return fail(429, "daily_limit", "Today's JustSayIt Cloud allowance (4 hours) is used up. It resets at 00:00 UTC.", { "Retry-After": String(retry) });
   }
   if (num(minute) >= REQUESTS_PER_MINUTE) {
-    return fail(429, "rate_limit", "That's a lot of dictations in a minute. Please wait a moment and try again.", { "Retry-After": String(60 - (now % 60)) });
+    return fail(429, "rate_limit", "Too many dictations in a minute. Wait a moment and try again.", { "Retry-After": String(60 - (now % 60)) });
   }
   await env.CLOUD_KV.put(minuteKey(id, now), String(num(minute) + 1), { expirationTtl: 120 });
   return null;
@@ -211,7 +211,7 @@ export async function handleCloud(req, env, url, fetchFn = fetch, nowSeconds = M
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
   if (!env.GROQ_API_KEY || !env.LICENSE_SIGNING_KEY || !env.CLOUD_KV) {
     console.log(JSON.stringify({ event: "cloud_not_configured" }));
-    return fail(503, "not_configured", "JustSayIt Cloud isn't switched on yet. Dictation on this Mac still works.");
+    return fail(503, "not_configured", "JustSayIt Cloud isn't switched on yet.");
   }
   const t0 = Date.now();
   const auth = await authorise(req, env, nowSeconds);
@@ -219,7 +219,7 @@ export async function handleCloud(req, env, url, fetchFn = fetch, nowSeconds = M
   const id = String(auth.payload.id || "").slice(0, 64);
 
   const declared = Number(req.headers.get("Content-Length") || 0);
-  if (declared > MAX_AUDIO_BYTES + 100_000) return fail(413, "too_big", "That recording is too long. JustSayIt Cloud takes up to 5 minutes at a time.");
+  if (declared > MAX_AUDIO_BYTES + 100_000) return fail(413, "too_big", "That recording is too long (5 minutes at most).");
 
   const limited = await checkLimits(env, id, nowSeconds);
   if (limited) return limited;
@@ -228,12 +228,12 @@ export async function handleCloud(req, env, url, fetchFn = fetch, nowSeconds = M
   try { form = await req.formData(); } catch { return fail(400, "bad_request", "Send the recording as multipart form data."); }
   const file = form.get("file");
   if (!file || typeof file === "string" || typeof file.arrayBuffer !== "function") return fail(400, "bad_request", "The recording (file) is missing.");
-  if (file.size > MAX_AUDIO_BYTES) return fail(413, "too_big", "That recording is too long. JustSayIt Cloud takes up to 5 minutes at a time.");
+  if (file.size > MAX_AUDIO_BYTES) return fail(413, "too_big", "That recording is too long (5 minutes at most).");
   if (file.size < 45) return fail(400, "bad_request", "The recording is empty.");
   const bytes = await file.arrayBuffer();
   const seconds = wavSeconds(bytes);
   if (seconds == null) return fail(400, "bad_audio", "The recording must be a WAV file (16 kHz, mono).");
-  if (seconds > MAX_AUDIO_SECONDS) return fail(413, "too_long", "That recording is too long. JustSayIt Cloud takes up to 5 minutes at a time.");
+  if (seconds > MAX_AUDIO_SECONDS) return fail(413, "too_long", "That recording is too long (5 minutes at most).");
 
   const mode = String(form.get("mode") || "spoken").toLowerCase();
   if (!MODES.has(mode)) return fail(400, "bad_request", "mode must be raw, spoken or written.");
@@ -249,7 +249,7 @@ export async function handleCloud(req, env, url, fetchFn = fetch, nowSeconds = M
   } catch (e) {
     console.log(JSON.stringify({ event: "cloud_dictate", id, ok: false, stage: "asr", status: e.status || 0, bytes: file.size, ms: Date.now() - t0 }));
     return e.status === 429 || e.status >= 500 || !e.status
-      ? fail(503, "busy", "JustSayIt Cloud is busy right now. Please try again in a moment.", { "Retry-After": "5" })
+      ? fail(503, "busy", "JustSayIt Cloud is busy right now. Try again in a moment.", { "Retry-After": "5" })
       : fail(502, "recognition_failed", "JustSayIt Cloud couldn't recognise that recording.");
   }
   const asrMs = Date.now() - tAsr;

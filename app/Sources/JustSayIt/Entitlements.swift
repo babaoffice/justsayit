@@ -71,8 +71,9 @@ final class Entitlements: ObservableObject, @unchecked Sendable {
 
   /// Cloud API and Your server, for recognition and tidy-up.
   var hasBYOK: Bool { betaUnlock || licenceGrantsBYOK }
-  /// Reserved for the JustSayIt Cloud subscription (a "cloud" entitlement in the licence). Nothing uses it yet.
-  var hasCloud: Bool { betaUnlock || (licence?.grants("cloud", now: clock()) ?? false) }
+  /// JustSayIt Cloud (our server does recognition and tidy-up). Needs a saved, unexpired licence with the "cloud"
+  /// entitlement. The beta unlock does NOT count: the server checks the licence on every request.
+  var hasCloud: Bool { licence?.grants("cloud", now: clock()) ?? false }
 
   // MARK: changing the licence (call from the main thread)
 

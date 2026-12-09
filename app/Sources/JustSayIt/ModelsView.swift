@@ -178,9 +178,18 @@ private struct ModelsContent: View {
           SectionHeader(symbol: "wand.and.stars", title: "Tidy-up (AI cleanup)",
                         detail: "Adds punctuation and smooths the wording after your voice is recognised.", titleRole: .section)
             .padding(.top, 14)
-          CleanupSettings(config: config, vm: vm, onLocked: { paywall = true }).id("cleanup")
+          if config.plan == .managed {
+            // JustSayIt Cloud does recognition and tidy-up in one request: nothing to pick.
+            SettingsCard {
+              SectionHeader(symbol: "checkmark.seal.fill", title: "Tidy-up included",
+                            detail: "JustSayIt Cloud tidies your text on our server. Switch plan to pick a different tidy-up model.", tint: .blue)
+            }
+            .id("cleanup")
+          } else {
+            CleanupSettings(config: config, vm: vm, onLocked: { paywall = true }).id("cleanup")
+          }
           VStack(alignment: .leading, spacing: 4) {
-            Label("Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
+            Label(config.plan == .managed ? "Raw mode never tidies up." : "Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
             Label("“Run again” in History and the Voice check use the recognition you chose here.", systemImage: "arrow.triangle.2.circlepath")
           }
           .textRole(.support, color: Theme.ink3)
@@ -227,30 +236,38 @@ private struct ModelsContent: View {
   }
 
   @ViewBuilder private var modeSettings: some View {
-    switch config.mode {
+    switch config.plan {
+    case .managed:
+      CloudSettingsCard(entitlements: entitlements, live: vm.live)
     case .local:
       SettingsCard {
         SectionHeader(symbol: "cpu", title: "On this Mac",
                       detail: "The models already on this Mac (SenseVoice and Whisper) do the work. Nothing to set up, and it works offline.")
       }
-    case .cloudAPI:
+    case .byok:
       SettingsCard {
         lockedNotice
-        SectionHeader(symbol: "cloud", title: "Cloud provider",
-                      detail: "Pick the service you have an account with. Your voice goes from this Mac straight to it.")
-        ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
-          config.speechProvider = $0
+        HStack(alignment: .center, spacing: 12) {
+          Text("Recognition with your key").textRole(.support, color: Theme.ink2, weight: .semibold)
+          Spacer(minLength: 8)
+          ThemeSegmented(options: [(RecognitionMode.cloudAPI, "Cloud API"), (RecognitionMode.server, "Your server")],
+                         selection: Binding(get: { config.byokMode }, set: { config.byokMode = $0 }), width: 240)
         }
         ThemeDivider()
-        ProviderFields(provider: config.speechProvider, purpose: .speech)
-          .id("speech-\(config.speechProvider.rawValue)")
-      }
-    case .server:
-      SettingsCard {
-        lockedNotice
-        SectionHeader(symbol: "server.rack", title: "Your server",
-                      detail: "Any server with an OpenAI-style /audio/transcriptions, such as a self-hosted Whisper.")
-        ServerFields()
+        if config.byokMode == .server {
+          SectionHeader(symbol: "server.rack", title: "Your server",
+                        detail: "Any server with an OpenAI-style /audio/transcriptions, such as a self-hosted Whisper.")
+          ServerFields()
+        } else {
+          SectionHeader(symbol: "cloud", title: "Cloud provider",
+                        detail: "Pick the service you have an account with. Your voice goes from this Mac straight to it.")
+          ProviderGrid(providers: ModelProvider.allCases.filter(\.supportsSpeech), selection: config.speechProvider) {
+            config.speechProvider = $0
+          }
+          ThemeDivider()
+          ProviderFields(provider: config.speechProvider, purpose: .speech)
+            .id("speech-\(config.speechProvider.rawValue)")
+        }
       }
     }
   }

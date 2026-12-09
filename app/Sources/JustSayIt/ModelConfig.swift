@@ -4,8 +4,11 @@ import Security
 // Where speech is recognised and which model cleans it up. Shared contract between the engine (cloud clients) and the
 // Models page (UI). Local stays the default: nothing leaves the Mac unless the user picks another mode.
 
-/// Where recognition runs.
+/// Where recognition runs. The Models page shows three plans (`Plan`); under "Your key" this is the sub-choice.
 enum RecognitionMode: String, CaseIterable, Identifiable {
+  /// JustSayIt Cloud (US$5 a month, billed yearly): our server recognises and tidies the speech; no API key of your own.
+  /// Needs a licence with the "cloud" entitlement.
+  case justsayitCloud
   /// On this Mac (SenseVoice + Whisper). Default. Works offline.
   case local
   /// A provider's speech-to-text API with the user's own key. Audio goes straight to the provider.
@@ -14,39 +17,72 @@ enum RecognitionMode: String, CaseIterable, Identifiable {
   case server
 
   var id: String { rawValue }
+  /// Names of the two "Your key" choices (the segmented control).
   var title: String {
     switch self {
+    case .justsayitCloud: "JustSayIt Cloud"
     case .local: "On this Mac"
     case .cloudAPI: "Cloud API"
     case .server: "Your server"
     }
   }
+}
+
+/// The three plans of the Models page, in card order. `local` is free; `byok` ("Your key", US$1 a month billed yearly)
+/// uses your own provider key or your own server; `managed` is JustSayIt Cloud (US$5 a month billed yearly).
+enum Plan: String, CaseIterable, Identifiable {
+  case local, byok, managed
+
+  var id: String { rawValue }
+  var title: String {
+    switch self {
+    case .local: "On this Mac"
+    case .byok: "Your key"
+    case .managed: "JustSayIt Cloud"
+    }
+  }
+  var badge: String {
+    switch self {
+    case .local: "Free"
+    case .byok: "US$1/mo · billed yearly"
+    case .managed: "US$5/mo · billed yearly"
+    }
+  }
   var headline: String {
     switch self {
     case .local: "Works offline"
-    case .cloudAPI: "Use a provider's model"
-    case .server: "Run it on your server"
+    case .byok: "Use your own provider or server"
+    case .managed: "Nothing to set up, on every device"
     }
   }
-  var privacyLine: String {
+  /// `sub` is the "Your key" choice (Cloud API or Your server); it only matters for `byok`.
+  func privacyLine(sub: RecognitionMode) -> String {
     switch self {
     case .local: "Your voice never leaves this Mac"
-    case .cloudAPI: "Audio goes straight to the provider, never through JustSayIt"
-    case .server: "Audio goes only to the server you set"
+    case .byok: sub == .server ? "Audio goes only to the server you set" : "Audio goes straight to the provider, never through JustSayIt"
+    case .managed: "Audio is processed on our server, never stored"
     }
   }
-  var costLine: String {
+  func costLine(sub: RecognitionMode) -> String {
     switch self {
-    case .local: "Free. Models already downloaded"
-    case .cloudAPI: "Your own API key. Usually a few dollars a month"
-    case .server: "Free with your own server"
+    case .local: "Free. SenseVoice and Whisper, already downloaded"
+    case .byok: sub == .server ? "US$1 a month, billed yearly. Your server costs nothing more" : "US$1 a month, billed yearly, plus your provider's own usage"
+    case .managed: "US$5 a month, billed yearly. Recognition and tidy-up included"
     }
   }
-  var symbol: String {
+  func symbol(sub: RecognitionMode) -> String {
     switch self {
     case .local: "cpu"
-    case .cloudAPI: "cloud"
-    case .server: "server.rack"
+    case .byok: sub == .server ? "server.rack" : "cloud"
+    case .managed: "sparkles"
+    }
+  }
+  /// The caption under the dark tile of the diagram.
+  func destination(sub: RecognitionMode) -> String {
+    switch self {
+    case .local: "This Mac"
+    case .byok: sub == .server ? "Your server" : "Provider"
+    case .managed: "JustSayIt Cloud"
     }
   }
 }
@@ -135,7 +171,9 @@ final class ModelConfig: ObservableObject {
   }
 
   enum Key {
-    static let mode = "recognitionMode"             // RecognitionMode raw value
+    static let mode = "recognitionMode"             // OLD (before the three plans): RecognitionMode raw value; still read, see `plan`
+    static let plan = "recognitionPlan"             // Plan raw value
+    static let byokMode = "byokRecognitionMode"     // cloudAPI | server (the choice under "Your key")
     static let speechProvider = "speechProvider"    // ModelProvider raw value (cloudAPI mode)
     static let cleanupProvider = "cleanupProvider"  // "local" or a ModelProvider raw value
     static let serverURL = "serverURL"              // base URL for server mode, e.g. http://192.168.1.5:8000/v1
@@ -144,9 +182,43 @@ final class ModelConfig: ObservableObject {
     static func cleanupModel(_ p: ModelProvider) -> String { "providerCleanupModel.\(p.rawValue)" }
   }
 
+  /// The plan. Saved settings from before the three plans carry over: a saved Cloud API or Your server becomes
+  /// "Your key" with that choice; anything else is On this Mac.
+  var plan: Plan {
+    get {
+      if let raw = defaults.string(forKey: Key.plan), let p = Plan(rawValue: raw) { return p }
+      switch RecognitionMode(rawValue: defaults.string(forKey: Key.mode) ?? "") {
+      case .cloudAPI?, .server?: return .byok
+      case .justsayitCloud?: return .managed
+      default: return .local
+      }
+    }
+    set { objectWillChange.send(); defaults.set(newValue.rawValue, forKey: Key.plan) }
+  }
+  /// The choice under "Your key": Cloud API (a provider with your key) or Your server.
+  var byokMode: RecognitionMode {
+    get {
+      if let m = RecognitionMode(rawValue: defaults.string(forKey: Key.byokMode) ?? ""), m == .cloudAPI || m == .server { return m }
+      return RecognitionMode(rawValue: defaults.string(forKey: Key.mode) ?? "") == .server ? .server : .cloudAPI   // the old saved value
+    }
+    set { objectWillChange.send(); defaults.set(newValue == .server ? RecognitionMode.server.rawValue : RecognitionMode.cloudAPI.rawValue, forKey: Key.byokMode) }
+  }
+  /// The recognition mode the engine uses: the plan, and under "Your key" its choice.
   var mode: RecognitionMode {
-    get { RecognitionMode(rawValue: defaults.string(forKey: Key.mode) ?? "") ?? .local }
-    set { objectWillChange.send(); defaults.set(newValue.rawValue, forKey: Key.mode) }
+    get {
+      switch plan {
+      case .local: return .local
+      case .managed: return .justsayitCloud
+      case .byok: return byokMode
+      }
+    }
+    set {
+      switch newValue {
+      case .local: plan = .local
+      case .justsayitCloud: plan = .managed
+      case .cloudAPI, .server: byokMode = newValue; plan = .byok
+      }
+    }
   }
   var speechProvider: ModelProvider {
     get { ModelProvider(rawValue: defaults.string(forKey: Key.speechProvider) ?? "").flatMap { $0.supportsSpeech ? $0 : nil } ?? .openai }
