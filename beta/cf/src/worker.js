@@ -127,7 +127,7 @@ export default {
 
     if (path === "/" || path === "/index.html") {
       const page = await (await env.ASSETS.fetch(new Request(new URL("/index.html", url)))).text();
-      return html(page.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">').replace("</body>", BETA_SNIPPET + "</body>"));
+      return html(page.replace("<head>", '<head><meta name="robots" content="noindex,nofollow">').replace("<html", env.CLOUD_OPEN === "1" ? '<html data-cloud="1"' : "<html").replace("</body>", BETA_SNIPPET + "</body>"));
     }
     const res = await env.ASSETS.fetch(req);
     const out = new Response(res.body, res);

@@ -33,7 +33,12 @@ background:#101827;color:#fff;padding:8px 8px 8px 18px;border-radius:999px;box-s
     a.innerHTML='<svg class="ic" aria-hidden="true"><use href="'+(win?'#b-windows':'#b-apple')+'"/></svg><span>Download for '+(win?'Windows':'Mac')+'<span class="jsi-b"> (beta)</span></span>';
   });
   document.querySelectorAll('a.btn[href="#byok"]').forEach(function(a){a.href='/buy/byok'});
-  document.querySelectorAll('a.btn[href="#cloud"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();toast()})});
+  var cloudOpen=document.documentElement.getAttribute('data-cloud')==='1';
+  function bill(){var m=document.querySelector('[data-bill="m"][aria-pressed="true"]');return m?'monthly':'yearly'}
+  document.querySelectorAll('a.btn[href="#cloud"],a.cloud-link[href="#cloud"]').forEach(function(a){a.addEventListener('click',function(e){
+    e.preventDefault(); if(cloudOpen){location.href='/buy/cloud?plan='+bill()} else toast();
+  })});
+  if(cloudOpen){document.querySelectorAll('.plan .badge,.chip').forEach(function(b){if(/coming soon/i.test(b.textContent))b.remove()})}
 })();
 </script>
 `;
