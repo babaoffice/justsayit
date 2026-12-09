@@ -3,7 +3,7 @@ Provider logos used on the Models page
 
 Source:   the npm package "simple-icons" 16.40.0 (https://simpleicons.org, https://github.com/simple-icons/simple-icons)
 Licence:  CC0 1.0 Universal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
-Files:    googlegemini.svg  deepseek.svg  openrouter.svg  qwen.svg  ollama.svg
+Files:    googlegemini.svg  deepseek.svg  openrouter.svg  qwen.svg  ollama.svg  (simple-icons ones)
           Copied unchanged from node_modules/simple-icons/icons/. The app draws them as one-colour template images
           (tinted with the app's own colours); the files themselves are not edited.
 
@@ -11,5 +11,16 @@ Trademarks: the logos are trademarks of their owners (Google, DeepSeek, OpenRout
 They are shown only to identify the service a user can connect with their own account. JustSayIt is not affiliated
 with or endorsed by any of them. This is the notice simple-icons asks its users to keep (its DISCLAIMER.md).
 
-Not bundled (no logo in simple-icons, or none we may use): OpenAI, Groq, Zhipu GLM, Doubao. These get a plain
-monogram tile drawn in code (ProviderIcons.swift). "OpenAI compatible" uses an SF Symbol.
+Logos taken from each company's own site (one-colour marks, drawn as template images like the files above):
+  openai.svg   OpenAI blossom, the path of https://openai.com/favicon.svg (OpenAI brand page: https://openai.com/brand/)
+  groq.svg     Groq bolt mark, the path in the header logo of https://groq.com/ (current Groq site, fetched 9 Dec 2026)
+  zai.svg      Z.ai "Z" mark, from https://z-cdn.chatglm.cn/z-ai/static/logo.svg (the icon https://z.ai/ serves); used for Zhipu GLM
+  doubao.svg   Doubao mark, from the open-source LobeHub icon set (MIT, https://github.com/lobehub/lobe-icons,
+               https://unpkg.com/@lobehub/icons-static-svg@1.107.0/icons/doubao.svg). Doubao's own sites only serve a
+               cartoon-avatar app icon, so no official one-colour mark could be downloaded from them.
+Only the fill colour was changed (to currentColor) and the artwork cropped to its viewBox; the shapes are not redrawn.
+
+Trademarks: OpenAI, Groq, Z.ai / Zhipu AI and Doubao / ByteDance own these marks. They are shown only to identify the
+service a user can connect with their own account. JustSayIt is not affiliated with or endorsed by any of them.
+
+"OpenAI compatible" uses an SF Symbol; Zhipu GLM / Doubao / OpenAI / Groq no longer use a monogram.

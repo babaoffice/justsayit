@@ -1,12 +1,17 @@
 import AppKit
 import SwiftUI
 
-/// Provider logos for the Models page. Five come from simple-icons (CC0, `Resources/ProviderIcons/*.svg`, copied into
-/// the app's `Contents/Resources/ProviderIcons` by `tools/build-app.sh`); the rest get a monogram tile drawn here.
+/// Provider logos for the Models page. Five come from simple-icons (CC0) and four (OpenAI, Groq, Zhipu / Z.ai, Doubao)
+/// from the companies' own sites (see `Resources/ProviderIcons/LICENSE.txt`); the files are copied into the app's
+/// `Contents/Resources/ProviderIcons` by `tools/build-app.sh`. Only a provider without a logo gets a monogram tile.
 /// NSImage reads the SVG itself (macOS 14); it is used as a template image, so it takes any colour we give it.
 enum ProviderArt {
   static func svgName(_ p: ModelProvider) -> String? {
     switch p {
+    case .openai: return "openai"
+    case .groq: return "groq"
+    case .glm: return "zai"
+    case .doubao: return "doubao"
     case .gemini: return "googlegemini"
     case .deepseek: return "deepseek"
     case .openrouter: return "openrouter"
