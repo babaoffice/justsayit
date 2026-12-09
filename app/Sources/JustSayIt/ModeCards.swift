@@ -19,6 +19,7 @@ private let diagramDark = Color(light: 0x101827, dark: 0x2B3347)
 /// Three cards in a row; when the window is too narrow they stack.
 struct ModeCardsRow: View {
   @ObservedObject var config: ModelConfig
+  @State private var width: CGFloat = 1000
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -30,10 +31,16 @@ struct ModeCardsRow: View {
         ForEach(RecognitionMode.allCases) { m in card(m, wide: false) }
       }
     }
+    .background(GeometryReader { g in
+      Color.clear
+        .onAppear { width = g.size.width }
+        .onChange(of: g.size.width) { _, w in width = w }
+    })
   }
 
   private func card(_ m: RecognitionMode, wide: Bool) -> some View {
-    ModeCard(mode: m, selected: config.mode == m, wide: wide) {
+    // Narrow columns wrap the headline to two lines: reserve them so the three diagrams line up.
+    ModeCard(mode: m, selected: config.mode == m, reserveHeadline: wide && width < 780) {
       guard config.mode != m else { return }
       config.mode = m
     }
@@ -44,8 +51,8 @@ struct ModeCardsRow: View {
 struct ModeCard: View {
   let mode: RecognitionMode
   let selected: Bool
-  /// In the three-in-a-row layout: reserve two lines for the headline so the diagrams line up.
-  let wide: Bool
+  /// Reserve two lines for the headline so the diagrams of cards side by side line up.
+  let reserveHeadline: Bool
   let action: () -> Void
   @State private var bounce = 0
   @State private var hovering = false
@@ -77,7 +84,7 @@ struct ModeCard: View {
           .foregroundStyle(Theme.ink)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
-          .frame(minHeight: wide ? 46 : 0, alignment: .topLeading)
+          .frame(minHeight: reserveHeadline ? 46 : 0, alignment: .topLeading)
 
         ModeDiagram(mode: mode, bounce: bounce)
 
@@ -151,6 +158,7 @@ struct ModeDiagram: View {
               destTile
             }
           }
+          .frame(maxWidth: .infinity)
         } else {
           DashedBox(label: "Your Mac") { micTile(t) }
           // Outside the box: lowered by the box's label row so the line meets the tile centres.
@@ -158,10 +166,11 @@ struct ModeDiagram: View {
           destTile.padding(.top, DashedBox<EmptyView>.topInset)
         }
       }
+      .frame(maxWidth: .infinity)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 12)
-    .frame(maxWidth: .infinity)
+    .frame(maxWidth: 460)
     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.field))
     .accessibilityHidden(true)
   }

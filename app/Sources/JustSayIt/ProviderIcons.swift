@@ -103,8 +103,8 @@ struct ProviderTile<Logo: View>: View {
           }
         }
       }
-      .frame(maxWidth: .infinity)
-      .padding(.vertical, 11)
+      .frame(maxWidth: .infinity, minHeight: 74)
+      .padding(.vertical, 8)
       .padding(.horizontal, 6)
       .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
         .fill(selected ? Theme.blueWash : (hovering ? Theme.cardHover : Theme.card)))

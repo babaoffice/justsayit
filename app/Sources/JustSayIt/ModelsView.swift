@@ -105,13 +105,26 @@ final class ModelsModel: ObservableObject {
 
 struct ModelsView: View {
   @EnvironmentObject var model: MainModel
-  /// The one-line swap for the engine: `ModelsView(onTest: { await engine.testConnection($0) })` in MainWindow.swift.
-  var onTest: ConnectionTester = ModelsView.notConnected
+  /// Overrides the connection test (MainWindow.swift passes none). Default: the real engine test when the window is live,
+  /// a "Not connected yet" placeholder in the preview (which has no real keys).
+  var onTest: ConnectionTester?
 
   static let notConnected: ConnectionTester = { _ in .failure(ConnectionTestError.notConnected) }
 
+  /// The engine's test (`CloudModels.swift`), run with the saved settings.
+  static func engineTester(_ config: ModelConfig) -> ConnectionTester {
+    { target in
+      switch target {
+      case .speech(let p): return await config.testConnection(.speech, target: .provider(p))
+      case .server: return await config.testConnection(.speech, target: .server)
+      case .cleanup(let p): return await config.testConnection(.cleanup, target: .provider(p))
+      }
+    }
+  }
+
   var body: some View {
-    ModelsContent(config: model.config, live: model.live, onTest: onTest)
+    ModelsContent(config: model.config, live: model.live,
+                  onTest: onTest ?? (model.live ? Self.engineTester(model.config) : Self.notConnected))
   }
 }
 
@@ -142,9 +155,12 @@ private struct ModelsContent: View {
                         detail: "Adds punctuation and smooths the wording after your voice is recognised.", titleRole: .section)
             .padding(.top, 14)
           CleanupSettings(config: config, vm: vm).id("cleanup")
-          Label("Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
-            .textRole(.support, color: Theme.ink3)
-            .fixedSize(horizontal: false, vertical: true)
+          VStack(alignment: .leading, spacing: 4) {
+            Label("Recognition and tidy-up are chosen separately. Raw mode never tidies up.", systemImage: "info.circle")
+            Label("“Run again” in History and the Voice check use the recognition you chose here.", systemImage: "arrow.triangle.2.circlepath")
+          }
+          .textRole(.support, color: Theme.ink3)
+          .fixedSize(horizontal: false, vertical: true)
         }
         .environmentObject(vm)
         .padding(.horizontal, 28)
@@ -305,6 +321,7 @@ private struct ProviderFields: View {
 private struct ServerFields: View {
   @EnvironmentObject private var vm: ModelsModel
   @State private var url = ""
+  @State private var modelName = ""
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -317,11 +334,23 @@ private struct ServerFields: View {
             vm.clear(.server)
           }
       }
+      FieldRow(label: "Model") {
+        ThemeField(placeholder: "whisper-1", text: $modelName)
+          .onChange(of: modelName) { _, v in
+            let t = v.trimmingCharacters(in: .whitespaces)
+            guard t != vm.config.speechModel(.compatible) else { return }
+            vm.config.setSpeechModel(t, for: .compatible)   // the server's model name (ModelConfig.serverSpeechModel)
+            vm.clear(.server)
+          }
+      }
       KeyField(account: .server, optional: true, target: .server,
                hint: "Only if your server asks for one. Kept in the macOS Keychain on this Mac.")
       TestRow(target: .server)
     }
-    .onAppear { url = vm.config.serverURL }
+    .onAppear {
+      url = vm.config.serverURL
+      modelName = vm.config.speechModel(.compatible)
+    }
   }
 }
 
