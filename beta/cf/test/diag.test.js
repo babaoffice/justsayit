@@ -210,3 +210,22 @@ test("the Worker routes /diag/report before the invite gate and /improve/admin/d
   assert.equal((await worker.fetch(admin("/improve/admin/diag", "nope"), env)).status, 404);
   assert.equal((await worker.fetch(admin("/improve/admin/participants"), env)).status, 200);   // the improve admin routes still work
 });
+
+test("leaving the Improvement Program deletes that member's reports and their index, nothing else", async () => {
+  const env = mkEnv();
+  const a = newParticipantId(), b = newParticipantId();
+  const ta = await makeToken(env, a), tb = await makeToken(env, b);
+  await call(post(report(), { token: ta }), env);
+  await call(post(report({ kind: "crash" }), { token: ta }), env);
+  await call(post(report(), { token: tb }), env);
+  await call(post(report()), env);
+  assert.equal(stored(env).length, 4);
+  const res = await handleImprove(new Request(`${base}/improve/leave`, { method: "POST", headers: { Authorization: `Bearer ${ta}` } }), env, new URL(`${base}/improve/leave`), NOW);
+  assert.equal(res.status, 200);
+  const left = stored(env).map((k) => read(env, k));
+  assert.equal(left.length, 2);
+  assert.ok(left.every((r) => r.participant !== a));
+  assert.equal(left.filter((r) => r.participant === b).length, 1);
+  const idx = [...env.IMPROVE.m.keys()].filter((k) => k.startsWith("diag-index/"));
+  assert.deepEqual(idx.map((k) => k.split("/")[1]), [b]);
+});

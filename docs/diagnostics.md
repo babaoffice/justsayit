@@ -46,7 +46,7 @@ If the Mac is in the Improvement Program, the report is sent with its Improvemen
 
 ## Retention
 
-180 days, by an R2 lifecycle rule on `diag/` (see the go-live steps). The review tool deletes its local copies older than 180 days. A report made while in the program carries the participant id; **leaving the program deletes `items/` and the participant record but does not search `diag/`**, so such reports stay until they expire. They hold no dictated content.
+180 days, by an R2 lifecycle rule on `diag/` (see the go-live steps). The review tool deletes its local copies older than 180 days. A report made while in the program carries the participant id and gets an index entry at `diag-index/<participant>/<day>/<kind>-<uuid>` (180-day rule too). **Leaving the program deletes those reports and their index entries**, along with `items/` and the participant record.
 
 ## How Kenny reads them
 
@@ -68,7 +68,7 @@ IMPROVE_ADMIN_KEY="$(cat ~/.config/justsayit/improve-admin.key)" node tools/impr
 
 ## Go-live steps (nothing is deployed yet)
 
-1. Check the lifecycle rule exists: `npx wrangler r2 bucket lifecycle list justsayit-improve`. It should show an expiry of 180 days for the prefix `diag/`. If it does not, add it: `npx wrangler r2 bucket lifecycle add justsayit-improve expire-diag-180d diag/ --expire-days 180`.
+1. Check the lifecycle rule exists: `npx wrangler r2 bucket lifecycle list justsayit-improve`. It should show an expiry of 180 days for the prefix `diag/`. If it does not, add it: `npx wrangler r2 bucket lifecycle add justsayit-improve expire-diag-180d diag/ --expire-days 180`. The same for `diag-index/` (`expire-diag-index-180d`). Both are set (2026-12-09).
 2. The secrets and bindings are the Improvement Program's (`IMPROVE`, `CLOUD_KV`, `IMPROVE_SECRET`, `IMPROVE_ADMIN_KEY`); nothing new to create. Without `IMPROVE_SECRET` the endpoint answers 503.
 3. `cd beta/cf && npm test && ./build.sh && npx wrangler deploy` (with Kenny's OK).
 4. Smoke test: `curl -s -X POST https://justsayit-beta.justsayit.workers.dev/diag/report -d '{"kind":"user","appVersion":"test","os":"test","model":"test","plan":"free","message":"smoke test","log":""}'` answers `{"ok":true}`; then `apivault run --only IMPROVE_ADMIN_KEY -- node tools/diag-tail.mjs 1` shows it. Delete the test object from R2 afterwards if wanted.

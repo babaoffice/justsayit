@@ -111,6 +111,8 @@ async function receive(req, env, now) {
   await env.IMPROVE.put(key, JSON.stringify({
     id, receivedAt: new Date(now * 1000).toISOString(), ...parsed.report, ...(participant ? { participant } : {}),
   }), { httpMetadata: { contentType: "application/json" } });
+  // A member's report gets an index entry, so leaving the Improvement Program deletes it too (improve.js leave).
+  if (participant) await env.IMPROVE.put(`diag-index/${participant}/${day}/${parsed.report.kind}-${id}`, "");
   logEvent("report", { kind: parsed.report.kind, ...(participant ? { participant } : {}) });
   return json({ ok: true });
 }

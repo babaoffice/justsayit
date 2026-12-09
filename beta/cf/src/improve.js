@@ -269,8 +269,12 @@ async function leave(req, env, now) {
   await env.CLOUD_KV.put(revokedKey(auth.id), String(now));   // first, so nothing new can arrive while we delete; no expiry
   const keys = (await listAll(env, `items/${auth.id}/`)).map((o) => o.key);
   await deleteKeys(env, keys);
+  // their crash and error reports (src/diag.js keeps an index entry per member report)
+  const idx = (await listAll(env, `diag-index/${auth.id}/`)).map((o) => o.key);
+  const reports = idx.map((k) => `diag/${k.slice(`diag-index/${auth.id}/`.length)}.json`);
+  await deleteKeys(env, [...reports, ...idx]);
   await env.IMPROVE.delete(`participants/${auth.id}.json`);
-  log("leave", { participant: auth.id, deleted: keys.length });
+  log("leave", { participant: auth.id, deleted: keys.length, reports: reports.length });
   return json({ ok: true, deleted: keys.length });
 }
 
