@@ -245,7 +245,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       holder.submenu = m
       main.addItem(holder)
     }
-    submenu("JustSayIt", [
+    var appItems: [NSMenuItem] = []
+    if AppUpdater.isConfigured {
+      let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+      updates.target = self
+      appItems += [updates, .separator()]
+    }
+    submenu("JustSayIt", appItems + [
       NSMenuItem(title: "Hide JustSayIt", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
       .separator(),
       NSMenuItem(title: "Quit JustSayIt…", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
