@@ -7,8 +7,11 @@
 // 2. Removes local copies of anything a participant has deleted or left (they were promised deletion). --no-prune skips this.
 // 3. Builds ~/JustSayIt-Improve/review.html: one card per item with audio, raw-vs-final diff, a mistake tag and a note.
 //    Tags and notes live in the browser (localStorage); "Export JSON" saves them.
+// 4. Also downloads the crash and error reports (src/diag.js) you do not have yet to ~/JustSayIt-Improve/diag/<date>/<kind>-<id>.json
+//    and shows them in the page's "Reports" tab (newest first; filters for kind, version and OS; each log opens on a click).
+//    Local report copies older than 180 days are removed. --no-reports skips all of this. (`tools/diag-tail.mjs` prints the latest ones.)
 //
-// Options: --since YYYY-MM-DD, --participant p_..., --no-prune, --no-download, --dir <folder> (default ~/JustSayIt-Improve),
+// Options: --since YYYY-MM-DD, --participant p_..., --no-prune, --no-download, --no-reports, --dir <folder> (default ~/JustSayIt-Improve),
 //          --base <url> (or env IMPROVE_BASE; default https://justsayit-beta.justsayit.workers.dev).
 // Never writes inside the repo, never prints item text, and the admin key is only sent as a Bearer header.
 import { mkdir, writeFile, readFile, readdir, rm, stat } from "node:fs/promises";
@@ -47,19 +50,39 @@ audio{width:100%;height:36px}
 .tag.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .tag[data-t=OK].on{background:var(--grn);border-color:var(--grn)}
 .usernote{font-size:13px;color:var(--mut)}
-#empty{text-align:center;color:var(--mut);padding:60px 0}
+#empty,.empty{text-align:center;color:var(--mut);padding:60px 0}
+[hidden]{display:none!important}
+.fl{display:contents}
+.tabs{display:flex;gap:4px;background:#e8ecf5;border-radius:10px;padding:3px}
+.tabs button{border:0;background:transparent;padding:5px 12px}
+.tabs button.on{background:#fff;box-shadow:0 1px 2px rgba(20,33,61,.12);font-weight:600}
+.k-crash{background:var(--redbg);color:var(--red)}.k-error{background:#fff1c9;color:#8a5a00}.k-user{background:#e0ecff;color:#1d4ed8}
+.msg{white-space:pre-wrap;word-break:break-word}
+details summary{cursor:pointer;color:var(--blue);font-size:13px}
+pre.log{margin:8px 0 0;max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:#fcfdff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 </style></head><body>
 <header>
   <h1>Improvement review</h1>
-  <label>Participant<select id="fp"></select></label>
-  <label>From<input type="date" id="fd"></label>
-  <label>To<input type="date" id="ft"></label>
-  <label>Tag<select id="fg"></select></label>
-  <label>Search<input type="search" id="fq" placeholder="text"></label>
-  <button id="exp" class="p">Export JSON</button>
-  <span id="count"></span>
+  <div class="tabs"><button id="tabItems" class="on">Items</button><button id="tabReports">Reports</button></div>
+  <div class="fl" id="itemBar">
+    <label>Participant<select id="fp"></select></label>
+    <label>From<input type="date" id="fd"></label>
+    <label>To<input type="date" id="ft"></label>
+    <label>Tag<select id="fg"></select></label>
+    <label>Search<input type="search" id="fq" placeholder="text"></label>
+    <button id="exp" class="p">Export JSON</button>
+    <span id="count"></span>
+  </div>
+  <div class="fl" id="repBar" hidden>
+    <label>Kind<select id="rk"></select></label>
+    <label>Version<select id="rv"></select></label>
+    <label>macOS<select id="ro"></select></label>
+    <label>Search<input type="search" id="rq" placeholder="message or log"></label>
+    <span id="rcount" style="margin-left:auto;color:var(--mut);font-size:13px"></span>
+  </div>
 </header>
 <main id="list"></main>
+<main id="rlist" hidden></main>
 <script>
 var DATA=/*DATA*/null;
 var TAGS=["wrong word","missed word","punctuation","language","OK"];
@@ -150,6 +173,59 @@ document.getElementById("exp").onclick=function(){
   var a=el("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:"application/json"}));a.download="improve-review-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(a);a.click();a.remove();
 };
 apply();
+
+// ---- Reports tab: crash and error reports, newest first
+var reports=DATA.reports||[],RLIMIT=100,rshown=RLIMIT;
+var rk=document.getElementById("rk"),rv=document.getElementById("rv"),ro=document.getElementById("ro"),rq=document.getElementById("rq"),rlist=document.getElementById("rlist"),rcount=document.getElementById("rcount");
+function uniq(f){var o=[];reports.forEach(function(r){var v=f(r);if(v&&o.indexOf(v)<0)o.push(v)});return o.sort()}
+fill(rk,[["","All"],["crash","crash"],["error","error"],["user","user"]]);
+fill(rv,[["","All"]].concat(uniq(function(r){return r.appVersion}).reverse().map(function(v){return[v,v]})));
+fill(ro,[["","All"]].concat(uniq(function(r){return r.os}).map(function(v){return[v,v]})));
+function rmatches(r){
+  if(rk.value&&r.kind!==rk.value)return false;
+  if(rv.value&&r.appVersion!==rv.value)return false;
+  if(ro.value&&r.os!==ro.value)return false;
+  var q=rq.value.trim().toLowerCase();
+  if(q&&((r.message||"")+" "+(r.log||"")+" "+(r.domain||"")+" "+(r.code||"")).toLowerCase().indexOf(q)<0)return false;
+  return true;
+}
+function rcard(r){
+  var c=el("div","card"),m=el("div","meta");
+  m.appendChild(el("span","chip k-"+r.kind,r.kind));
+  [(r.at||r.receivedAt||"").replace("T"," ").slice(0,16),"v"+(r.appVersion||"?"),r.os,r.model,r.plan,r.area,r.participant||"not a participant"].forEach(function(t){if(t)m.appendChild(el("span",null,t))});
+  c.appendChild(m);
+  c.appendChild(el("div","msg",r.message||"(no message)"));
+  if(r.domain||r.code)c.appendChild(el("div","usernote","Error: "+[r.domain,r.code].filter(Boolean).join(" ")));
+  if(r.email)c.appendChild(el("div","usernote","Email given: "+r.email));
+  var lines=(r.log||"").split("\n").filter(Boolean).length;
+  if(lines){
+    var d=el("details"),pre=null;d.appendChild(el("summary",null,"Log ("+lines+" lines)"));
+    d.addEventListener("toggle",function(){if(d.open&&!pre){pre=el("pre","log");pre.textContent=r.log;d.appendChild(pre)}});
+    c.appendChild(d);
+  }
+  return c;
+}
+function rapply(keep){
+  if(!keep)rshown=RLIMIT;
+  var f=reports.filter(rmatches);rlist.textContent="";
+  f.slice(0,rshown).forEach(function(r){rlist.appendChild(rcard(r))});
+  if(f.length>rshown){var b=el("button",null,"Show more ("+(f.length-rshown)+" left)");b.onclick=function(){rshown+=RLIMIT;rapply(true)};rlist.appendChild(b)}
+  if(!f.length)rlist.appendChild(el("div","empty",reports.length?"Nothing matches these filters.":"No reports yet."));
+  rcount.textContent=f.length+" of "+reports.length+" reports";
+}
+[rk,rv,ro].forEach(function(e){e.onchange=function(){rapply()}});rq.oninput=function(){rapply()};
+var tabI=document.getElementById("tabItems"),tabR=document.getElementById("tabReports");
+function tab(name){
+  var r=name==="reports";
+  tabI.classList.toggle("on",!r);tabR.classList.toggle("on",r);
+  document.getElementById("itemBar").hidden=r;document.getElementById("list").hidden=r;
+  document.getElementById("repBar").hidden=!r;rlist.hidden=!r;
+  if(r)rapply();
+  try{history.replaceState(null,"",r?"#reports":"#items")}catch(e){}
+}
+tabI.onclick=function(){tab("items")};tabR.onclick=function(){tab("reports")};
+tabR.textContent="Reports ("+reports.length+")";
+if(location.hash==="#reports")tab("reports");
 </script></body></html>
 `;
 
@@ -227,6 +303,41 @@ if (!flag("--no-prune")) {
   if (removedItems || removedPeople) console.log(`Removed local copies of ${removedItems} deleted items and ${removedPeople} participants who left.`);
 }
 
+// ---- 3b. crash and error reports (diag/): new ones are downloaded, local copies older than 180 days are removed
+const DIAG_KEY = /^diag\/(\d{4}-\d{2}-\d{2})\/(crash|error|user)-([0-9a-f-]{36})\.json$/;
+const DIAG_DIR = join(DIR, "diag");
+let reportsNew = 0;
+if (!flag("--no-reports")) {
+  try {
+    const remoteReports = [];
+    for (let cursor = null, first = true; first || cursor; first = false) {
+      const q = new URLSearchParams();
+      if (since) q.set("since", since);
+      if (cursor) q.set("cursor", cursor);
+      const page = await (await api(`/improve/admin/diag?${q}`)).json();
+      for (const o of page.reports) { const m = DIAG_KEY.exec(o.key); if (m) remoteReports.push({ key: o.key, date: m[1], file: `${m[2]}-${m[3]}.json` }); }
+      cursor = page.cursor;
+    }
+    if (!flag("--no-download")) {
+      for (const k of remoteReports) {
+        const file = join(DIAG_DIR, k.date, k.file);
+        if (await exists(file)) continue;
+        const res = await api(`/improve/admin/file?key=${encodeURIComponent(k.key)}`);
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, Buffer.from(await res.arrayBuffer()));
+        reportsNew++;
+      }
+    }
+    console.log(`Reports: ${remoteReports.length} on the server, ${reportsNew} new downloaded.`);
+  } catch (e) {
+    console.log(`Reports skipped: ${e.message}`);
+  }
+  const reportCutoff = new Date(Date.now() - 180 * 86400_000).toISOString().slice(0, 10);
+  if (await exists(DIAG_DIR)) {
+    for (const d of await readdir(DIAG_DIR)) if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < reportCutoff) await rm(join(DIAG_DIR, d), { recursive: true, force: true });
+  }
+}
+
 // ---- 4. build review.html from everything we hold
 const items = [];
 for (const p of await readdir(DIR, { withFileTypes: true })) {
@@ -243,6 +354,17 @@ for (const p of await readdir(DIR, { withFileTypes: true })) {
   }
 }
 items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-const data = JSON.stringify({ items, built: new Date().toISOString() }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+const reports = [];
+if (!flag("--no-reports") && (await exists(DIAG_DIR))) {
+  for (const d of await readdir(DIAG_DIR)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    for (const f of await readdir(join(DIAG_DIR, d))) {
+      if (!/^(crash|error|user)-[0-9a-f-]{36}\.json$/.test(f)) continue;
+      try { reports.push(JSON.parse(await readFile(join(DIAG_DIR, d, f), "utf8"))); } catch { /* skip a damaged file */ }
+    }
+  }
+  reports.sort((a, b) => String(b.receivedAt || b.at).localeCompare(String(a.receivedAt || a.at)));
+}
+const data = JSON.stringify({ items, reports, built: new Date().toISOString() }).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 await writeFile(join(DIR, "review.html"), PAGE.replace("/*DATA*/null", () => data));
-console.log(`Review page: ${join(DIR, "review.html")} (${items.length} items). Open it in your browser.`);
+console.log(`Review page: ${join(DIR, "review.html")} (${items.length} items, ${reports.length} reports). Open it in your browser.`);

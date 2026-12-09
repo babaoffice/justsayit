@@ -46,13 +46,13 @@ function same(a, b) {
   return d === 0;
 }
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-async function sha256hex(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
+export async function sha256hex(s) { return hex(await crypto.subtle.digest("SHA-256", enc.encode(s))); }
 /** Equal-length digests of both sides, so the compare time does not depend on how much of the secret matched. */
-async function secretEquals(given, secret) {
+export async function secretEquals(given, secret) {
   if (!secret || !given) return false;
   return same(await sha256hex(given), await sha256hex(secret));
 }
-async function hmacHex(secret, msg) {
+export async function hmacHex(secret, msg) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
 }
@@ -64,7 +64,7 @@ export function newParticipantId() {
 }
 /** token = "<participant>.<hmac>"; the Worker verifies it without any lookup. */
 export async function makeToken(env, id) { return `${id}.${await hmacHex(env.IMPROVE_SECRET, `improve-token|${id}`)}`; }
-async function verifyToken(env, token) {
+export async function verifyToken(env, token) {
   const i = token.indexOf(".");
   if (i < 0) return null;
   const id = token.slice(0, i);
@@ -77,7 +77,7 @@ async function verifyToken(env, token) {
 const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
 const revokedKey = (id) => `improve:revoked:${id}`;
 const dayKey = (id, now) => `improve:day:${id}:${new Date(now * 1000).toISOString().slice(0, 10)}`;
-const isRevoked = async (env, id) => (await env.CLOUD_KV.get(revokedKey(id))) != null;
+export const isRevoked = async (env, id) => (await env.CLOUD_KV.get(revokedKey(id))) != null;
 
 // ---- request helpers
 
@@ -251,10 +251,10 @@ async function leave(req, env, now) {
 
 // ---- admin (Kenny's review tool)
 
-/** Only keys under items/ or participants/, nothing that climbs out. */
+/** Only keys under items/, participants/ or diag/ (crash and error reports, src/diag.js), nothing that climbs out. */
 export function safeAdminKey(key) {
   if (typeof key !== "string" || key.length === 0 || key.length > 300) return false;
-  if (!(key.startsWith("items/") || key.startsWith("participants/"))) return false;
+  if (!(key.startsWith("items/") || key.startsWith("participants/") || key.startsWith("diag/"))) return false;
   if (key.includes("..") || key.includes("\\") || key.includes("//") || /[\u0000-\u001f]/.test(key)) return false;
   return true;
 }

@@ -3,10 +3,12 @@
 // Paid unlock (src/pay.js, public routes): STRIPE_SECRET_KEY, STRIPE_PRICE_BYOK, STRIPE_PRICE_CLOUD_YEAR, STRIPE_PRICE_CLOUD_MONTH,
 // STRIPE_WEBHOOK_SECRET, LICENSE_SIGNING_KEY. JustSayIt Cloud (src/cloud.js, POST /cloud/dictate): GROQ_API_KEY + the CLOUD_KV namespace.
 // Improvement Program (src/improve.js, /improve/*, invite only): IMPROVE_CODES, IMPROVE_SECRET, IMPROVE_ADMIN_KEY + the IMPROVE R2 bucket.
+// Crash and error reports (src/diag.js, POST /diag/report, public on purpose; GET /improve/admin/diag for the review tool): same IMPROVE bucket, secret and admin key.
 import { gatePage, BETA_SNIPPET } from "./page.js";
 import { handlePay, isPayPath } from "./pay.js";
 import { handleCloud, isCloudPath } from "./cloud.js";
 import { handleImprove, isImprovePath } from "./improve.js";
+import { handleDiag, isDiagPath } from "./diag.js";
 
 const COOKIE = "jsi_invite";
 const MAX_AGE = 60 * 60 * 24 * 30;
@@ -94,6 +96,7 @@ export default {
     if (path.startsWith("/_updates/")) return notFound();   // only reachable through /updates/ (key check)
     if (isPayPath(path)) return handlePay(req, env, url);   // buy / licence / webhook: public on purpose, before the invite gate
     if (isCloudPath(path)) return handleCloud(req, env, url);   // JustSayIt Cloud: its own licence check, no invite cookie
+    if (isDiagPath(path)) return handleDiag(req, env, url);   // crash and error reports: public, before the invite gate (must come before /improve/*)
     if (isImprovePath(path)) return handleImprove(req, env, url);   // Improvement Program: its own invite code + token, no invite cookie
 
     if (path === "/invite" && req.method === "POST") {
