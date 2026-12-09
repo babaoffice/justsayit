@@ -303,6 +303,22 @@ enum StoreChecks {
     let rfile = rdir.appendingPathComponent("history.json")
     try? FileManager.default.createDirectory(at: rdir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     let beep: [Float] = (0..<16000).map { 0.3 * Float(sin(Double($0) * 0.05)) }
+    // Retention found as "memory only" at launch (not chosen in Settings): the saved history and its clips stay untouched.
+    do {
+      let mdir = tdir.appendingPathComponent("mem-launch")
+      try? FileManager.default.createDirectory(at: mdir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+      let mstore = RecordingStore(directory: mdir.appendingPathComponent("recordings"))
+      let mfile = mdir.appendingPathComponent("history.json")
+      let m1 = HistoryStore(url: mfile, retention: .forever, recordings: mstore, keepRecordings: true)
+      let kept = m1.add(text: "kept", lang: "en", mode: "spoken", speechSeconds: 1)!
+      m1.attachRecording(samples: beep, to: kept); m1.flush()
+      let m2 = HistoryStore(url: mfile, retention: .memoryOnly, recordings: mstore, keepRecordings: true)
+      _ = m2.add(text: "new", lang: "en", mode: "spoken", speechSeconds: 1); m2.delete(id: m2.items[0].id); m2.flush()
+      check(mstore.ids().contains(kept) && FileManager.default.fileExists(atPath: mfile.path),
+            "memory only at launch never deletes the saved history or its recordings")
+      m2.retention = .forever; m2.flush()
+      check(m2.items.contains { $0.id == kept } && mstore.ids().contains(kept), "switching back loads the saved history first")
+    }
     let rh = HistoryStore(url: rfile, retention: .forever, recordings: rstore, keepRecordings: true)
     let first = rh.add(text: "first", lang: "en", mode: "spoken", speechSeconds: 1)!
     rh.attachRecording(samples: beep, to: first)
