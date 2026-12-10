@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   private var machine = DictationStateMachine()
   private var recordStart = Date()
+  /// The start ding played for this recording (so the stop sound plays and the ding is blanked from the audio).
+  private var startCuePlayed = false
   /// Bumped when a result is no longer wanted (Esc while analysing), so a late result is dropped.
   private var generation = 0
   /// The running dictation (upload and recognition). Esc cancels it, which also stops a cloud upload.
@@ -99,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     hotkey.onCancel = { [weak self] in DispatchQueue.main.async { self?.dispatch(.otherKey) } }
     carbon.onPress = { [weak self] in self?.dispatch(.keyDown) }
     carbon.onRelease = { [weak self] in self?.dispatch(.keyUp) }
+    KeySounds.shared.prepare()
     keySettings.apply = { [weak self] key in self?.applyKey(key) }
     keySettings.onRecordingChange = { [weak self] recording in
       // While the settings page records a new shortcut, no dictation key may fire.
@@ -351,6 +354,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
       overlay.showError("Mic error: \(error.localizedDescription)")
       return
     }
+    startCuePlayed = keySettings.keySounds
+    if startCuePlayed { KeySounds.shared.playStart() }
     recordStart = Date()
     lastLevel = 0
     staleTicks = 0
@@ -385,6 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func abortRecording(message: Bool) {
     stopLevelTimer()
     recorder.cancel()
+    if startCuePlayed { KeySounds.shared.cancel() }
     setIcon(recording: false)
     if message { overlay.showCancelled() } else { overlay.hide() }
   }
@@ -392,7 +398,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private func finishRecording() {
     stopLevelTimer()
     setIcon(recording: false)
-    let samples = recorder.stop()
+    var samples = recorder.stop()
+    if startCuePlayed {
+      KeySounds.shared.playStop()
+      // The start ding played while the microphone was on: blank it so it is not heard as speech.
+      for i in 0..<min(KeySounds.leadSamples16k, samples.count) { samples[i] = 0 }
+    }
     lastRecordingSeconds = Double(samples.count) / 16000
     guard samples.count >= 4800 else {   // under 0.3 s of audio
       machine.reset()

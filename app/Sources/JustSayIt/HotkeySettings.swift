@@ -19,6 +19,12 @@ final class HotkeySettings: ObservableObject {
     didSet { if persist { UserDefaults.standard.set(recordingStyle.rawValue, forKey: RecordingStyle.defaultsKey) } }
   }
 
+  /// A short ding when recording starts and the same sound backwards when it stops (UserDefaults `keySounds`; default on).
+  @Published var keySounds: Bool {
+    didSet { if persist { UserDefaults.standard.set(keySounds, forKey: Self.soundsKey) } }
+  }
+  static let soundsKey = "keySounds"
+
   /// The one line that tells how to dictate with the chosen key and style ("Tap ⌥ to start, tap again to finish · Esc cancels").
   /// The menu, the status line and Home's Shortcuts card all read this.
   var hintText: String { key.helpLine(style: recordingStyle) }
@@ -34,6 +40,7 @@ final class HotkeySettings: ObservableObject {
   init(persist: Bool = true) {
     self.persist = persist
     recordingStyle = persist ? (UserDefaults.standard.string(forKey: RecordingStyle.defaultsKey).flatMap(RecordingStyle.init(rawValue:)) ?? .default) : .default
+    keySounds = persist ? (UserDefaults.standard.object(forKey: Self.soundsKey) as? Bool ?? true) : true
     key = persist ? (UserDefaults.standard.string(forKey: Self.defaultsKey).flatMap(DictationKey.init(storage:)) ?? .default) : .default
   }
 

@@ -114,6 +114,10 @@ struct HotkeySettingsView: View {
           Spacer()
         }
       }
+      ToggleRow(symbol: "speaker.wave.2", title: "Start and stop sounds",
+                detail: "A short sound when recording starts, the same sound backwards when it stops.",
+                isOn: $settings.keySounds)
+        .padding(.top, 18)
     }
     .onDisappear { settings.stopRecording() }
   }
