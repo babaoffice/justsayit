@@ -3,6 +3,21 @@ let newsBundledJSON = #"""
 {
   "posts": [
     {
+      "id": "v0.5.8",
+      "version": "0.5.8",
+      "date": "2026-12-11",
+      "title": "Start and stop sounds",
+      "bullets": [
+        "A short sound when recording starts, the same sound backwards when it stops.",
+        "Turn it off in Settings → Dictation key."
+      ],
+      "tag": "release",
+      "link": {
+        "label": "Open Settings",
+        "url": "app:settings"
+      }
+    },
+    {
       "id": "v0.5.7",
       "version": "0.5.7",
       "date": "2026-12-09",

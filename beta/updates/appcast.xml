@@ -6,6 +6,15 @@
     <description>JustSayIt beta updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.5.8</title>
+      <pubDate>Fri, 11 Dec 2026 04:40:39 -0000</pubDate>
+      <sparkle:version>0.5.8</sparkle:version>
+      <sparkle:shortVersionString>0.5.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul><li>A short sound when recording starts, the same sound backwards when it stops.</li><li>Turn it off in Settings → Dictation key.</li></ul>]]></description>
+      <enclosure url="https://justsayit-beta.justsayit.workers.dev/updates/JustSayIt-0.5.8.zip" length="17943406" type="application/octet-stream" sparkle:edSignature="W3X4KDMlUDwrrD7LYPYl8GdZqi7glEF1rj6kUKJRCxR1kg6Ee+L+oohTwSCekjI83qNqysBDDaRPPO+L8c4HDw=="/>
+    </item>
+    <item>
       <title>Version 0.5.7</title>
       <pubDate>Wed, 09 Dec 2026 13:55:48 -0000</pubDate>
       <sparkle:version>0.5.7</sparkle:version>
