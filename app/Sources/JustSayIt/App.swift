@@ -130,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     LicenseRefresher.shared.start()   // a subscription licence near its end is renewed quietly (never without a saved licence)
     Task { await NewsStore.shared.refreshIfDue() }   // the news feed, at most once a day, silent on any failure
     if showTour { MainWindowController.shared.show() }
+    BackgroundAgent.setUpOnce()   // Run in background: on once per Mac, old "Launch at login" moved over
     ImprovementProgram.shared.start()   // the Improvement Program: only does anything when this Mac has joined
   }
 
@@ -583,9 +584,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     menu.addItem(recentItem)
 
     menu.addItem(.separator())
-    let login = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    let login = NSMenuItem(title: "Run in Background", action: #selector(toggleLogin), keyEquivalent: "")
     login.target = self
-    login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    login.state = BackgroundAgent.isOn ? .on : .off
     menu.addItem(login)
     menu.addItem(.separator())
     if AppUpdater.isConfigured {
@@ -664,11 +665,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc private func toggleLogin() {
-    do {
-      if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-      else { try SMAppService.mainApp.register() }
-    } catch {
-      NSLog("JustSayIt: launch at login failed: \(error)")
+    do { try BackgroundAgent.set(!BackgroundAgent.isOn) } catch {
+      if BackgroundAgent.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+      DiagnosticsLog.shared.warn(.app, "run in background could not be changed", error: error)
     }
   }
 }

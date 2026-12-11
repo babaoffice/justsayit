@@ -159,6 +159,24 @@ $UPDATE_PLIST
 PLIST
 plutil -lint "$APP/Contents/Info.plist"
 
+# "Run in background" (BackgroundAgent.swift): a launch agent inside the bundle, registered by the app with SMAppService.
+# launchd starts JustSayIt at login and again after a crash; a normal Quit exits 0 and is not restarted.
+mkdir -p "$APP/Contents/Library/LaunchAgents"
+cat > "$APP/Contents/Library/LaunchAgents/$BUNDLE_ID.agent.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$BUNDLE_ID.agent</string>
+  <key>BundleProgram</key><string>Contents/MacOS/JustSayIt</string>
+  <key>AssociatedBundleIdentifiers</key><array><string>$BUNDLE_ID</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>LimitLoadToSessionType</key><string>Aqua</string>
+  <key>ProcessType</key><string>Interactive</string>
+</dict></plist>
+PLIST
+plutil -lint "$APP/Contents/Library/LaunchAgents/$BUNDLE_ID.agent.plist"
+
 # SIGNING AND WHAT IT MEANS FOR USERS (details: docs/release-signing.md)
 # There is no Apple Developer ID on this Mac, so by default the app is signed ad hoc. Consequences:
 #  - Gatekeeper does not know the developer. A downloaded copy (DMG) is quarantined and macOS refuses the first

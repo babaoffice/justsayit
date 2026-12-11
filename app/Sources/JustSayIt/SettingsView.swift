@@ -3,7 +3,7 @@ import JSICore
 import ServiceManagement
 import SwiftUI
 
-/// "Launch at login" through SMAppService.
+/// "Run in background" (a launch agent, see BackgroundAgent).
 @MainActor
 final class LoginItemModel: ObservableObject {
   @Published var enabled = false
@@ -12,17 +12,18 @@ final class LoginItemModel: ObservableObject {
   init() { refresh() }
 
   func refresh() {
-    let s = SMAppService.mainApp.status
-    enabled = s == .enabled || s == .requiresApproval
-    note = s == .requiresApproval ? "Approve JustSayIt in System Settings > General > Login Items." : nil
+    let s = BackgroundAgent.status
+    enabled = BackgroundAgent.isOn
+    note = s == .requiresApproval ? "Turned off in System Settings. Turn on JustSayIt under Login Items → Allow in the Background." : nil
   }
 
   func set(_ on: Bool) {
     do {
-      if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+      try BackgroundAgent.set(on)
       refresh()
     } catch {
       refresh()
+      if BackgroundAgent.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems(); return }
       note = "Couldn't change this: \(error.localizedDescription)"
     }
   }
@@ -66,8 +67,8 @@ struct SettingsView: View {
             ThemeSegmented(options: [("centre", "Centre"), ("bottom", "Bottom")], selection: $cardPosition, width: 170)
           }
           ThemeDivider()
-          ToggleRow(symbol: "power", title: "Launch at login",
-                    detail: login.note ?? "Start JustSayIt in the menu bar when you log in.",
+          ToggleRow(symbol: "power", title: "Run in background",
+                    detail: login.note ?? "Starts when you log in and reopens if it stops.",
                     isOn: Binding(get: { model.live ? login.enabled : previewLaunchAtLogin },
                                   set: { if model.live { login.set($0) } else { previewLaunchAtLogin = $0 } }),
                     warn: login.note != nil)

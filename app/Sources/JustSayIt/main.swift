@@ -65,6 +65,9 @@ if let i = args.firstIndex(of: "--selftest") {
   exit(code)
 }
 
+// launchd started this copy (Run in background) while one already runs: bring that one forward and leave (BackgroundAgent).
+if BackgroundAgent.isAnotherCopyRunning() { exit(0) }
+
 MainActor.assumeIsolated {
   let app = NSApplication.shared
   let delegate = AppDelegate()
